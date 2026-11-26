@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#eef1f5">
+    <meta name="description" content="Demo local de análisis de cartera con datos sintéticos.">
+    <title>HACKIOL · Visualizador de cartera</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <!--
+      THESIS: Analizar una cartera es comparar sus partes y su evolución; no es una pantalla de trading ni una pila de métricas aisladas.
+      OWN-WORLD: Estación financiera clara, con pizarra fría, superficies blancas, cobalt para foco, cifras tabulares y verde/coral solo para variaciones.
+      STORY: La persona reconoce que todos los datos son ficticios, explora períodos y clases de activos, y entiende cómo cambia cada vista.
+      FIRST VIEWPORT: Navegación compacta a la izquierda; encabezado con total y variación; gráfico amplio y asignación a su derecha.
+      FORM: Tablero operativo de análisis, elegido directamente por el brief; composición de estación de trabajo para escritorio que se reorganiza en una columna y navegación horizontal en móvil.
+    -->
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Navegación principal">
+        <a class="brand" href="#resumen" aria-label="HACKIOL, ir al resumen">
+          <span class="brand-mark" aria-hidden="true">H</span>
+          <span class="brand-copy"><strong>HACKIOL</strong><small>ESTACIÓN DE CARTERA</small></span>
+        </a>
+
+        <nav class="primary-nav">
+          <a class="nav-link" href="#resumen" aria-current="page">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 10.5 10 4l7 6.5M5.5 9v7h9V9M8.5 16v-4h3v4"/></svg>
+            <span>Resumen</span>
+          </a>
+          <a class="nav-link" href="#rendimiento">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 15.5 7.2 11l3 2.4L16.8 6M13 6h3.8v3.8"/></svg>
+            <span>Rendimiento</span>
+          </a>
+          <a class="nav-link" href="#asignacion">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 3.2a6.8 6.8 0 1 0 6.8 6.8H10V3.2ZM12.4 3.7v4.1h4.1a6.8 6.8 0 0 0-4.1-4.1Z"/></svg>
+            <span>Asignación</span>
+          </a>
+          <a class="nav-link" href="#posiciones">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 5.5h12M4 10h12M4 14.5h12M2.5 5.5h.01M2.5 10h.01M2.5 14.5h.01"/></svg>
+            <span>Posiciones</span>
+          </a>
+          <a class="nav-link" href="#riesgo">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 2.8 16 5v4.8c0 3.3-2.5 5.9-6 7.4-3.5-1.5-6-4.1-6-7.4V5l6-2.2Z"/><path d="m7.4 9.8 1.7 1.7 3.7-3.8"/></svg>
+            <span>Riesgo</span>
+          </a>
+          <a class="nav-link" href="#operar">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 5.5h12M4 10h8M4 14.5h6"/><path d="m14 11 3 3-3 3"/></svg>
+            <span>Operar · simulación</span>
+          </a>
+          <a class="nav-link" href="#montecarlo">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 16.5h14M4 14l3-4 3 2 5-7"/><path d="M12 5h3v3"/></svg>
+            <span>Monte Carlo</span>
+          </a>
+          <a class="nav-link" href="#asistente">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3.5 4.5h13v9h-7l-4 3v-3h-2z"/><path d="M7 8h6M7 10.5h4"/></svg>
+            <span>Asistente</span>
+          </a>
+          <a class="nav-link" href="#indicadores">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 14.5a7 7 0 1 1 14 0"/><path d="m10 11 3.5-4"/><path d="M5 14.5h10"/></svg>
+            <span>Indicadores</span>
+          </a>
+          <a class="nav-link" href="#openbb">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4M6 8.5h5M8.5 6v5"/></svg>
+            <span>OpenBB · investigación</span>
+          </a>
+        </nav>
+
+        <div class="sidebar-foot">
+          <span class="connection-dot" aria-hidden="true"></span>
+          <span>Modo demostración</span>
+        </div>
+      </aside>
+
+      <div class="main-column">
+        <header class="topbar">
+          <div class="mobile-brand">
+            <span class="brand-mark" aria-hidden="true">H</span>
+            <strong>HACKIOL</strong>
+          </div>
+          <div class="topbar-context">
+            <span class="context-dot" aria-hidden="true"></span>
+            <span>Entorno local</span>
+            <span class="topbar-divider" aria-hidden="true"></span>
+            <span class="topbar-note">Sin conexión a cuentas</span>
+          </div>
+          <span class="demo-pill"><span aria-hidden="true">●</span> DEMO · DATOS SINTÉTICOS</span>
+        </header>
+
+        <main class="workspace" id="resumen">
+          <section class="page-heading" aria-labelledby="page-title">
+            <div>
+              <h1 id="page-title">Tu cartera, en contexto</h1>
+              <p>Una vista clara de cómo se distribuye y evoluciona el escenario.</p>
+            </div>
+            <div class="currency-select" aria-label="Moneda de visualización">
+              <span class="currency-label">Moneda</span>
+              <span class="currency-value">ARS</span>
+            </div>
+          </section>
+
+          <aside class="demo-notice" aria-label="Aviso sobre datos de demostración">
+            <span class="notice-symbol" aria-hidden="true">i</span>
+            <p><strong>Escenario de demostración.</strong> Posiciones, valores y métricas son ficticios; no representan una cuenta ni datos de mercado reales.</p>
+            <span class="notice-tail">Sin operaciones · Sin recomendaciones</span>
+          </aside>
+
+          <section class="overview" aria-label="Resumen de cartera">
+            <div class="portfolio-total">
+              <span class="metric-label" id="total-label">Valor de la cartera</span>
+              <div class="total-line">
+                <span class="total-value" id="total-value">$ 24.816.400</span>
+                <span class="positive-change" id="total-change">+2,8%</span>
+              </div>
+              <span class="metric-caption" id="total-caption">Valor ilustrativo · escenario completo</span>
+            </div>
+            <div class="overview-stat">
+              <span class="metric-label">Variación del día</span>
+              <strong class="positive-text" id="daily-change">+$ 186.240</strong>
+              <span class="metric-caption">Cambio simulado</span>
+            </div>
+            <div class="overview-stat">
+              <span class="metric-label">Posiciones visibles</span>
+              <strong id="visible-count">7 <span class="stat-unit">activos</span></strong>
+              <span class="metric-caption" id="visible-value">$ 24.816.400 en vista</span>
+            </div>
+          </section>
+
+          <div class="analysis-grid">
+            <section class="panel performance-panel" id="rendimiento" aria-labelledby="performance-title">
+              <div class="panel-heading performance-heading">
+                <div>
+                  <h2 id="performance-title">Rendimiento de cartera</h2>
+                  <p id="performance-subtitle">Evolución simulada del valor total</p>
+                </div>
+                <div class="period-control" role="group" aria-label="Período del gráfico">
+                  <button type="button" class="period-button" data-period="1M" aria-pressed="false">1M</button>
+                  <button type="button" class="period-button" data-period="3M" aria-pressed="false">3M</button>
+                  <button type="button" class="period-button" data-period="6M" aria-pressed="false">6M</button>
+                  <button type="button" class="period-button is-active" data-period="1A" aria-pressed="true">1A</button>
+                </div>
+              </div>
+              <div class="chart-summary">
+                <div><strong class="chart-return" id="chart-return">+14,8%</strong><span>en el período</span></div>
+                <span class="chart-legend"><i aria-hidden="true"></i>Valor de cartera (ARS)</span>
+              </div>
+              <div class="chart-frame">
+                <svg id="performance-chart" class="performance-chart" viewBox="0 0 720 248" role="img" aria-labelledby="chart-svg-title chart-svg-desc">
+                  <title id="chart-svg-title">Rendimiento sintético de la cartera</title>
+                  <desc id="chart-svg-desc">Evolución ilustrativa del valor durante el último año.</desc>
+                  <defs>
+                    <linearGradient id="chart-fill" x1="0" x2="0" y1="0" y2="1">
+                      <stop offset="0%" stop-color="#2855d9" stop-opacity=".16"/>
+                      <stop offset="100%" stop-color="#2855d9" stop-opacity="0"/>
+                    </linearGradient>
+                  </defs>
+                  <g class="chart-grid" aria-hidden="true">
+                    <line x1="54" y1="24" x2="704" y2="24"/>
+                    <line x1="54" y1="73" x2="704" y2="73"/>
+                    <line x1="54" y1="122" x2="704" y2="122"/>
+                    <line x1="54" y1="171" x2="704" y2="171"/>
+                    <line x1="54" y1="220" x2="704" y2="220"/>
+                  </g>
+                  <g class="chart-y-labels" id="chart-y-labels" aria-hidden="true">
+                    <text x="0" y="28">$ 28M</text><text x="0" y="77">$ 27M</text>
+                    <text x="0" y="126">$ 26M</text><text x="0" y="175">$ 25M</text>
+                    <text x="0" y="224">$ 24M</text>
+                  </g>
+                  <path id="chart-area" class="chart-area" d=""/>
+                  <path id="chart-line" class="chart-line" d=""/>
+                  <circle id="chart-endpoint" class="chart-endpoint" cx="0" cy="0" r="4"/>
+                  <g class="chart-x-labels" id="chart-x-labels" aria-hidden="true"></g>
+                </svg>
+              </div>
+              <p class="chart-footnote" id="chart-footnote">Serie ilustrativa · variaciones hipotéticas, no rendimientos reales.</p>
+            </section>
+
+            <section class="panel allocation-panel" id="asignacion" aria-labelledby="allocation-title">
+              <div class="panel-heading">
+                <div>
+                  <h2 id="allocation-title">Asignación</h2>
+                  <p>Distribución por clase de activo</p>
+                </div>
+                <button class="text-button" type="button" id="clear-selection" hidden>Quitar selección</button>
+              </div>
+              <div class="allocation-visual">
+                <svg class="allocation-donut" viewBox="0 0 120 120" role="img" aria-labelledby="allocation-chart-title allocation-chart-desc">
+                  <title id="allocation-chart-title">Distribución sintética de la cartera</title>
+                  <desc id="allocation-chart-desc">Proporción ilustrativa por clase de activo.</desc>
+                  <circle class="donut-track" cx="60" cy="60" r="46"/>
+                  <g id="allocation-segments" transform="rotate(-90 60 60)"></g>
+                </svg>
+                <div class="allocation-center">
+                  <strong id="allocation-count">7</strong>
+                  <span>activos</span>
+                </div>
+              </div>
+              <div class="allocation-legend" id="allocation-legend" aria-label="Filtrar por clase de activo"></div>
+              <p class="allocation-note">Selecciona una clase para filtrar las posiciones.</p>
+            </section>
+          </div>
+
+          <section class="panel positions-panel" id="posiciones" aria-labelledby="positions-title">
+            <div class="panel-heading positions-heading">
+              <div>
+                <h2 id="positions-title">Posiciones</h2>
+                <p id="positions-summary">7 activos en el escenario</p>
+              </div>
+              <div class="positions-actions">
+                <div class="filter-control" id="class-filters" role="group" aria-label="Filtrar posiciones por clase"></div>
+                <button class="export-button" id="export-csv" type="button">
+                  <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 3v9m-3.5-3.5L10 12l3.5-3.5M4.5 13.5v3h11v-3"/></svg>
+                  <span>Exportar CSV</span>
+                </button>
+              </div>
+            </div>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Tabla de posiciones. Desliza horizontalmente para ver todas las columnas.">
+              <table class="positions-table">
+                <caption class="visually-hidden">Activos sintéticos y valores ilustrativos de la cartera.</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Activo</th>
+                    <th scope="col">Clase</th>
+                    <th scope="col" class="numeric-cell">Unidades</th>
+                    <th scope="col" class="numeric-cell">Valor ilustrativo</th>
+                    <th scope="col" class="numeric-cell">Rend. 1A</th>
+                  </tr>
+                </thead>
+                <tbody id="positions-body"></tbody>
+              </table>
+              <div class="empty-state" id="empty-state" hidden>
+                <strong>No hay posiciones para mostrar</strong>
+                <span>Prueba otra clase de activo.</span>
+              </div>
+            </div>
+            <div class="table-foot">
+              <span id="table-status" aria-live="polite">Mostrando 7 activos · datos sintéticos</span>
+              <span>Valores expresados en ARS</span>
+            </div>
+          </section>
+
+          <div class="lower-grid">
+            <section class="panel risk-panel" id="riesgo" aria-labelledby="risk-title">
+              <div class="panel-heading">
+                <div>
+                  <h2 id="risk-title">Lectura de riesgo</h2>
+                  <p>Indicadores de un escenario sintético</p>
+                </div>
+                <span class="risk-tag">SOLO ILUSTRATIVO</span>
+              </div>
+              <div class="risk-content">
+                <div class="risk-meter-wrap">
+                  <div class="risk-meter-label"><span>Volatilidad anualizada</span><strong>13,6%</strong></div>
+                  <div class="risk-meter" role="img" aria-label="Volatilidad sintética: 13,6 por ciento">
+                    <span class="risk-meter-fill"></span>
+                    <span class="risk-meter-marker"></span>
+                  </div>
+                  <div class="meter-scale"><span>Menor</span><span>Mayor</span></div>
+                </div>
+                <div class="risk-stat">
+                  <span>Retroceso máximo</span>
+                  <strong class="negative-text">−4,8%</strong>
+                  <small>En la serie simulada</small>
+                </div>
+                <div class="risk-stat">
+                  <span>Mayor posición</span>
+                  <strong id="largest-position">21,5%</strong>
+                  <small id="largest-position-label">FCI Pesos · del total</small>
+                </div>
+              </div>
+              <p class="risk-disclaimer">Las métricas no describen riesgos reales ni sugieren una decisión de inversión.</p>
+            </section>
+
+            <section class="panel methodology-panel" aria-labelledby="method-title">
+              <h2 id="method-title">Sobre esta vista</h2>
+              <p>Un conjunto de posiciones ficticias sirve para explorar controles y gráficos sin conectar cuentas ni consultar precios externos.</p>
+              <div class="method-meta"><span class="method-icon" aria-hidden="true">✓</span><span>Funciona sin credenciales ni conexión</span></div>
+              <div class="method-meta"><span class="method-icon" aria-hidden="true">✓</span><span>El filtro y la selección recalculan la vista</span></div>
+            </section>
+          </div>
+
+          <section class="work-section" id="operar" aria-labelledby="trade-title">
+            <div class="section-heading">
+              <div>
+                <h2 id="trade-title">Operar · solo simulación</h2>
+                <p>Prepara una vista previa sin enviar órdenes ni conectar una cuenta.</p>
+              </div>
+              <span class="demo-pill"><span aria-hidden="true">●</span> SIN EJECUCIÓN</span>
+            </div>
+            <div class="trade-grid">
+              <section class="panel trade-form-panel" aria-labelledby="trade-form-title">
+                <h3 id="trade-form-title">Ticket de operación de prueba</h3>
+                <form id="trade-form" action="#operar" method="get">
+                  <div class="form-row">
+                    <div class="form-field">
+                      <label for="trade-symbol">Activo del escenario</label>
+                      <select id="trade-symbol" name="symbol" required></select>
+                    </div>
+                    <div class="form-field">
+                      <label for="trade-quantity">Cantidad de unidades</label>
+                      <input id="trade-quantity" name="quantity" type="number" min="1" step="1" value="10" inputmode="numeric" required>
+                    </div>
+                  </div>
+                  <fieldset class="choice-field">
+                    <legend>Acción simulada</legend>
+                    <div class="radio-row">
+                      <label class="radio-choice"><input type="radio" name="side" value="compra" checked> Compra</label>
+                      <label class="radio-choice"><input type="radio" name="side" value="venta"> Venta</label>
+                    </div>
+                  </fieldset>
+                  <div class="trade-reference">
+                    <span>Precio de referencia sintético</span>
+                    <strong id="trade-price">$ 1.255</strong>
+                  </div>
+                  <div class="form-actions">
+                    <button class="primary-button" type="submit">Generar vista previa</button>
+                    <button class="secondary-button" type="reset">Restablecer</button>
+                  </div>
+                </form>
+              </section>
+              <section class="panel trade-preview-panel" aria-labelledby="trade-preview-title">
+                <div class="panel-heading">
+                  <div>
+                    <h3 id="trade-preview-title">Previsualización</h3>
+                    <p>Importes ilustrativos en ARS</p>
+                  </div>
+                  <span class="preview-state">Sin enviar</span>
+                </div>
+                <div id="trade-preview" class="trade-preview-content" role="status" aria-live="polite">
+                  <span class="preview-placeholder">Completa el ticket y genera una vista previa.</span>
+                  <strong class="preview-safety">Esta acción nunca ejecuta una operación.</strong>
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <section class="work-section" id="montecarlo" aria-labelledby="montecarlo-title">
+            <div class="section-heading">
+              <div>
+                <h2 id="montecarlo-title">Simulaciones Monte Carlo</h2>
+                <p>Explora resultados posibles a partir de supuestos editables, no de datos históricos.</p>
+              </div>
+              <span class="demo-pill"><span aria-hidden="true">●</span> MODELO SINTÉTICO</span>
+            </div>
+            <div class="panel montecarlo-panel">
+              <form id="montecarlo-form" class="mc-controls" action="#montecarlo" method="get" aria-labelledby="mc-controls-title">
+                <h3 id="mc-controls-title">Supuestos del escenario</h3>
+                <div class="form-field">
+                  <label for="mc-capital">Capital inicial (ARS)</label>
+                  <input id="mc-capital" name="capital" type="number" min="100000" max="1000000000" step="100000" value="10000000" inputmode="numeric" required>
+                </div>
+                <div class="form-field">
+                  <label for="mc-return">Retorno anual supuesto <output id="mc-return-output" for="mc-return">6%</output></label>
+                  <input id="mc-return" name="annualReturn" type="range" min="-10" max="20" step="1" value="6" aria-valuetext="6 por ciento anual hipotético">
+                </div>
+                <div class="form-field">
+                  <label for="mc-volatility">Volatilidad anual supuesta <output id="mc-volatility-output" for="mc-volatility">16%</output></label>
+                  <input id="mc-volatility" name="annualVolatility" type="range" min="5" max="40" step="1" value="16" aria-valuetext="16 por ciento anual hipotético">
+                </div>
+                <div class="form-field">
+                  <label for="mc-horizon">Horizonte</label>
+                  <select id="mc-horizon" name="horizon">
+                    <option value="3">3 meses</option>
+                    <option value="12" selected>1 año</option>
+                    <option value="36">3 años</option>
+                    <option value="60">5 años</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="mc-runs">Escenarios <output id="mc-runs-output" for="mc-runs">500</output></label>
+                  <input id="mc-runs" name="runs" type="range" min="100" max="1500" step="100" value="500" aria-valuetext="500 escenarios sintéticos">
+                </div>
+                <button class="primary-button" type="submit">Ejecutar simulación</button>
+              </form>
+              <div class="mc-results">
+                <div class="mc-result-heading">
+                  <div>
+                    <h3>Distribución de escenarios</h3>
+                    <p id="mc-result-caption">Rango central de resultados hipotéticos</p>
+                  </div>
+                  <span class="mc-legend"><i aria-hidden="true"></i>Mediana</span>
+                </div>
+                <svg id="mc-chart" class="mc-chart" viewBox="0 0 720 250" role="img" aria-labelledby="mc-chart-title mc-chart-description">
+                  <title id="mc-chart-title">Resultados hipotéticos de simulación Monte Carlo</title>
+                  <desc id="mc-chart-description">Distribución sintética de resultados, no una proyección.</desc>
+                  <g class="mc-grid" aria-hidden="true">
+                    <line x1="54" y1="24" x2="704" y2="24"/>
+                    <line x1="54" y1="73" x2="704" y2="73"/>
+                    <line x1="54" y1="122" x2="704" y2="122"/>
+                    <line x1="54" y1="171" x2="704" y2="171"/>
+                    <line x1="54" y1="220" x2="704" y2="220"/>
+                  </g>
+                  <g id="mc-y-labels" class="chart-y-labels" aria-hidden="true"></g>
+                  <path id="mc-band" class="mc-band" d=""/>
+                  <path id="mc-median" class="mc-median" d=""/>
+                  <g id="mc-x-labels" class="chart-x-labels" aria-hidden="true"></g>
+                </svg>
+                <div class="mc-percentiles" id="mc-percentiles" aria-live="polite"></div>
+                <p class="mc-disclaimer">Cálculo local con retornos aleatorios y supuestos elegidos por ti. No es pronóstico, garantía ni recomendación financiera.</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="work-section" id="asistente" aria-labelledby="assistant-title">
+            <div class="section-heading">
+              <div>
+                <h2 id="assistant-title">Asistente de cartera</h2>
+                <p>Preguntas y respuestas locales sobre esta demostración.</p>
+              </div>
+              <span class="demo-pill"><span aria-hidden="true">●</span> SIN IA CONECTADA</span>
+            </div>
+            <div class="assistant-layout">
+              <section class="panel assistant-panel" aria-labelledby="assistant-chat-title">
+                <div class="panel-heading assistant-heading">
+                  <div>
+                    <h3 id="assistant-chat-title">Conversación de ejemplo</h3>
+                    <p>Respuestas predefinidas · ningún mensaje sale de este navegador</p>
+                  </div>
+                  <span class="assistant-status"><i aria-hidden="true"></i> Local</span>
+                </div>
+                <ol class="chat-log" id="chat-log" aria-label="Mensajes de la conversación" aria-live="polite" aria-relevant="additions text">
+                  <li class="chat-message assistant-message">
+                    <span class="message-label">Asistente de demostración</span>
+                    <p>Hola. Puedo explicar los indicadores o resumir los datos sintéticos visibles. No estoy conectado a una IA ni a información de mercado.</p>
+                  </li>
+                </ol>
+                <form id="assistant-form" class="assistant-form" action="#asistente" method="get" aria-labelledby="assistant-chat-title">
+                  <label for="assistant-input">Tu pregunta</label>
+                  <div class="chat-input-row">
+                    <textarea id="assistant-input" name="message" rows="2" maxlength="400" placeholder="Por ejemplo: ¿qué mide la volatilidad?" required></textarea>
+                    <button class="primary-button" type="submit">Enviar</button>
+                  </div>
+                  <span class="field-help">Enter envía · Shift+Enter agrega una línea</span>
+                </form>
+                <div class="suggestion-row" aria-label="Preguntas de ejemplo">
+                  <button type="button" class="suggestion-button" data-prompt="Resume la cartera de demostración">Resumir cartera</button>
+                  <button type="button" class="suggestion-button" data-prompt="¿Qué significa volatilidad?">Explicar volatilidad</button>
+                </div>
+              </section>
+              <aside class="panel assistant-context" aria-labelledby="assistant-context-title">
+                <h3 id="assistant-context-title">Qué puede responder</h3>
+                <p>Este prototipo responde usando reglas locales y valores del escenario ficticio.</p>
+                <ul>
+                  <li>Cómo leer los módulos del tablero.</li>
+                  <li>Qué significa una métrica de riesgo.</li>
+                  <li>Qué valores son sintéticos y cómo se calcularon.</li>
+                </ul>
+                <p class="context-limit">No analiza tu situación, no consulta mercados y no indica qué comprar o vender.</p>
+              </aside>
+            </div>
+          </section>
+
+          <section class="work-section" id="indicadores" aria-labelledby="indicators-title">
+            <div class="section-heading">
+              <div>
+                <h2 id="indicators-title">Indicadores de mercado · demo</h2>
+                <p>Lecturas ficticias para explorar cómo se presentaría el contexto.</p>
+              </div>
+              <span class="demo-pill"><span aria-hidden="true">●</span> NO SON VALORES ACTUALES</span>
+            </div>
+            <div class="indicator-layout">
+              <section class="panel sentiment-panel" aria-labelledby="sentiment-title">
+                <div class="panel-heading">
+                  <div>
+                    <h3 id="sentiment-title">Fear &amp; Greed · índice sintético</h3>
+                    <p>Escala de ejemplo inspirada en indicadores de sentimiento.</p>
+                  </div>
+                  <span class="indicator-mark">F&amp;G</span>
+                </div>
+                <div class="sentiment-reading">
+                  <strong>54<span>/100</span></strong>
+                  <span class="sentiment-state">Neutral · escenario ficticio</span>
+                </div>
+                <div class="sentiment-meter" role="img" aria-label="Índice sintético de sentimiento: 54 de 100, zona neutral">
+                  <div class="sentiment-track"><span class="sentiment-marker"></span></div>
+                  <div class="sentiment-labels"><span>Miedo</span><span>Neutral</span><span>Codicia</span></div>
+                </div>
+                <p class="indicator-disclaimer">No replica una fuente externa; no representa el sentimiento actual del mercado.</p>
+              </section>
+              <section class="panel indicator-data-panel" aria-labelledby="indicator-data-title">
+                <h3 id="indicator-data-title">Contexto del escenario</h3>
+                <dl class="indicator-list">
+                  <div><dt>Volatilidad simulada</dt><dd>13,6%</dd></div>
+                  <div><dt>Activos con retorno hipotético positivo (1A)</dt><dd id="positive-breadth">6 de 7</dd></div>
+                  <div><dt>Origen</dt><dd>Datos locales ficticios</dd></div>
+                </dl>
+                <p class="indicator-disclaimer">Estos indicadores no son señales de compra o venta.</p>
+              </section>
+            </div>
+          </section>
+
+          <section class="work-section openbb-section" id="openbb" aria-labelledby="openbb-title">
+            <div class="section-heading">
+              <div>
+                <h2 id="openbb-title">OpenBB · investigación</h2>
+                <p>Un espacio local para explorar los símbolos incluidos en el escenario.</p>
+              </div>
+              <span class="demo-pill"><span aria-hidden="true">●</span> UNIVERSO SINTÉTICO</span>
+            </div>
+            <section class="panel research-panel" aria-labelledby="research-heading">
+              <div class="research-topline">
+                <div>
+                  <h3 id="research-heading">Búsqueda de instrumentos</h3>
+                  <p>Resumen, serie hipotética y contexto disponible en este prototipo.</p>
+                </div>
+                <span class="research-source">Datos locales · sin conexión</span>
+              </div>
+              <search class="research-search" aria-label="Buscar símbolo de demostración">
+                <form id="research-form" action="#openbb" method="get" aria-labelledby="research-heading">
+                  <div class="form-field research-query-field">
+                    <label for="research-query">Símbolo o instrumento</label>
+                    <input id="research-query" name="symbol" type="search" list="research-symbols" value="AAPL" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="research-status" required>
+                    <datalist id="research-symbols"></datalist>
+                  </div>
+                  <button class="primary-button" type="submit">Investigar símbolo</button>
+                </form>
+              </search>
+              <p class="research-status" id="research-status" role="status" aria-live="polite"></p>
+              <div class="research-grid">
+                <section class="research-summary" aria-labelledby="research-symbol-title">
+                  <div class="research-symbol-heading">
+                    <span class="research-symbol-badge" id="research-symbol-badge">AA</span>
+                    <div><h3 id="research-symbol-title">AAPL</h3><span id="research-instrument-type">CEDEAR</span></div>
+                  </div>
+                  <dl class="research-facts">
+                    <div><dt>Valor sintético por unidad</dt><dd id="research-unit-value">—</dd></div>
+                    <div><dt>Valor en el escenario</dt><dd id="research-total-value">—</dd></div>
+                    <div><dt>Unidades de ejemplo</dt><dd id="research-units">—</dd></div>
+                    <div><dt>Retorno hipotético · 1A</dt><dd id="research-return">—</dd></div>
+                  </dl>
+                  <div class="research-context-box">
+                    <strong>Contexto disponible</strong>
+                    <p id="research-context">Datos ficticios de cartera para demostrar navegación e investigación local.</p>
+                  </div>
+                </section>
+                <section class="research-chart-panel" aria-labelledby="research-chart-heading">
+                  <div class="panel-heading">
+                    <div><h3 id="research-chart-heading">Serie sintética</h3><p id="research-chart-caption">Variación hipotética · 1 año</p></div>
+                    <strong id="research-chart-return" class="chart-return">—</strong>
+                  </div>
+                  <svg id="research-chart" class="research-chart" viewBox="0 0 720 250" role="img" aria-labelledby="research-chart-title research-chart-description">
+                    <title id="research-chart-title">Serie sintética del símbolo</title>
+                    <desc id="research-chart-description">Evolución hipotética de un activo incluido en el escenario.</desc>
+                    <g class="mc-grid" aria-hidden="true">
+                      <line x1="54" y1="24" x2="704" y2="24"/>
+                      <line x1="54" y1="73" x2="704" y2="73"/>
+                      <line x1="54" y1="122" x2="704" y2="122"/>
+                      <line x1="54" y1="171" x2="704" y2="171"/>
+                      <line x1="54" y1="220" x2="704" y2="220"/>
+                    </g>
+                    <g id="research-y-labels" class="chart-y-labels" aria-hidden="true"></g>
+                    <path id="research-area" class="research-area" d=""/>
+                    <path id="research-line" class="research-line" d=""/>
+                    <g id="research-x-labels" class="chart-x-labels" aria-hidden="true"></g>
+                  </svg>
+                </section>
+              </div>
+              <p class="research-disclaimer">Este panel no ofrece datos actuales, noticias, perfiles verificados ni una conexión a proveedores financieros.</p>
+            </section>
+          </section>
+
+          <footer class="page-footer">
+            <span>HACKIOL · prototipo de visualización</span>
+            <span>Demostración local · no es asesoramiento financiero</span>
+          </footer>
+        </main>
+      </div>
+    </div>
+
+    <nav class="mobile-nav" aria-label="Navegación inferior">
+      <a href="#resumen" aria-current="page"><span aria-hidden="true">⌂</span>Resumen</a>
+      <a href="#operar"><span aria-hidden="true">↗</span>Operar</a>
+      <a href="#montecarlo"><span aria-hidden="true">⌁</span>Simular</a>
+      <a href="#asistente"><span aria-hidden="true">◌</span>Asistente</a>
+      <details class="mobile-more">
+        <summary><span aria-hidden="true">···</span>Más</summary>
+        <div class="mobile-more-menu">
+          <a href="#rendimiento">Rendimiento</a>
+          <a href="#asignacion">Asignación</a>
+          <a href="#posiciones">Posiciones</a>
+          <a href="#riesgo">Riesgo</a>
+          <a href="#indicadores">Indicadores</a>
+          <a href="#openbb">OpenBB · investigación</a>
+        </div>
+      </details>
+    </nav>
+  </body>
+</html>
