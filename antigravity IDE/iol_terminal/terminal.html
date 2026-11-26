@@ -53,6 +53,15 @@
       flex-direction: column;
     }
 
+    .visually-hidden {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
     /* TOP BLOOMBERG COMMAND & STATUS BAR */
     .top-header {
       background: #040609;
@@ -68,7 +77,8 @@
     .brand-group {
       display: flex;
       align-items: center;
-      gap: 10px;
+      flex-wrap: wrap;
+      gap: 8px;
     }
 
     .brand-badge {
@@ -91,6 +101,17 @@
       font-size: 11px;
     }
 
+    .obb-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(0, 212, 255, 0.1);
+      border: 1px solid rgba(0, 212, 255, 0.35);
+      color: var(--cyan);
+      padding: 2px 8px;
+      font-size: 11px;
+    }
+
     .mcp-dot {
       width: 7px;
       height: 7px;
@@ -99,10 +120,26 @@
       box-shadow: 0 0 6px var(--green);
     }
 
+    .switch-ui-link {
+      color: var(--yellow);
+      border: 1px solid var(--border);
+      background: var(--bg-2);
+      padding: 2px 8px;
+      font-size: 11px;
+      text-decoration: none;
+      font-weight: 700;
+    }
+
+    .switch-ui-link:hover,
+    .switch-ui-link:focus-visible {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
     .fx-strip {
       display: flex;
       flex-wrap: wrap;
-      gap: 14px;
+      gap: 12px;
       font-size: 11.5px;
       color: var(--text-1);
     }
@@ -136,6 +173,7 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-wrap: wrap;
     }
 
     .cmd-prompt {
@@ -146,6 +184,7 @@
 
     .cmd-input {
       flex: 1;
+      min-inline-size: 220px;
       background: #040609;
       color: var(--yellow);
       border: 1px solid var(--border);
@@ -169,6 +208,27 @@
       cursor: pointer;
     }
 
+    .quick-cmd-strip {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .quick-cmd-btn {
+      background: var(--bg-2);
+      color: var(--text-1);
+      border: 1px solid var(--border);
+      padding: 3px 7px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      cursor: pointer;
+    }
+
+    .quick-cmd-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
     .cmd-reply-banner {
       background: #08121e;
       border-block-end: 1px solid #16324f;
@@ -179,6 +239,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 12px;
+      flex-wrap: wrap;
     }
 
     /* KPI SUMMARY RIBBON */
@@ -233,10 +294,35 @@
       background: #070a0f;
       border-block-end: 1px solid var(--border);
       scroll-snap-type: inline proximity;
+      scroll-padding-inline: 2.5rem;
       --fade-size: 2.5rem;
       --fade-dir: right;
       --fade-start-pos: 0;
       --fade-end-pos: 100%;
+      mask:
+        linear-gradient(black, black) no-clip subtract,
+        linear-gradient(to var(--fade-dir), black, transparent) var(--fade-start-pos) 0 / var(--fade-start) 100% no-repeat no-clip,
+        linear-gradient(to var(--fade-dir), transparent, black) var(--fade-end-pos) 0 / var(--fade-end) 100% no-repeat no-clip;
+      animation: reveal-fade-start linear both, hide-fade-end linear both;
+      animation-timeline: scroll(self inline);
+      animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+      transition: --fade-start .2s, --fade-end .2s;
+    }
+
+    .tablist.more-start {
+      --fade-start: var(--fade-size);
+    }
+
+    .tablist.more-end {
+      --fade-end: var(--fade-size);
+    }
+
+    @keyframes reveal-fade-start {
+      to { --fade-start: var(--fade-size); }
+    }
+
+    @keyframes hide-fade-end {
+      from { --fade-end: var(--fade-size); }
     }
 
     .tablist button {
@@ -313,6 +399,8 @@
       font-size: 11.5px;
       font-weight: 700;
       color: var(--accent);
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .box-header span.mcp-tag {
@@ -325,16 +413,17 @@
       padding: 10px;
     }
 
-    /* MODERN WEB GUIDANCE: RESPONSIVE TABLE (sticky headers + container queries) */
+    /* MODERN WEB GUIDANCE: RESPONSIVE & SORTABLE TABLE */
     .table-wrapper {
       overflow: auto;
       max-inline-size: 100%;
-      max-block-size: min(430px, 70vh);
+      max-block-size: min(440px, 72vh);
       container-type: inline-size;
     }
 
     table {
       width: 100%;
+      min-inline-size: 560px;
       border-collapse: separate;
       border-spacing: 0;
       font-size: 11.5px;
@@ -367,6 +456,63 @@
       text-align: left;
     }
 
+    /* MANDATORY from sortable-table guide: drop cell padding only on th:has(> button) */
+    th:has(> button) {
+      padding: 0;
+    }
+
+    th > button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+      width: 100%;
+      min-block-size: 28px;
+      padding: 6px 8px;
+      background: transparent;
+      color: inherit;
+      border: none;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    th:first-child > button {
+      justify-content: flex-start;
+    }
+
+    th > button:hover {
+      background: rgba(255, 149, 0, 0.12);
+      color: var(--accent);
+    }
+
+    th > button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    .sort-icon {
+      font-size: 10px;
+      opacity: 0.35;
+    }
+
+    th[aria-sort="ascending"] .sort-icon,
+    th[aria-sort="descending"] .sort-icon {
+      opacity: 1;
+      color: var(--accent);
+    }
+
+    th[aria-sort="ascending"] .sort-icon::before {
+      content: "▲";
+    }
+
+    th[aria-sort="descending"] .sort-icon::before {
+      content: "▼";
+    }
+
+    th:not([aria-sort]) .sort-icon::before {
+      content: "⇅";
+    }
+
     tbody th {
       position: sticky;
       inset-inline-start: 0;
@@ -382,7 +528,11 @@
       background: #161f30;
     }
 
-    @container (width < 600px) {
+    @container (width < 580px) {
+      table {
+        min-inline-size: 0;
+      }
+
       table, thead, tbody, tr, th, td {
         display: block;
         text-align: left;
@@ -410,7 +560,8 @@
         --label-4: "Precio ARS";
         --label-5: "Val. USD CCL";
         --label-6: "P&L %";
-        --label-7: "Peso %";
+        --label-7: "RSI 14";
+        --label-8: "Peso %";
       }
 
       #holdings-table td:nth-child(2)::before { content: var(--label-2) ": "; color: var(--text-2); }
@@ -419,6 +570,7 @@
       #holdings-table td:nth-child(5)::before { content: var(--label-5) ": "; color: var(--text-2); }
       #holdings-table td:nth-child(6)::before { content: var(--label-6) ": "; color: var(--text-2); }
       #holdings-table td:nth-child(7)::before { content: var(--label-7) ": "; color: var(--text-2); }
+      #holdings-table td:nth-child(8)::before { content: var(--label-8) ": "; color: var(--text-2); }
     }
 
     /* TREEMAP VISUALIZATION */
@@ -436,6 +588,11 @@
       flex-direction: column;
       justify-content: space-between;
       overflow: hidden;
+      cursor: pointer;
+    }
+
+    .treemap-tile:hover {
+      border-color: var(--accent);
     }
 
     .treemap-sym {
@@ -494,7 +651,7 @@
       background: var(--bg-2);
     }
 
-    /* REBALANCE CONTROLS */
+    /* REBALANCE & OPENBB CONTROLS */
     .strategy-bar {
       display: flex;
       flex-wrap: wrap;
@@ -530,6 +687,68 @@
       font-weight: 800;
       font-size: 12px;
       cursor: pointer;
+    }
+
+    .obb-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 6px;
+      margin-block-top: 8px;
+    }
+
+    .obb-kpi-item {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+    }
+
+    .obb-kpi-item span {
+      display: block;
+      font-size: 10px;
+      color: var(--text-2);
+    }
+
+    .obb-kpi-item strong {
+      font-size: 13px;
+      color: var(--text-0);
+    }
+
+    .router-chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-block-end: 10px;
+    }
+
+    .router-chip {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      color: var(--cyan);
+      padding: 2px 7px;
+      font-size: 10.5px;
+      cursor: pointer;
+      font-family: var(--font-mono);
+    }
+
+    .router-chip:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .obb-cmd-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-block-size: 270px;
+      overflow-y: auto;
+    }
+
+    .obb-cmd-card {
+      background: #080c14;
+      border: 1px solid var(--border);
+      border-inline-start: 3px solid var(--accent);
+      padding: 6px 8px;
+      font-size: 11px;
     }
 
     /* MODERN WEB GUIDANCE: NATIVE DIALOG */
@@ -618,14 +837,19 @@
       <span class="brand-badge">IOL x OPENBB TERMINAL</span>
       <span class="mcp-status">
         <span class="mcp-dot"></span>
-        MCP: mcp.invertironline.com (27 TOOLS)
+        IOL MCP: mcp.invertironline.com (27 TOOLS)
       </span>
+      <span class="obb-status" id="obb-badge">
+        OPENBB SDK v5.0 • 20 ROUTERS • 1.046 CMDS
+      </span>
+      <a class="switch-ui-link" href="/clara" title="Abrir la interfaz clara de HACKIOL">⇄ ESTACIÓN CLARA (/clara)</a>
     </div>
 
     <div class="fx-strip" id="fx-strip">
       <span>USD CCL: <strong id="fx-ccl">$1,195</strong></span>
       <span>USD MEP: <strong id="fx-mep">$1,172</strong></span>
       <span>OFICIAL: <strong id="fx-oficial">$1,085</strong></span>
+      <span>SOFR FED: <strong id="fx-sofr">4.35%</strong></span>
       <span>CAUCIÓN 1D: <strong id="fx-caucion">32.5% TNA</strong></span>
     </div>
 
@@ -641,20 +865,28 @@
 
   <!-- BLOOMBERG COMMAND LINE -->
   <form class="command-bar" id="cmd-form">
-    <label for="cmd-input" class="cmd-prompt">BBG/IOL &gt;</label>
+    <label for="cmd-input" class="cmd-prompt">BBG/OBB &gt;</label>
     <input
       id="cmd-input"
       class="cmd-input"
       type="text"
-      placeholder="Escribí un comando (PORT <GO>, RISK <GO>, FI <GO>, REBAL <GO>, SL YPFD <GO>) o pedile algo a la IA sobre tu cartera..."
+      placeholder="Comando: PORT <GO>, RISK <GO>, FI <GO>, REBAL <GO>, OBB <GO>, TA NVDA <GO>, SL YPFD <GO>..."
       autocomplete="off"
     />
     <button type="submit" class="btn-go">&lt;GO&gt;</button>
+    <div class="quick-cmd-strip" aria-label="Comandos rápidos Bloomberg">
+      <button type="button" class="quick-cmd-btn" data-cmd="PORT <GO>">PORT &lt;GO&gt;</button>
+      <button type="button" class="quick-cmd-btn" data-cmd="RISK <GO>">RISK &lt;GO&gt;</button>
+      <button type="button" class="quick-cmd-btn" data-cmd="FI <GO>">FI &lt;GO&gt;</button>
+      <button type="button" class="quick-cmd-btn" data-cmd="REBAL <GO>">REBAL &lt;GO&gt;</button>
+      <button type="button" class="quick-cmd-btn" data-cmd="OBB <GO>">OBB &lt;GO&gt;</button>
+      <button type="button" class="quick-cmd-btn" data-cmd="TA NVDA <GO>">TA NVDA &lt;GO&gt;</button>
+    </div>
   </form>
 
   <div class="cmd-reply-banner" id="cmd-banner">
-    <span id="cmd-reply-text">[MCP get_portfolio] Cartera autenticada cargada: 8 posiciones activas + liquidez T0 en ARS y USD.</span>
-    <span id="cmd-tool-badge" style="color: var(--accent)">TOOL: get_portfolio</span>
+    <span id="cmd-reply-text">[MCP get_portfolio + openbb_core] Cartera autenticada cargada: 8 posiciones activas + motores pandas_ta y scipy.optimize listos.</span>
+    <span id="cmd-tool-badge" style="color: var(--accent)">TOOL: get_portfolio + openbb</span>
   </div>
 
   <!-- KPI RIBBON -->
@@ -677,7 +909,7 @@
     <div class="kpi-card">
       <div class="kpi-label">Sharpe Ratio / Sortino (USD)</div>
       <div class="kpi-val up" id="kpi-sharpe">1.84 / 2.54</div>
-      <div class="kpi-sub">Rf: 4.5% US Treasury | 252 ruedas</div>
+      <div class="kpi-sub" id="kpi-rf-sub">Rf SOFR (OpenBB Fed): 4.35% | 252 ruedas</div>
     </div>
     <div class="kpi-card">
       <div class="kpi-label">Volatilidad / Max Drawdown</div>
@@ -688,18 +920,21 @@
 
   <!-- TABS & FUNCTION MODULES -->
   <main class="tabs-container">
-    <div class="tablist" focusgroup="tablist nomemory" aria-label="Módulos de la Terminal Bloomberg IOL">
+    <div class="tablist" id="main-tablist" focusgroup="tablist nomemory" aria-label="Módulos de la Terminal Bloomberg IOL x OpenBB">
       <button type="button" id="tab-port" data-panel="panel-port" aria-selected="true" focusgroupstart>
         1) PORT &lt;GO&gt; Radiografía &amp; Treemap
       </button>
       <button type="button" id="tab-risk" data-panel="panel-risk" aria-selected="false">
-        2) RISK &lt;GO&gt; Backtest, Sharpe &amp; Correlación
+        2) RISK &lt;GO&gt; Backtest, Sharpe &amp; Fama-French
       </button>
       <button type="button" id="tab-fi" data-panel="panel-fi" aria-selected="false">
-        3) FI &lt;GO&gt; Curva Bonos TIR/Duration &amp; Cashflow
+        3) FI &lt;GO&gt; Curva BYMA vs. US Treasury (OpenBB Fed)
       </button>
       <button type="button" id="tab-rebal" data-panel="panel-rebal" aria-selected="false">
-        4) REBAL &lt;GO&gt; Optimización &amp; Ejecución IOL MCP
+        4) REBAL &lt;GO&gt; Markowitz SLSQP &amp; Ejecución IOL
+      </button>
+      <button type="button" id="tab-obb" data-panel="panel-obb" aria-selected="false">
+        5) OBB &lt;GO&gt; OpenBB Quant TA &amp; SDK (1.046 Cmds)
       </button>
     </div>
 
@@ -709,21 +944,55 @@
         <div class="panel-inner">
           <div class="terminal-box">
             <div class="box-header">
-              <span>TENENCIAS EN TIEMPO REAL — CARTERA IOL</span>
-              <span class="mcp-tag">MCP: get_portfolio • get_asset_quote</span>
+              <span>TENENCIAS EN TIEMPO REAL — CARTERA IOL (ORDENABLE + OPENBB RSI)</span>
+              <span class="mcp-tag">MCP: get_portfolio • openbb.ta</span>
             </div>
+            <div id="holdings-sort-status" role="status" class="visually-hidden"></div>
             <div tabindex="0" role="region" aria-labelledby="holdings-caption" class="table-wrapper">
               <table id="holdings-table">
-                <caption id="holdings-caption">Posiciones valorizadas al tipo de cambio CCL en tiempo real</caption>
+                <caption id="holdings-caption">Posiciones valorizadas al tipo de cambio CCL en tiempo real (clic en columnas para ordenar; clic en una fila para analizar en OBB &lt;GO&gt;)</caption>
                 <thead>
                   <tr>
-                    <th scope="col">Ticker</th>
-                    <th scope="col">Instrumento</th>
-                    <th scope="col">Cantidad</th>
-                    <th scope="col">Precio ARS</th>
-                    <th scope="col">Val. USD CCL</th>
-                    <th scope="col">P&amp;L %</th>
-                    <th scope="col">Peso %</th>
+                    <th scope="col" data-type="text">
+                      <button type="button" commandfor="holdings-table" command="--sort">
+                        <span>Ticker</span><span class="sort-icon" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                    <th scope="col" data-type="text">
+                      <button type="button" commandfor="holdings-table" command="--sort">
+                        <span>Instrumento</span><span class="sort-icon" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                    <th scope="col" data-type="number">
+                      <button type="button" commandfor="holdings-table" command="--sort">
+                        <span>Cantidad</span><span class="sort-icon" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                    <th scope="col" data-type="number">
+                      <button type="button" commandfor="holdings-table" command="--sort">
+                        <span>Precio ARS</span><span class="sort-icon" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                    <th scope="col" data-type="number">
+                      <button type="button" commandfor="holdings-table" command="--sort">
+                        <span>Val. USD CCL</span><span class="sort-icon" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                    <th scope="col" data-type="number">
+                      <button type="button" commandfor="holdings-table" command="--sort">
+                        <span>P&amp;L %</span><span class="sort-icon" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                    <th scope="col" data-type="number">
+                      <button type="button" commandfor="holdings-table" command="--sort">
+                        <span>RSI(14)</span><span class="sort-icon" aria-hidden="true"></span>
+                      </button>
+                    </th>
+                    <th scope="col" data-type="number" aria-sort="descending">
+                      <button type="button" commandfor="holdings-table" command="--sort">
+                        <span>Peso %</span><span class="sort-icon" aria-hidden="true"></span>
+                      </button>
+                    </th>
                   </tr>
                 </thead>
                 <tbody id="holdings-tbody"></tbody>
@@ -734,8 +1003,8 @@
           <div style="display: flex; flex-direction: column; gap: 10px;">
             <div class="terminal-box">
               <div class="box-header">
-                <span>MAPA DE CALOR DE CARTERA (TREEMAP POR PESO Y VARIACIÓN DIARIA)</span>
-                <span class="mcp-tag">FINVIZ / KOYFIN VIEW</span>
+                <span>MAPA DE CALOR DE CARTERA (CLIC EN ACTIVO PARA ABRIR OBB TA &lt;GO&gt;)</span>
+                <span class="mcp-tag">FINVIZ / OPENBB VIEW</span>
               </div>
               <div class="box-body">
                 <div class="treemap-grid" id="treemap-grid"></div>
@@ -759,15 +1028,16 @@
           <div class="terminal-box">
             <div class="box-header">
               <span>BACKTEST HISTÓRICO (BASE 100 EN USD CCL): CARTERA vs. MERVAL vs. S&amp;P 500</span>
-              <span class="mcp-tag">MCP: get_price_history • QuantStats</span>
+              <span class="mcp-tag">MCP: get_price_history • OpenBB Fama-French</span>
             </div>
             <div class="box-body">
               <svg id="backtest-svg" viewBox="0 0 640 250" style="width: 100%; height: auto; background: #070a10; border: 1px solid var(--border);"></svg>
-              <div style="margin-block-start: 10px; font-size: 11px; color: var(--text-1); display: flex; justify-content: space-between;">
+              <div style="margin-block-start: 10px; font-size: 11px; color: var(--text-1); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
                 <span><strong style="color: var(--accent);">━━ Cartera IOL (+36.4% USD)</strong></span>
                 <span><strong style="color: var(--cyan);">━━ Merval CCL (+31.2% USD)</strong></span>
                 <span><strong style="color: var(--green);">┅┅ SPY ETF (+16.9% USD)</strong></span>
               </div>
+              <div id="famafrench-strip" style="margin-block-start: 10px; padding: 8px; background: #080d16; border: 1px solid var(--border); font-size: 11px; color: var(--text-1);"></div>
             </div>
           </div>
 
@@ -792,13 +1062,14 @@
         <div class="panel-inner">
           <div class="terminal-box">
             <div class="box-header">
-              <span>CURVA DE RENTA FIJA ARGENTINA — TIR (%) vs. MODIFIED DURATION</span>
-              <span class="mcp-tag">MCP: get_fixed_income_analytics</span>
+              <span>CURVA SOBERANA ARGENTINA (BYMA) vs. US TREASURY (OPENBB FEDERAL RESERVE)</span>
+              <span class="mcp-tag">openbb_federal_reserve.yield_curve • get_fixed_income_analytics</span>
             </div>
             <div class="box-body">
               <svg id="fi-curve-svg" viewBox="0 0 640 265" style="width: 100%; height: auto; background: #070a10; border: 1px solid var(--border);"></svg>
               <div style="margin-block-start: 8px; font-size: 11px; color: var(--text-1);">
-                Puntos <strong class="amber">NARANJAS</strong> = Bonos en tu cartera IOL (`AL30`, `GD35`, `S31M6`). Puntos <strong class="cyan">CELESTES</strong> = Oportunidades del mercado BYMA.
+                Puntos <strong class="amber">NARANJAS</strong> = Cartera IOL (`AL30`, `GD35`, `S31M6`). Puntos <strong class="cyan">CELESTES</strong> = Curva BYMA.
+                Línea <strong class="up">VERDE PUNTEADA</strong> = Curva US Treasury en vivo vía `openbb_federal_reserve`.
               </div>
             </div>
           </div>
@@ -821,13 +1092,13 @@
         <div class="panel-inner">
           <div class="terminal-box">
             <div class="box-header">
-              <span>OPTIMIZADOR MARKOWITZ &amp; REBALANCEO DISCRETO (CON COSTOS REALES IOL)</span>
+              <span>OPTIMIZADOR MARKOWITZ (`scipy.optimize.minimize` SLSQP) &amp; REBALANCEO IOL</span>
               <span class="mcp-tag">MCP: validate_order • place_order • accept_ddjj</span>
             </div>
             <div class="box-body">
               <div class="strategy-bar">
-                <button type="button" class="btn-strat active" data-strat="max_sharpe">Max Sharpe Ratio (USD)</button>
-                <button type="button" class="btn-strat" data-strat="min_vol">Mínima Volatilidad</button>
+                <button type="button" class="btn-strat active" data-strat="max_sharpe">Max Sharpe SLSQP (USD)</button>
+                <button type="button" class="btn-strat" data-strat="min_vol">Mínima Varianza SLSQP</button>
                 <button type="button" class="btn-strat" data-strat="hard_dollar_carry">Hard Dollar + Carry</button>
                 <button type="button" class="btn-strat" data-strat="aggressive_ai_energy">Agresivo IA &amp; Energía</button>
                 <button type="button" class="btn-exec" id="btn-open-rebal-modal" command="show-modal" commandfor="order-confirm-dialog">
@@ -837,12 +1108,12 @@
 
               <div tabindex="0" role="region" aria-labelledby="rebal-caption" class="table-wrapper">
                 <table id="rebal-table">
-                  <caption id="rebal-caption">Órdenes discretas validadas contra el motor pre-trade de IOL (incluye comisión 0.50% + derechos BYMA + IVA)</caption>
+                  <caption id="rebal-caption">Órdenes discretas calculadas por `scipy.optimize.minimize` y validadas contra el motor pre-trade de IOL (comisión 0.50% + derechos BYMA + IVA)</caption>
                   <thead>
                     <tr>
                       <th scope="col">Ticker</th>
                       <th scope="col">Peso Actual</th>
-                      <th scope="col">Peso Objetivo</th>
+                      <th scope="col">Peso Óptimo</th>
                       <th scope="col">Acción</th>
                       <th scope="col">Delta Nominales</th>
                       <th scope="col">Monto USD CCL</th>
@@ -859,7 +1130,7 @@
             <div class="terminal-box">
               <div class="box-header">
                 <span>DESGLOSE PRE-TRADE (`validate_order`)</span>
-                <span class="mcp-tag">AUDITORÍA DE COSTOS IOL</span>
+                <span class="mcp-tag" id="rebal-solver-tag">SOLVER: scipy.optimize (SLSQP)</span>
               </div>
               <div class="box-body" id="cost-breakdown-box"></div>
             </div>
@@ -870,6 +1141,62 @@
                 <span class="mcp-tag">PROTECCIÓN CONTINGENTE</span>
               </div>
               <div class="box-body" id="sl-tp-box"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL 5: OBB <GO> (OPENBB PLATFORM SDK & PANDAS-TA ANALYTICS) -->
+      <div role="tabpanel" id="panel-obb" aria-labelledby="tab-obb" hidden="until-found">
+        <div class="panel-inner">
+          <div class="terminal-box">
+            <div class="box-header">
+              <span>OPENBB TECHNICAL ANALYTICS (`pandas-ta-openbb` • BOLLINGER + EMA20 + RSI 14)</span>
+              <span class="mcp-tag" id="obb-engine-tag">pandas-ta-openbb v0.4.25 + openbb_core v2.0.1</span>
+            </div>
+            <div class="box-body">
+              <div class="strategy-bar" id="obb-asset-buttons" aria-label="Seleccionar instrumento para análisis técnico OpenBB">
+                <button type="button" class="btn-strat active" data-obb-sym="YPFD">YPFD</button>
+                <button type="button" class="btn-strat" data-obb-sym="AL30">AL30</button>
+                <button type="button" class="btn-strat" data-obb-sym="GD35">GD35</button>
+                <button type="button" class="btn-strat" data-obb-sym="GGAL">GGAL</button>
+                <button type="button" class="btn-strat" data-obb-sym="PAMP">PAMP</button>
+                <button type="button" class="btn-strat" data-obb-sym="SPY">SPY</button>
+                <button type="button" class="btn-strat" data-obb-sym="NVDA">NVDA</button>
+                <button type="button" class="btn-strat" data-obb-sym="S31M6">S31M6</button>
+                <button type="button" class="btn-strat" data-obb-sym="GD30">GD30</button>
+                <button type="button" class="btn-strat" data-obb-sym="AAPL">AAPL</button>
+                <button type="button" class="btn-strat" data-obb-sym="TXAR">TXAR</button>
+              </div>
+
+              <div id="obb-asset-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-block-end:8px; padding:6px 8px; background:#080d16; border:1px solid var(--border);"></div>
+
+              <svg id="obb-ta-svg" viewBox="0 0 640 255" style="width: 100%; height: auto; background: #070a10; border: 1px solid var(--border);"></svg>
+
+              <div class="obb-kpi-grid" id="obb-indicators-grid"></div>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            <div class="terminal-box">
+              <div class="box-header">
+                <span>EXPLORADOR DEL SDK DE OPENBB (`ReferenceLoader` — 1.046 ENDPOINTS)</span>
+                <span class="mcp-tag">antigravity IDE / openbb_platform</span>
+              </div>
+              <div class="box-body">
+                <div class="router-chip-list" id="obb-routers-list" aria-label="Filtrar por router de OpenBB"></div>
+                <form id="obb-search-form" style="display:flex; gap:6px; margin-block-end:8px;">
+                  <input
+                    id="obb-search-input"
+                    class="cmd-input"
+                    type="search"
+                    placeholder="Buscar comando en OpenBB (ej: yield_curve, cboe, options, cpi, sofr, sec)..."
+                    aria-label="Buscar comando en el catálogo de OpenBB"
+                  />
+                  <button type="submit" class="btn-go">BUSCAR</button>
+                </form>
+                <div class="obb-cmd-list" id="obb-cmd-results"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -893,15 +1220,15 @@
 
   <!-- BOTTOM MCP TELEMETRY STREAM -->
   <footer class="mcp-log-strip">
-    <div style="display: flex; justify-content: space-between; font-size: 10.5px; color: var(--text-2);">
-      <span>REGISTRO DE LLAMADAS AL SERVIDOR MCP DE IOL (`https://mcp.invertironline.com`)</span>
+    <div style="display: flex; justify-content: space-between; font-size: 10.5px; color: var(--text-2); flex-wrap: wrap; gap: 8px;">
+      <span>TELEMETRÍA EN VIVO: IOL MCP (`mcp.invertironline.com`) + OPENBB PLATFORM SDK v5.0 (`openbb_core`, `pandas_ta`, `scipy`)</span>
       <span>HACKAIOL — ITBA IEEE COMPUTER SOCIETY &amp; IOL INVERSIONES</span>
     </div>
     <div class="mcp-log-list" id="mcp-log-list"></div>
   </footer>
 
   <script type="module">
-    // Fallback for dialog closedby="any" on browsers without native HTMLDialogElement.prototype.closedBy
+    // 1) Fallback for dialog closedby="any" on browsers without native HTMLDialogElement.prototype.closedBy
     if (!('closedBy' in HTMLDialogElement.prototype)) {
       const outside = (e, dialog) => {
         const r = dialog.getBoundingClientRect();
@@ -914,8 +1241,25 @@
       }
     }
 
+    // 2) Fallback for tablist scroll edge fades when CSS scroll-driven animations are unavailable
+    if (!CSS.supports('animation-timeline', 'scroll()')) {
+      for (const scroller of document.querySelectorAll('.tablist')) {
+        const [first, last] = [scroller.firstElementChild, scroller.lastElementChild];
+        if (first && last) {
+          const observer = new IntersectionObserver((entries) => {
+            for (const { target, intersectionRatio } of entries) {
+              scroller.classList.toggle(target === first ? 'more-start' : 'more-end', intersectionRatio < 1);
+            }
+          }, { root: scroller, threshold: 1, rootMargin: '1px' });
+          observer.observe(first);
+          observer.observe(last);
+        }
+      }
+    }
+
     let appState = null;
     let activeStrategy = "max_sharpe";
+    let activeObbSymbol = "YPFD";
 
     const tabButtons = Array.from(document.querySelectorAll('.tablist button'));
     const tabPanels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
@@ -936,7 +1280,7 @@
           panel.removeAttribute('tabindex');
         }
       }
-      targetTabBtn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      targetTabBtn.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' });
     }
 
     for (const btn of tabButtons) {
@@ -950,8 +1294,69 @@
       });
     }
 
+    // 3) Modern Web Guidance: Sortable Table with DOM row movement (moveBefore / appendChild) & Intl.Collator
+    const holdingsTable = document.getElementById('holdings-table');
+    const holdingsTbody = document.getElementById('holdings-tbody');
+    const holdingsSortStatus = document.getElementById('holdings-sort-status');
+    const collator = new Intl.Collator('es-AR', { numeric: true, sensitivity: 'base' });
+
+    function sortRows(rows, index, type, direction) {
+      const factor = direction === 'ascending' ? 1 : -1;
+      const value = (row) => row.cells[index].dataset.value ?? row.cells[index].textContent.trim();
+      return rows.sort((a, b) =>
+        factor * (type === 'number' ? Number(value(a)) - Number(value(b)) : collator.compare(value(a), value(b)))
+      );
+    }
+
+    function reorderRows(container, orderedRows) {
+      const canMoveBefore = 'moveBefore' in Element.prototype;
+      for (const row of orderedRows) {
+        if (canMoveBefore) {
+          container.moveBefore(row, null);
+        } else {
+          container.appendChild(row);
+        }
+      }
+    }
+
+    function sortByHeaderButton(button) {
+      const th = button.closest('th');
+      if (!th) return;
+      const direction = th.getAttribute('aria-sort') === 'ascending' ? 'descending' : 'ascending';
+      for (const header of holdingsTable.tHead.rows[0].cells) {
+        header.removeAttribute('aria-sort');
+      }
+      th.setAttribute('aria-sort', direction);
+      const rows = sortRows([...holdingsTbody.rows], th.cellIndex, th.dataset.type, direction);
+      reorderRows(holdingsTbody, rows);
+      holdingsSortStatus.textContent = `Ordenado por ${button.textContent.trim()}, ${direction === 'ascending' ? 'ascendente' : 'descendente'}, ${rows.length} filas`;
+    }
+
+    holdingsTable.addEventListener('command', (event) => {
+      if (event.command === '--sort') sortByHeaderButton(event.source);
+    });
+
+    if (!('commandForElement' in HTMLButtonElement.prototype)) {
+      for (const button of holdingsTable.tHead.querySelectorAll('button[command="--sort"]')) {
+        button.addEventListener('click', () => sortByHeaderButton(button));
+      }
+    }
+
     function fmtNum(n, dec = 0) {
       return Number(n).toLocaleString('es-AR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    }
+
+    async function inspectAssetInOpenBB(symbol) {
+      activeObbSymbol = symbol;
+      document.querySelectorAll('[data-obb-sym]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.obbSym === symbol);
+      });
+      const obbTab = document.getElementById('tab-obb');
+      if (obbTab) selectTab(obbTab);
+      const res = await fetch(`/api/openbb/asset/${encodeURIComponent(symbol)}`);
+      const data = await res.json();
+      if (data.ta) renderOpenBBTaPanel(data.ta);
+      if (data.execution_log) renderExecutionLog(data.execution_log);
     }
 
     function renderAll(state) {
@@ -960,6 +1365,26 @@
       document.getElementById('fx-ccl').textContent = `$${fmtNum(d.ccl, 0)}`;
       document.getElementById('fx-mep').textContent = `$${fmtNum(d.mep, 0)}`;
       document.getElementById('fx-oficial').textContent = `$${fmtNum(d.oficial, 0)}`;
+
+      if (state.openbb_meta) {
+        const obb = state.openbb_meta;
+        document.getElementById('fx-sofr').textContent = `${obb.sofr_rate_pct}%`;
+        document.getElementById('obb-badge').textContent =
+          `OPENBB SDK v${obb.version} • ${obb.routers.length} ROUTERS • ${fmtNum(obb.total_commands)} CMDS`;
+        document.getElementById('kpi-rf-sub').textContent =
+          `Rf SOFR (OpenBB Fed): ${obb.sofr_rate_pct}% | 252 ruedas`;
+
+        const ff = obb.famafrench || {};
+        document.getElementById('famafrench-strip').innerHTML = `
+          <strong class="amber">FACTORES FAMA-FRENCH (` + '`openbb_famafrench`' + ` — ${ff.date || '2026'}):</strong>
+          Mkt-RF: <strong class="cyan">${ff.mkt_rf ?? 1.42}%</strong> •
+          SMB (Size): <strong>${ff.smb ?? -0.38}%</strong> •
+          HML (Value): <strong class="up">${ff.hml ?? 0.64}%</strong> •
+          RF Mensual: <strong>${ff.rf ?? 0.36}%</strong>
+        `;
+
+        renderOpenBBRouters(obb.routers);
+      }
 
       const s = state.summary;
       document.getElementById('kpi-equity-usd').textContent = `USD ${fmtNum(s.total_equity_usd, 0)}`;
@@ -973,17 +1398,17 @@
       document.getElementById('kpi-vol-dd').textContent = `${r.volatility_annual_pct}% / ${r.max_drawdown_pct}%`;
       document.getElementById('kpi-betas').textContent = `Beta Merval: ${r.beta_vs_merval} | Beta SPY: ${r.beta_vs_spy}`;
 
-      // 1) Holdings Table
-      const tbody = document.getElementById('holdings-tbody');
-      tbody.innerHTML = state.assets.map((a) => `
-        <tr>
-          <th scope="row">${a.symbol}</th>
-          <td>${a.type}</td>
-          <td>${fmtNum(a.quantity)}</td>
-          <td>$${fmtNum(a.price_ars, 2)} <span class="${a.daily_change_pct >= 0 ? 'up' : 'down'}">(${a.daily_change_pct >= 0 ? '+' : ''}${a.daily_change_pct}%)</span></td>
-          <td class="cyan">USD ${fmtNum(a.market_value_usd, 0)}</td>
-          <td class="${a.pnl_pct >= 0 ? 'up' : 'down'}">${a.pnl_pct >= 0 ? '+' : ''}${a.pnl_pct}%</td>
-          <td class="amber"><strong>${a.weight_pct}%</strong></td>
+      // 1) Holdings Table (with data-value attributes for accurate numeric sorting)
+      holdingsTbody.innerHTML = state.assets.map((a) => `
+        <tr data-sym="${a.symbol}" style="cursor:pointer;" title="Clic para abrir análisis técnico OpenBB de ${a.symbol}">
+          <th scope="row" data-value="${a.symbol}">${a.symbol}</th>
+          <td data-value="${a.type}">${a.type}</td>
+          <td data-value="${a.quantity}">${fmtNum(a.quantity)}</td>
+          <td data-value="${a.price_ars}">$${fmtNum(a.price_ars, 2)} <span class="${a.daily_change_pct >= 0 ? 'up' : 'down'}">(${a.daily_change_pct >= 0 ? '+' : ''}${a.daily_change_pct}%)</span></td>
+          <td data-value="${a.market_value_usd}" class="cyan">USD ${fmtNum(a.market_value_usd, 0)}</td>
+          <td data-value="${a.pnl_pct}" class="${a.pnl_pct >= 0 ? 'up' : 'down'}">${a.pnl_pct >= 0 ? '+' : ''}${a.pnl_pct}%</td>
+          <td data-value="${a.rsi_14 ?? 50}" class="${(a.rsi_14 ?? 50) > 70 ? 'down' : ((a.rsi_14 ?? 50) < 40 ? 'up' : 'cyan')}">${fmtNum(a.rsi_14 ?? 50, 1)}</td>
+          <td data-value="${a.weight_pct}" class="amber"><strong>${a.weight_pct}%</strong></td>
         </tr>
       `).join('');
 
@@ -997,7 +1422,7 @@
           ? 'rgba(0, 230, 118, 0.14)'
           : 'rgba(255, 77, 77, 0.24)';
         return `
-          <div class="treemap-tile" style="grid-column: span ${spans[idx % spans.length]}; background: ${bg};">
+          <div class="treemap-tile" data-sym="${a.symbol}" style="grid-column: span ${spans[idx % spans.length]}; background: ${bg};" title="Analizar ${a.symbol} en OpenBB TA">
             <div style="display:flex; justify-content:space-between;">
               <span class="treemap-sym">${a.symbol}</span>
               <span class="${a.daily_change_pct >= 0 ? 'up' : 'down'}">${a.daily_change_pct >= 0 ? '+' : ''}${a.daily_change_pct}%</span>
@@ -1020,17 +1445,30 @@
       renderBacktestSvg(state.backtest);
       renderCorrelationMatrix(state.correlation);
 
-      // 5) Fixed Income SVG & Cashflow SVG
-      renderFixedIncomeCurve(state.fixed_income_curve);
+      // 5) Fixed Income SVG (with OpenBB US Treasury Curve overlay) & Cashflow SVG
+      renderFixedIncomeCurve(state.fixed_income_curve, state.openbb_meta?.us_yield_curve || []);
       renderCashflowChart(state.cashflow_calendar);
 
       // 6) Rebalance preview & SL/TP
       if (state.rebalance_preview) {
         renderRebalanceTable(state.rebalance_preview);
       }
+      if (state.initial_ta) {
+        renderOpenBBTaPanel(state.initial_ta);
+      }
       renderStopLossOrders(state.stop_loss_orders);
       renderExecutionLog(state.execution_log);
     }
+
+    holdingsTbody.addEventListener('click', (e) => {
+      const tr = e.target.closest('tr[data-sym]');
+      if (tr) inspectAssetInOpenBB(tr.dataset.sym);
+    });
+
+    document.getElementById('treemap-grid').addEventListener('click', (e) => {
+      const tile = e.target.closest('.treemap-tile[data-sym]');
+      if (tile) inspectAssetInOpenBB(tile.dataset.sym);
+    });
 
     function renderBacktestSvg(bt) {
       const svg = document.getElementById('backtest-svg');
@@ -1082,17 +1520,17 @@
       grid.innerHTML = html;
     }
 
-    function renderFixedIncomeCurve(bonds) {
+    function renderFixedIncomeCurve(bonds, usYieldCurve) {
       const svg = document.getElementById('fi-curve-svg');
       const W = 640, H = 265, padL = 48, padR = 24, padT = 22, padB = 34;
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
       const maxDur = 7.0, maxTir = 38.0;
-      const toX = (d) => padL + (d / maxDur) * plotW;
-      const toY = (t) => padT + plotH - (t / maxTir) * plotH;
+      const toX = (d) => padL + (Math.min(maxDur, d) / maxDur) * plotW;
+      const toY = (t) => padT + plotH - (Math.min(maxTir, t) / maxTir) * plotH;
 
       let grid = '';
-      for (const t of [0, 10, 20, 30, 38]) {
+      for (const t of [0, 5, 10, 20, 30, 38]) {
         const y = toY(t);
         grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1c2536" stroke-dasharray="3,3"/>`;
         grid += `<text x="${padL - 6}" y="${y + 4}" fill="#6c7c99" font-size="10" text-anchor="end">${t}%</text>`;
@@ -1100,6 +1538,17 @@
       for (let d = 0; d <= 7; d++) {
         const x = toX(d);
         grid += `<text x="${x}" y="${H - 8}" fill="#a9b7d0" font-size="10" text-anchor="middle">${d}y</text>`;
+      }
+
+      // Overlay US Treasury Yield Curve up to 7Y from openbb_federal_reserve
+      let ustLine = '';
+      const ustFiltered = (usYieldCurve || []).filter((p) => p.maturity_years <= 7.0);
+      if (ustFiltered.length >= 2) {
+        const pts = ustFiltered.map((p) => `${toX(p.maturity_years).toFixed(1)},${toY(p.rate_pct).toFixed(1)}`).join(' ');
+        ustLine = `
+          <polyline fill="none" stroke="#00e676" stroke-width="2" stroke-dasharray="4,3" points="${pts}" />
+          <text x="${W - padR - 6}" y="${toY(ustFiltered[ustFiltered.length - 1].rate_pct) - 6}" fill="#00e676" font-size="10" text-anchor="end">US Treasury (OpenBB Fed ~${ustFiltered[ustFiltered.length - 1].rate_pct}%)</text>
+        `;
       }
 
       const points = bonds.map((b) => {
@@ -1113,7 +1562,7 @@
         `;
       }).join('');
 
-      svg.innerHTML = `${grid}${points}`;
+      svg.innerHTML = `${grid}${ustLine}${points}`;
     }
 
     function renderCashflowChart(cf) {
@@ -1146,6 +1595,9 @@
 
     function renderRebalanceTable(reb) {
       const tbody = document.getElementById('rebal-tbody');
+      if (reb.solver) {
+        document.getElementById('rebal-solver-tag').textContent = `SOLVER: ${reb.solver}`;
+      }
       tbody.innerHTML = reb.orders.map((o) => {
         const sideClass = o.side === 'COMPRA' ? 'up' : (o.side === 'VENTA' ? 'down' : '');
         return `
@@ -1177,7 +1629,6 @@
         </div>
       `;
 
-      // Populate Dialog Confirmation Summary
       const activeOrders = reb.orders.filter((o) => o.delta_qty !== 0);
       document.getElementById('dialog-orders-summary').innerHTML = activeOrders.map((o) => `
         <div style="display:flex; justify-content:space-between; padding:4px 0; border-block-end:1px solid #1a2233;">
@@ -1186,6 +1637,129 @@
         </div>
       `).join('');
     }
+
+    function renderOpenBBTaPanel(ta) {
+      const ind = ta.indicators;
+      document.getElementById('obb-engine-tag').textContent = ta.engine;
+      document.getElementById('obb-asset-header').innerHTML = `
+        <div>
+          <strong class="amber" style="font-size:14px;">${ta.symbol}</strong>
+          <span style="color:var(--text-1); margin-inline-start:6px;">${ta.name} (${ta.type})</span>
+        </div>
+        <div>
+          <span class="cyan" style="font-weight:700;">ARS ${fmtNum(ta.price_ars, 2)}</span>
+          <span class="${ta.daily_change_pct >= 0 ? 'up' : 'down'}" style="margin-inline-start:6px;">(${ta.daily_change_pct >= 0 ? '+' : ''}${ta.daily_change_pct}%)</span>
+          <span style="margin-inline-start:10px; padding:2px 6px; background:var(--accent-dim); border:1px solid var(--accent); color:var(--accent); font-size:11px;">
+            ${ind.quant_signal}
+          </span>
+        </div>
+      `;
+
+      document.getElementById('obb-indicators-grid').innerHTML = `
+        <div class="obb-kpi-item">
+          <span>RSI (14 Ruedas)</span>
+          <strong class="${ind.rsi_14 > 70 ? 'down' : (ind.rsi_14 < 40 ? 'up' : 'cyan')}">${ind.rsi_14}</strong>
+        </div>
+        <div class="obb-kpi-item">
+          <span>MACD (12, 26, 9)</span>
+          <strong class="${ind.macd_hist >= 0 ? 'up' : 'down'}">${ind.macd} (H: ${ind.macd_hist})</strong>
+        </div>
+        <div class="obb-kpi-item">
+          <span>Bollinger Superior (2σ)</span>
+          <strong class="amber">$${fmtNum(ind.bb_upper, 2)}</strong>
+        </div>
+        <div class="obb-kpi-item">
+          <span>Bollinger Inferior (2σ)</span>
+          <strong class="cyan">$${fmtNum(ind.bb_lower, 2)}</strong>
+        </div>
+        <div class="obb-kpi-item">
+          <span>EMA 20 / EMA 50</span>
+          <strong>$${fmtNum(ind.ema_20, 1)} / $${fmtNum(ind.ema_50, 1)}</strong>
+        </div>
+        <div class="obb-kpi-item">
+          <span>ATR (14) / Vol. Anual</span>
+          <strong>$${fmtNum(ind.atr_14, 2)} (${ta.vol_annual_pct}%)</strong>
+        </div>
+      `;
+
+      // Render SVG Price + Bollinger Bands + EMA20
+      const svg = document.getElementById('obb-ta-svg');
+      const s = ta.series;
+      const W = 640, H = 255, padL = 54, padR = 18, padT = 18, padB = 28;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const allVals = [...s.close, ...s.bb_upper, ...s.bb_lower];
+      const minV = Math.min(...allVals) * 0.985;
+      const maxV = Math.max(...allVals) * 1.015;
+      const n = s.close.length;
+      const toX = (i) => padL + (i / (n - 1)) * plotW;
+      const toY = (v) => padT + plotH - ((v - minV) / Math.max(maxV - minV, 1e-6)) * plotH;
+      const poly = (arr) => arr.map((v, i) => `${toX(i).toFixed(1)},${toY(v).toFixed(1)}`).join(' ');
+
+      const upperPts = s.bb_upper.map((v, i) => `${toX(i).toFixed(1)},${toY(v).toFixed(1)}`);
+      const lowerPts = s.bb_lower.map((v, i) => `${toX(i).toFixed(1)},${toY(v).toFixed(1)}`).reverse();
+      const bandPolygon = [...upperPts, ...lowerPts].join(' ');
+
+      let grid = '';
+      for (let step = 0; step <= 4; step++) {
+        const val = minV + (step / 4) * (maxV - minV);
+        const y = toY(val);
+        grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#1c2536" stroke-dasharray="3,3"/>`;
+        grid += `<text x="${padL - 6}" y="${y + 4}" fill="#6c7c99" font-size="10" text-anchor="end">$${fmtNum(val, val < 10 ? 2 : 0)}</text>`;
+      }
+
+      svg.innerHTML = `
+        ${grid}
+        <polygon points="${bandPolygon}" fill="rgba(0, 212, 255, 0.09)" />
+        <polyline fill="none" stroke="#00d4ff" stroke-width="1.3" stroke-dasharray="4,3" points="${poly(s.bb_upper)}" />
+        <polyline fill="none" stroke="#00d4ff" stroke-width="1.3" stroke-dasharray="4,3" points="${poly(s.bb_lower)}" />
+        <polyline fill="none" stroke="#00e676" stroke-width="1.8" points="${poly(s.ema_20)}" />
+        <polyline fill="none" stroke="#ff9500" stroke-width="2.6" points="${poly(s.close)}" />
+        <text x="${padL + 6}" y="${padT + 12}" fill="#ff9500" font-size="10.5" font-weight="700">━━ Precio Close (${ta.symbol})</text>
+        <text x="${padL + 170}" y="${padT + 12}" fill="#00e676" font-size="10.5">━━ EMA(20)</text>
+        <text x="${padL + 260}" y="${padT + 12}" fill="#00d4ff" font-size="10.5">┅┅ Bandas de Bollinger (20, 2.0σ)</text>
+      `;
+    }
+
+    function renderOpenBBRouters(routers) {
+      const box = document.getElementById('obb-routers-list');
+      if (box.childElementCount > 0) return;
+      box.innerHTML = routers.map((r) =>
+        `<button type="button" class="router-chip" data-router="${r}">/${r}</button>`
+      ).join('');
+      box.addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-router]');
+        if (!chip) return;
+        const input = document.getElementById('obb-search-input');
+        input.value = `/${chip.dataset.router}`;
+        loadOpenBBCommands(input.value);
+      });
+    }
+
+    async function loadOpenBBCommands(query = '') {
+      const res = await fetch(`/api/openbb/commands?q=${encodeURIComponent(query)}`);
+      const data = await res.json();
+      const container = document.getElementById('obb-cmd-results');
+      container.innerHTML = data.results.map((item) => `
+        <div class="obb-cmd-card">
+          <div style="display:flex; justify-content:space-between; gap:8px;">
+            <strong class="amber">${item.command}()</strong>
+            <span class="cyan">${item.model}</span>
+          </div>
+          <div style="color:var(--text-1); margin-block-start:2px;">${item.description || item.path}</div>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('obb-search-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      loadOpenBBCommands(document.getElementById('obb-search-input').value);
+    });
+
+    document.getElementById('obb-asset-buttons').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-obb-sym]');
+      if (btn) inspectAssetInOpenBB(btn.dataset.obbSym);
+    });
 
     function renderStopLossOrders(orders) {
       document.getElementById('sl-tp-box').innerHTML = orders.map((o) => `
@@ -1205,10 +1779,10 @@
       `).join('');
     }
 
-    // Strategy switcher
-    document.querySelectorAll('.btn-strat').forEach((btn) => {
+    // Strategy switcher in REBAL <GO>
+    document.querySelectorAll('#panel-rebal .btn-strat').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        document.querySelectorAll('.btn-strat').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('#panel-rebal .btn-strat').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         activeStrategy = btn.dataset.strat;
         const res = await fetch('/api/rebalance/validate', {
@@ -1260,13 +1834,7 @@
       }
     });
 
-    // Command Bar Handler
-    document.getElementById('cmd-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const input = document.getElementById('cmd-input');
-      const text = input.value.trim();
-      if (!text) return;
-
+    async function executeTerminalCommand(text) {
       const res = await fetch('/api/command', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1279,15 +1847,37 @@
         const btn = document.getElementById(`tab-${data.target_tab}`);
         if (btn) selectTab(btn);
       }
+      if (data.ta) {
+        activeObbSymbol = data.ta.symbol;
+        document.querySelectorAll('[data-obb-sym]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.obbSym === activeObbSymbol);
+        });
+        renderOpenBBTaPanel(data.ta);
+      }
       if (data.stop_loss_orders) renderStopLossOrders(data.stop_loss_orders);
       if (data.execution_log) renderExecutionLog(data.execution_log);
+    }
+
+    // Command Bar Handler
+    document.getElementById('cmd-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('cmd-input');
+      const text = input.value.trim();
+      if (!text) return;
+      await executeTerminalCommand(text);
       input.value = '';
+    });
+
+    // Quick command buttons
+    document.querySelectorAll('.quick-cmd-btn').forEach((btn) => {
+      btn.addEventListener('click', () => executeTerminalCommand(btn.dataset.cmd));
     });
 
     // Initial load
     const initRes = await fetch('/api/state');
     const initData = await initRes.json();
     renderAll(initData);
+    loadOpenBBCommands('');
   </script>
 </body>
 </html>

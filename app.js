@@ -582,6 +582,24 @@ function renderResearch(asset) {
   document.querySelector("#research-chart-caption").textContent = `Evolución hipotética · ${asset.name} · 1 año`;
   document.querySelector("#research-chart-title").textContent = `Serie sintética de ${asset.name}`;
   renderResearchChart(asset);
+
+  // If served by the OpenBB + IOL FastAPI backend, enrich with real pandas-ta-openbb metrics
+  if (window.location.protocol.startsWith("http")) {
+    fetch(`/api/openbb/asset/${encodeURIComponent(asset.name)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && data.ta && data.ta.indicators) {
+          const ind = data.ta.indicators;
+          const srcBadge = document.querySelector(".research-source");
+          if (srcBadge) srcBadge.textContent = `OpenBB SDK (${data.ta.engine})`;
+          document.querySelector("#research-context").textContent =
+            `${asset.name} (${data.ta.sector}) · Motor OpenBB pandas_ta: RSI(14) ${ind.rsi_14} · ` +
+            `Bollinger [$${currency.format(Math.round(ind.bb_lower))} – $${currency.format(Math.round(ind.bb_upper))}] · ` +
+            `MACD ${ind.macd} · Señal: ${ind.quant_signal}.`;
+        }
+      })
+      .catch(() => {});
+  }
 }
 
 function findResearchAsset(query) {
