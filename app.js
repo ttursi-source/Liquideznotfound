@@ -570,6 +570,61 @@ function renderResearchChart(asset) {
   document.querySelector("#research-chart-description").textContent = `Serie hipotética de ${asset.name}, retorno sintético ${formatChange(change)} durante el último año.`;
 }
 
+function renderLiveResearchChart(q) {
+  const values = q.series.close;
+  if (!values || values.length < 2) return;
+  const change = (q.returns && q.returns["1Y"] ? q.returns["1Y"] : 0) / 100;
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const padding = Math.max((high - low) * 0.16, high * 0.005);
+  const min = low - padding;
+  const max = high + padding;
+  const chart = { left: 54, right: 704, top: 24, bottom: 220 };
+  const x = (index) => chart.left + (index / (values.length - 1)) * (chart.right - chart.left);
+  const y = (value) => chart.bottom - ((value - min) / Math.max(max - min, 1e-6)) * (chart.bottom - chart.top);
+  const linePoints = values.map((value, index) => [x(index), y(value)]);
+  const line = linePoints.map(([xPoint, yPoint], index) => `${index ? "L" : "M"}${xPoint.toFixed(1)} ${yPoint.toFixed(1)}`).join(" ");
+  const area = `${line} L${chart.right} ${chart.bottom} L${chart.left} ${chart.bottom} Z`;
+  const yLabels = Array.from({ length: 5 }, (_, index) => {
+    const value = max - (index / 4) * (max - min);
+    const yPoint = chart.top + (index / 4) * (chart.bottom - chart.top) + 4;
+    return `<text x="0" y="${yPoint.toFixed(1)}">${value >= 1000 ? currency.format(Math.round(value)) : value.toFixed(1)}</text>`;
+  }).join("");
+  const dates = q.series.dates || [];
+  const xIdx = [0, Math.floor((dates.length - 1) * 0.5), dates.length - 1];
+  const xLabels = xIdx.map((idx, i) => {
+    const xPoint = chart.left + (i / 2) * (chart.right - chart.left);
+    return `<text x="${xPoint.toFixed(1)}" y="243">${dates[idx] || ""}</text>`;
+  }).join("");
+  document.querySelector("#research-area").setAttribute("d", area);
+  document.querySelector("#research-line").setAttribute("d", line);
+  document.querySelector("#research-y-labels").innerHTML = yLabels;
+  document.querySelector("#research-x-labels").innerHTML = xLabels;
+  document.querySelector("#research-chart-return").textContent = formatChange(change);
+  document.querySelector("#research-chart-return").className = change < 0 ? "chart-return negative-text" : "chart-return";
+  document.querySelector("#research-chart-description").textContent = `Serie real de 1 año de ${q.symbol}, retorno ${formatChange(change)}.`;
+}
+
+function renderLiveResearch(q) {
+  const ind = q.indicators || {};
+  const f = q.fundamentals || {};
+  const ret1y = ((q.returns && q.returns["1Y"]) || 0) / 100;
+  document.querySelector("#research-symbol-badge").textContent = q.symbol.slice(0, 4);
+  document.querySelector("#research-symbol-title").textContent = `${q.symbol} · ${q.name}`;
+  document.querySelector("#research-instrument-type").textContent = `${q.exchange} · ${q.type}`;
+  document.querySelector("#research-unit-value").textContent = `${q.currency} ${q.price.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  document.querySelector("#research-total-value").textContent = f.market_cap || (q.price_ars ? `ARS ${currency.format(Math.round(q.price_ars))}` : "—");
+  document.querySelector("#research-units").textContent = q.volume ? currency.format(q.volume) : "—";
+  document.querySelector("#research-return").textContent = formatChange(ret1y);
+  document.querySelector("#research-context").textContent =
+    `${f.sector || q.exchange} · P/E: ${f.trailing_pe || "—"} · RSI(14): ${ind.rsi_14} · MACD: ${ind.macd} · Señal: ${ind.quant_signal}.`;
+  document.querySelector("#research-chart-caption").textContent = `Serie real · ${q.symbol} · 1 año`;
+  document.querySelector("#research-chart-title").textContent = `Cotización histórica de ${q.symbol}`;
+  const srcBadge = document.querySelector(".research-source");
+  if (srcBadge) srcBadge.textContent = `En vivo · ${q.updated_at}`;
+  renderLiveResearchChart(q);
+}
+
 function renderResearch(asset) {
   document.querySelector("#research-symbol-badge").textContent = asset.symbol;
   document.querySelector("#research-symbol-title").textContent = asset.name;
@@ -582,24 +637,6 @@ function renderResearch(asset) {
   document.querySelector("#research-chart-caption").textContent = `Evolución hipotética · ${asset.name} · 1 año`;
   document.querySelector("#research-chart-title").textContent = `Serie sintética de ${asset.name}`;
   renderResearchChart(asset);
-
-  // If served by the OpenBB + IOL FastAPI backend, enrich with real pandas-ta-openbb metrics
-  if (window.location.protocol.startsWith("http")) {
-    fetch(`/api/openbb/asset/${encodeURIComponent(asset.name)}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && data.ta && data.ta.indicators) {
-          const ind = data.ta.indicators;
-          const srcBadge = document.querySelector(".research-source");
-          if (srcBadge) srcBadge.textContent = `OpenBB SDK (${data.ta.engine})`;
-          document.querySelector("#research-context").textContent =
-            `${asset.name} (${data.ta.sector}) · Motor OpenBB pandas_ta: RSI(14) ${ind.rsi_14} · ` +
-            `Bollinger [$${currency.format(Math.round(ind.bb_lower))} – $${currency.format(Math.round(ind.bb_upper))}] · ` +
-            `MACD ${ind.macd} · Señal: ${ind.quant_signal}.`;
-        }
-      })
-      .catch(() => {});
-  }
 }
 
 function findResearchAsset(query) {
@@ -614,13 +651,37 @@ assets.forEach((asset) => {
   researchSymbols.append(option);
 });
 
-researchForm.addEventListener("submit", (event) => {
+researchForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const asset = findResearchAsset(researchQuery.value);
+  const q = researchQuery.value.trim();
+  if (!q) return;
+
+  if (window.location.protocol.startsWith("http")) {
+    researchStatus.textContent = `Consultando ${q} en vivo...`;
+    try {
+      const res = await fetch(`/api/stocks/quote/${encodeURIComponent(q)}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.quote) {
+          researchQuery.removeAttribute("aria-invalid");
+          researchQuery.value = data.quote.symbol;
+          researchStatus.textContent = `Mostrando ${data.quote.symbol} en vivo.`;
+          renderLiveResearch(data.quote);
+          return;
+        }
+      }
+      researchQuery.setAttribute("aria-invalid", "true");
+      researchStatus.textContent = `No se encontró "${q}" en mercados globales.`;
+      researchQuery.focus();
+      return;
+    } catch {}
+  }
+
+  const asset = findResearchAsset(q);
   if (!asset) {
     researchQuery.setAttribute("aria-invalid", "true");
     const currentSymbol = document.querySelector("#research-symbol-title").textContent;
-    researchStatus.textContent = `No encontramos ese símbolo en el conjunto sintético; se mantiene la ficha de ${currentSymbol}. Prueba GD30, AL30, YPFD, AAPL, SPY, TXAR o FCI Pesos.`;
+    researchStatus.textContent = `No encontramos ese símbolo en el conjunto sintético; se mantiene la ficha de ${currentSymbol}.`;
     researchQuery.focus();
     return;
   }
@@ -634,6 +695,12 @@ researchQuery.addEventListener("input", () => {
   researchStatus.textContent = "";
 });
 renderResearch(assets.find((asset) => asset.name === researchQuery.value));
+if (window.location.protocol.startsWith("http")) {
+  fetch(`/api/stocks/quote/${encodeURIComponent(researchQuery.value)}`)
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => { if (data && data.quote) renderLiveResearch(data.quote); })
+    .catch(() => {});
+}
 document.querySelector("#positive-breadth").textContent = `${assets.filter((asset) => asset.returns["1A"] > 0).length} de ${assets.length}`;
 
 document.querySelectorAll(".period-button").forEach((button) => {

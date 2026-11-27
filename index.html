@@ -87,8 +87,8 @@
             <span class="topbar-note">Sin conexión a cuentas</span>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <a class="export-button" href="/terminal" style="text-decoration:none;" title="Abrir la Terminal Bloomberg IOL x OpenBB">
-              <span>⇄ Terminal Bloomberg &lt;GO&gt;</span>
+            <a class="export-button" href="/terminal" style="text-decoration:none;">
+              <span>⇄ Terminal</span>
             </a>
             <span class="demo-pill"><span aria-hidden="true">●</span> DEMO · DATOS SINTÉTICOS</span>
           </div>
@@ -500,23 +500,23 @@
             <div class="section-heading">
               <div>
                 <h2 id="openbb-title">OpenBB · investigación</h2>
-                <p>Un espacio local para explorar los símbolos incluidos en el escenario.</p>
+                <p>Buscá cualquier ticker o empresa para ver su cotización y serie en vivo.</p>
               </div>
-              <span class="demo-pill"><span aria-hidden="true">●</span> UNIVERSO SINTÉTICO</span>
+              <span class="demo-pill" id="research-mode-pill"><span aria-hidden="true">●</span> MERCADO EN VIVO</span>
             </div>
             <section class="panel research-panel" aria-labelledby="research-heading">
               <div class="research-topline">
                 <div>
                   <h3 id="research-heading">Búsqueda de instrumentos</h3>
-                  <p>Resumen, serie hipotética y contexto disponible en este prototipo.</p>
+                  <p>Cotización, serie de 1 año, fundamentales e indicadores técnicos en vivo.</p>
                 </div>
-                <span class="research-source">Datos locales · sin conexión</span>
+                <span class="research-source">Yahoo Finance + OpenBB TA</span>
               </div>
-              <search class="research-search" aria-label="Buscar símbolo de demostración">
+              <search class="research-search" aria-label="Buscar cualquier símbolo">
                 <form id="research-form" action="#openbb" method="get" aria-labelledby="research-heading">
                   <div class="form-field research-query-field">
-                    <label for="research-query">Símbolo o instrumento</label>
-                    <input id="research-query" name="symbol" type="search" list="research-symbols" value="AAPL" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="research-status" required>
+                    <label for="research-query">Símbolo o empresa</label>
+                    <input id="research-query" name="symbol" type="search" list="research-symbols" value="AAPL" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="research-status" required>
                     <datalist id="research-symbols"></datalist>
                   </div>
                   <button class="primary-button" type="submit">Investigar símbolo</button>
