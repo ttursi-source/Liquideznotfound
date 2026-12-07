@@ -1,11 +1,11 @@
-"""Vercel Serverless FastAPI entrypoint for HACKIOL Terminal & Vista Clara."""
+"""Vercel native FastAPI entrypoint for HACKIOL Terminal & Vista Clara."""
 
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
+ROOT_DIR = Path(__file__).resolve().parent
 IOL_TERMINAL_DIR = ROOT_DIR / "antigravity IDE" / "iol_terminal"
 
 if str(IOL_TERMINAL_DIR) not in sys.path:
