@@ -1,0 +1,21 @@
+.git
+.venv
+**/.venv
+venv
+**/venv
+__pycache__
+**/__pycache__
+*.pyc
+.ruff_cache
+**/.ruff_cache
+.playwright-mcp
+.impeccable
+antigravity IDE/openbb_platform
+antigravity IDE/images
+antigravity IDE/examples
+antigravity IDE/desktop
+antigravity IDE/cli
+antigravity IDE/cookiecutter
+antigravity IDE/assets
+antigravity IDE/.github
+antigravity IDE/requirements.txt

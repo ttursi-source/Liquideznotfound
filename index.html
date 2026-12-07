@@ -7,8 +7,8 @@
     <meta name="description" content="Demo local de análisis de cartera con datos sintéticos.">
     <title>HACKIOL · Visualizador de cartera</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="stylesheet" href="styles.css">
-    <script src="app.js" defer></script>
+    <link rel="stylesheet" href="styles.css?v=4">
+    <script src="app.js?v=4" defer></script>
   </head>
   <body>
     <!--
@@ -42,13 +42,21 @@
             <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 5.5h12M4 10h12M4 14.5h12M2.5 5.5h.01M2.5 10h.01M2.5 14.5h.01"/></svg>
             <span>Posiciones</span>
           </a>
+          <a class="nav-link" href="#cripto">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.8"/><path d="M8.5 6.8v6.4M10.8 6.8v6.4M7.5 8h4.2a1.3 1.3 0 0 1 0 2.6H7.5m0 0h4.5a1.3 1.3 0 0 1 0 2.6H7.5"/></svg>
+            <span>Criptomonedas</span>
+          </a>
+          <a class="nav-link" href="#noticias">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 4.5h12v11H4zM7 8h6M7 11h6M7 13.5h3.5"/></svg>
+            <span>Noticias cartera</span>
+          </a>
           <a class="nav-link" href="#riesgo">
             <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 2.8 16 5v4.8c0 3.3-2.5 5.9-6 7.4-3.5-1.5-6-4.1-6-7.4V5l6-2.2Z"/><path d="m7.4 9.8 1.7 1.7 3.7-3.8"/></svg>
             <span>Riesgo</span>
           </a>
           <a class="nav-link" href="#operar">
             <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 5.5h12M4 10h8M4 14.5h6"/><path d="m14 11 3 3-3 3"/></svg>
-            <span>Operar · simulación</span>
+            <span>Operar en IOL</span>
           </a>
           <a class="nav-link" href="#montecarlo">
             <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 16.5h14M4 14l3-4 3 2 5-7"/><path d="M12 5h3v3"/></svg>
@@ -69,8 +77,8 @@
         </nav>
 
         <div class="sidebar-foot">
-          <span class="connection-dot" aria-hidden="true"></span>
-          <span>Modo demostración</span>
+          <span class="connection-dot" id="sidebar-conn-dot" aria-hidden="true"></span>
+          <span id="sidebar-conn-label">Modo demostración</span>
         </div>
       </aside>
 
@@ -82,15 +90,16 @@
           </div>
           <div class="topbar-context">
             <span class="context-dot" aria-hidden="true"></span>
-            <span>Entorno local</span>
+            <span id="topbar-env-label">Entorno local</span>
             <span class="topbar-divider" aria-hidden="true"></span>
-            <span class="topbar-note">Sin conexión a cuentas</span>
+            <span class="topbar-note" id="topbar-conn-note">Sin cuenta IOL conectada</span>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="iol-connect-btn" id="btn-open-iol-login">Conectar mi IOL</button>
             <a class="export-button" href="/terminal" style="text-decoration:none;">
               <span>⇄ Terminal</span>
             </a>
-            <span class="demo-pill"><span aria-hidden="true">●</span> DEMO · DATOS SINTÉTICOS</span>
+            <span class="demo-pill" id="header-mode-pill"><span aria-hidden="true">●</span> DEMO · DATOS SINTÉTICOS</span>
           </div>
         </header>
 
@@ -98,7 +107,7 @@
           <section class="page-heading" aria-labelledby="page-title">
             <div>
               <h1 id="page-title">Tu cartera, en contexto</h1>
-              <p>Una vista clara de cómo se distribuye y evoluciona el escenario.</p>
+              <p id="page-subtitle">Conectá tu cuenta de IOL para ver tus acciones, CEDEARs, bonos y criptomonedas en vivo, operar y leer noticias de tu cartera.</p>
             </div>
             <div class="currency-select" aria-label="Moneda de visualización">
               <span class="currency-label">Moneda</span>
@@ -106,11 +115,36 @@
             </div>
           </section>
 
-          <aside class="demo-notice" aria-label="Aviso sobre datos de demostración">
+          <aside class="demo-notice" id="demo-notice-banner" aria-label="Estado de conexión con IOL">
             <span class="notice-symbol" aria-hidden="true">i</span>
-            <p><strong>Escenario de demostración.</strong> Posiciones, valores y métricas son ficticios; no representan una cuenta ni datos de mercado reales.</p>
-            <span class="notice-tail">Sin operaciones · Sin recomendaciones</span>
+            <p id="demo-notice-text"><strong>Escenario de demostración.</strong> Hacé clic en <strong>Conectar mi IOL</strong> arriba para sincronizar tus posiciones reales de InvertirOnline, ver saldo disponible y habilitar trading.</p>
+            <span class="notice-tail" id="demo-notice-tail">Modo simulación activo</span>
           </aside>
+
+          <section class="iol-balances-bar" id="iol-balances-bar" aria-label="Saldos disponibles en tu cuenta IOL" hidden>
+            <div class="iol-balance-items">
+              <div class="iol-balance-stat">
+                <span>Cuenta IOL conectada</span>
+                <strong id="iol-user-label">—</strong>
+              </div>
+              <div class="iol-balance-stat">
+                <span>Disponible ARS</span>
+                <strong id="iol-avail-ars">$ 0</strong>
+              </div>
+              <div class="iol-balance-stat">
+                <span>Disponible USD</span>
+                <strong id="iol-avail-usd">US$ 0</strong>
+              </div>
+              <div class="iol-balance-stat">
+                <span>Dólar CCL ref.</span>
+                <strong id="iol-ccl-ref">—</strong>
+              </div>
+            </div>
+            <div class="iol-balance-actions">
+              <button type="button" class="export-button" id="btn-refresh-iol">↻ Actualizar IOL</button>
+              <button type="button" class="secondary-button" id="btn-logout-iol" style="min-block-size:32px; padding:4px 10px; font-size:12px;">Desconectar</button>
+            </div>
+          </section>
 
           <section class="overview" aria-label="Resumen de cartera">
             <div class="portfolio-total">
@@ -246,6 +280,97 @@
             </div>
           </section>
 
+          <section class="work-section" id="cripto" aria-labelledby="crypto-title">
+            <div class="section-heading">
+              <div>
+                <h2 id="crypto-title">Mis Criptomonedas (IOL Cripto · valuación en vivo)</h2>
+                <p>Agregá tus tenencias cripto (BTC, ETH, SOL, USDT, USDC, DAI, etc.) para valuarlas en vivo en USD y ARS dentro de tu cartera total.</p>
+              </div>
+              <button type="button" class="export-button" id="btn-refresh-crypto">↻ Actualizar precios cripto</button>
+            </div>
+            <div class="crypto-layout">
+              <section class="panel" aria-labelledby="crypto-holdings-heading">
+                <div class="panel-heading">
+                  <div>
+                    <h3 id="crypto-holdings-heading">Tenencias Cripto en Cartera</h3>
+                    <p id="crypto-summary-text">Sin criptomonedas cargadas todavía · se suman automáticamente al total y gráfico de asignación.</p>
+                  </div>
+                </div>
+                <div id="crypto-list" class="crypto-list-grid"></div>
+                <p class="risk-disclaimer" style="margin-block-start:10px;">
+                  Nota: la API bursátil de IOL (<code>api.invertironline.com</code>) expone títulos de BYMA/EE.UU. y no incluye endpoint público de IOL Cripto; tus saldos cripto cargados acá se guardan en tu navegador y se cotizan en vivo al CCL actual.
+                </p>
+              </section>
+              <section class="panel" aria-labelledby="crypto-add-heading">
+                <h3 id="crypto-add-heading">Agregar / actualizar cripto</h3>
+                <form id="crypto-form" style="display:flex; flex-direction:column; gap:10px; margin-block-start:10px;">
+                  <div class="form-field">
+                    <label for="crypto-symbol">Criptomoneda</label>
+                    <select id="crypto-symbol" name="symbol" required>
+                      <option value="BTC">BTC · Bitcoin</option>
+                      <option value="ETH">ETH · Ethereum</option>
+                      <option value="SOL">SOL · Solana</option>
+                      <option value="USDT">USDT · Tether USD</option>
+                      <option value="USDC">USDC · USD Coin</option>
+                      <option value="DAI">DAI · Dai Stablecoin</option>
+                      <option value="ADA">ADA · Cardano</option>
+                      <option value="XRP">XRP · Ripple</option>
+                      <option value="BNB">BNB · BNB</option>
+                      <option value="DOGE">DOGE · Dogecoin</option>
+                      <option value="AVAX">AVAX · Avalanche</option>
+                      <option value="LINK">LINK · Chainlink</option>
+                    </select>
+                  </div>
+                  <div class="form-field">
+                    <label for="crypto-units">Cantidad que poseés</label>
+                    <input id="crypto-units" name="units" type="number" min="0.000001" step="any" placeholder="Ej. 0.05 o 250" required>
+                  </div>
+                  <button type="submit" class="primary-button">Sumar a mi cartera</button>
+                </form>
+              </section>
+            </div>
+          </section>
+
+          <section class="work-section" id="noticias" aria-labelledby="news-digest-title">
+            <div class="section-heading">
+              <div>
+                <h2 id="news-digest-title">Resumen de noticias para tu cartera</h2>
+                <p>Selección en vivo de titulares que impactan directamente en las acciones, CEDEARs, bonos y criptomonedas que tenés en cartera.</p>
+              </div>
+              <button type="button" class="export-button" id="btn-refresh-digest">↻ Actualizar resumen</button>
+            </div>
+            <div class="digest-hero">
+              <div class="digest-summary-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <span class="sentiment-pill neutral" id="digest-tone-pill">Cargando análisis...</span>
+                  <span style="font-size:11px; color:var(--slate-500);" id="digest-updated-at">—</span>
+                </div>
+                <p class="digest-headline" id="digest-headline">Analizando titulares recientes para las posiciones de tu cartera...</p>
+                <ul class="digest-highlights" id="digest-highlights"></ul>
+              </div>
+              <div class="digest-kpis">
+                <div class="digest-kpi-box">
+                  <span>Activos con noticias</span>
+                  <strong id="digest-kpi-covered">0</strong>
+                </div>
+                <div class="digest-kpi-box">
+                  <span>Catalizadores (+)</span>
+                  <strong class="positive-text" id="digest-kpi-pos">0</strong>
+                </div>
+                <div class="digest-kpi-box">
+                  <span>Alertas / Riesgo (−)</span>
+                  <strong class="negative-text" id="digest-kpi-neg">0</strong>
+                </div>
+                <div class="digest-kpi-box">
+                  <span>Total titulares</span>
+                  <strong id="digest-kpi-total">0</strong>
+                </div>
+              </div>
+            </div>
+            <div class="digest-filters" id="digest-filters" role="group" aria-label="Filtrar noticias de la cartera"></div>
+            <div id="digest-news-grid" class="digest-news-grid"></div>
+          </section>
+
           <div class="lower-grid">
             <section class="panel risk-panel" id="riesgo" aria-labelledby="risk-title">
               <div class="panel-heading">
@@ -289,38 +414,79 @@
           <section class="work-section" id="operar" aria-labelledby="trade-title">
             <div class="section-heading">
               <div>
-                <h2 id="trade-title">Operar · solo simulación</h2>
-                <p>Prepara una vista previa sin enviar órdenes ni conectar una cuenta.</p>
+                <h2 id="trade-title">Operar · Simulación o Cuenta Real IOL</h2>
+                <p id="trade-subtitle">Previsualizá operaciones localmente o enviá órdenes reales a tu cuenta de InvertirOnline con confirmación explícita.</p>
               </div>
-              <span class="demo-pill"><span aria-hidden="true">●</span> SIN EJECUCIÓN</span>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <div class="mode-switch" role="group" aria-label="Modo de operación">
+                  <button type="button" class="mode-switch-btn" id="trade-mode-sim" data-trade-mode="sim" aria-pressed="true">Simulación</button>
+                  <button type="button" class="mode-switch-btn is-real" id="trade-mode-real" data-trade-mode="real" aria-pressed="false">Orden Real IOL</button>
+                </div>
+                <span class="demo-pill" id="trade-mode-badge"><span aria-hidden="true">●</span> SIN EJECUCIÓN</span>
+              </div>
             </div>
             <div class="trade-grid">
               <section class="panel trade-form-panel" aria-labelledby="trade-form-title">
-                <h3 id="trade-form-title">Ticket de operación de prueba</h3>
+                <h3 id="trade-form-title">Ticket de operación</h3>
                 <form id="trade-form" action="#operar" method="get">
                   <div class="form-row">
                     <div class="form-field">
-                      <label for="trade-symbol">Activo del escenario</label>
-                      <select id="trade-symbol" name="symbol" required></select>
+                      <label for="trade-market">Mercado IOL</label>
+                      <select id="trade-market" name="market">
+                        <option value="bCBA" selected>BYMA Argentina (bCBA)</option>
+                        <option value="nYSE">NYSE EE.UU. (nYSE)</option>
+                        <option value="nASDAQ">NASDAQ EE.UU. (nASDAQ)</option>
+                      </select>
                     </div>
                     <div class="form-field">
-                      <label for="trade-quantity">Cantidad de unidades</label>
-                      <input id="trade-quantity" name="quantity" type="number" min="1" step="1" value="10" inputmode="numeric" required>
+                      <label for="trade-symbol-input">Símbolo / Ticker</label>
+                      <div class="trade-quote-row">
+                        <input id="trade-symbol-input" name="symbol" type="text" list="trade-symbol-list" value="YPFD" autocomplete="off" spellcheck="false" required>
+                        <button type="button" class="secondary-button" id="btn-fetch-trade-quote" style="padding:0 10px; font-size:12px;">Cotizar</button>
+                      </div>
+                      <datalist id="trade-symbol-list"></datalist>
+                    </div>
+                  </div>
+                  <div class="form-row">
+                    <div class="form-field">
+                      <label for="trade-quantity">Cantidad</label>
+                      <input id="trade-quantity" name="quantity" type="number" min="0.01" step="any" value="10" inputmode="decimal" required>
+                    </div>
+                    <div class="form-field">
+                      <label for="trade-order-type">Tipo de orden</label>
+                      <select id="trade-order-type" name="orderType">
+                        <option value="precioLimite" selected>Precio Límite</option>
+                        <option value="aMercado">A Mercado</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="form-row">
+                    <div class="form-field">
+                      <label for="trade-limit-price">Precio límite</label>
+                      <input id="trade-limit-price" name="limitPrice" type="number" min="0.01" step="any" placeholder="Auto desde cotización" inputmode="decimal">
+                    </div>
+                    <div class="form-field">
+                      <label for="trade-plazo">Plazo de liquidación</label>
+                      <select id="trade-plazo" name="plazo">
+                        <option value="t0" selected>Contado Inmediato (t0)</option>
+                        <option value="t1">24 hs (t1)</option>
+                        <option value="t2">48 hs (t2)</option>
+                      </select>
                     </div>
                   </div>
                   <fieldset class="choice-field">
-                    <legend>Acción simulada</legend>
+                    <legend>Operación</legend>
                     <div class="radio-row">
                       <label class="radio-choice"><input type="radio" name="side" value="compra" checked> Compra</label>
                       <label class="radio-choice"><input type="radio" name="side" value="venta"> Venta</label>
                     </div>
                   </fieldset>
                   <div class="trade-reference">
-                    <span>Precio de referencia sintético</span>
-                    <strong id="trade-price">$ 1.255</strong>
+                    <span id="trade-price-label">Precio de referencia</span>
+                    <strong id="trade-price">—</strong>
                   </div>
                   <div class="form-actions">
-                    <button class="primary-button" type="submit">Generar vista previa</button>
+                    <button class="primary-button" type="submit" id="trade-submit-btn">Previsualizar orden</button>
                     <button class="secondary-button" type="reset">Restablecer</button>
                   </div>
                 </form>
@@ -328,17 +494,28 @@
               <section class="panel trade-preview-panel" aria-labelledby="trade-preview-title">
                 <div class="panel-heading">
                   <div>
-                    <h3 id="trade-preview-title">Previsualización</h3>
-                    <p>Importes ilustrativos en ARS</p>
+                    <h3 id="trade-preview-title">Previsualización y Confirmación</h3>
+                    <p id="trade-preview-sub">Verificá el detalle antes de confirmar</p>
                   </div>
-                  <span class="preview-state">Sin enviar</span>
+                  <span class="preview-state" id="trade-preview-state">Sin enviar</span>
                 </div>
                 <div id="trade-preview" class="trade-preview-content" role="status" aria-live="polite">
-                  <span class="preview-placeholder">Completa el ticket y genera una vista previa.</span>
-                  <strong class="preview-safety">Esta acción nunca ejecuta una operación.</strong>
+                  <span class="preview-placeholder">Completá el ticket y generá una vista previa.</span>
+                  <strong class="preview-safety">En modo Simulación nunca se envía ninguna orden.</strong>
                 </div>
               </section>
             </div>
+
+            <section class="panel iol-orders-box" id="iol-orders-panel" aria-labelledby="iol-orders-title" hidden>
+              <div class="panel-heading">
+                <div>
+                  <h3 id="iol-orders-title">Órdenes recientes en tu cuenta IOL</h3>
+                  <p>Estado en vivo de tus operaciones enviadas en InvertirOnline</p>
+                </div>
+                <button type="button" class="export-button" id="btn-refresh-orders">↻ Actualizar órdenes</button>
+              </div>
+              <div id="iol-orders-list" style="margin-block-start:10px; font-size:13px; color:var(--slate-600);">Sin órdenes recientes.</div>
+            </section>
           </section>
 
           <section class="work-section" id="montecarlo" aria-labelledby="montecarlo-title">
@@ -507,10 +684,10 @@
             <section class="panel research-panel" aria-labelledby="research-heading">
               <div class="research-topline">
                 <div>
-                  <h3 id="research-heading">Búsqueda de instrumentos</h3>
-                  <p>Cotización, serie de 1 año, fundamentales e indicadores técnicos en vivo.</p>
+                  <h3 id="research-heading">Búsqueda de instrumentos · Catálogo Investing.com (45K+)</h3>
+                  <p>Buscá cualquier acción de los 91 mercados listados en Investing.com por ticker, empresa o ISIN.</p>
                 </div>
-                <span class="research-source">Yahoo Finance + OpenBB TA</span>
+                <span class="research-source">Investing.com + Yahoo + OpenBB TA</span>
               </div>
               <search class="research-search" aria-label="Buscar cualquier símbolo">
                 <form id="research-form" action="#openbb" method="get" aria-labelledby="research-heading">
@@ -585,11 +762,61 @@
           <a href="#rendimiento">Rendimiento</a>
           <a href="#asignacion">Asignación</a>
           <a href="#posiciones">Posiciones</a>
+          <a href="#cripto">Criptomonedas</a>
+          <a href="#noticias">Noticias cartera</a>
           <a href="#riesgo">Riesgo</a>
           <a href="#indicadores">Indicadores</a>
           <a href="#openbb">OpenBB · investigación</a>
         </div>
       </details>
     </nav>
+
+    <!-- NATIVE LIGHT-DISMISS DIALOG FOR IOL ACCOUNT CONNECTION -->
+    <dialog id="iol-login-dialog" class="iol-dialog" closedby="any" aria-labelledby="iol-dialog-title">
+      <div class="iol-dialog-head">
+        <h2 id="iol-dialog-title">Conectar cuenta de IOL Inversiones</h2>
+        <form method="dialog">
+          <button type="submit" class="secondary-button" style="min-block-size:30px; padding:3px 10px; font-size:12px;">Cerrar</button>
+        </form>
+      </div>
+      <div class="iol-dialog-body">
+        <p class="iol-form-error" id="iol-login-error" role="alert" hidden></p>
+
+        <div style="display:flex; flex-direction:column; gap:10px; padding:12px; border:1px solid #c6d6fb; border-radius:10px; background:var(--cobalt-soft);">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <strong style="font-size:13.5px; color:var(--slate-950);">Opción recomendada · MCP oficial de IOL</strong>
+            <span class="sentiment-pill positivo">OAuth + 2FA</span>
+          </div>
+          <p style="margin:0; font-size:12px; color:var(--slate-700); line-height:1.45;">
+            Iniciás sesión directamente en la página oficial de <code>mcp.invertironline.com</code> con tu código <strong>2FA</strong>. No requiere pedir habilitación previa de API ni escribir tu contraseña acá.
+          </p>
+          <button type="button" class="primary-button" id="btn-connect-iol-mcp">
+            Conectar con MCP de IOL (OAuth + 2FA) →
+          </button>
+        </div>
+
+        <details style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; background:var(--slate-50);">
+          <summary style="cursor:pointer; font-size:12.5px; font-weight:650; color:var(--slate-700);">
+            Alternativa: conectar por API REST clásica (usuario y contraseña)
+          </summary>
+          <p class="iol-dialog-note" style="margin-block:10px;">
+            Solo si ya tenés habilitada la API clásica en <em>IOL → Mi Cuenta → Personalización → APIs</em>. El token vive solo en memoria RAM local.
+          </p>
+          <form id="iol-login-form" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="form-field">
+              <label for="iol-username">Usuario o email de IOL</label>
+              <input id="iol-username" name="username" type="text" autocomplete="username" required placeholder="tu.email@ejemplo.com">
+            </div>
+            <div class="form-field">
+              <label for="iol-password">Contraseña de IOL</label>
+              <input id="iol-password" name="password" type="password" autocomplete="current-password" required placeholder="••••••••">
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="secondary-button" id="iol-login-submit">Conectar vía API REST</button>
+            </div>
+          </form>
+        </details>
+      </div>
+    </dialog>
   </body>
 </html>

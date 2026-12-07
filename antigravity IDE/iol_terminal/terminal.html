@@ -258,22 +258,30 @@
     /* INITIAL EMPTY SCREEN */
     .empty-view {
       flex: 1;
-      display: grid;
-      place-items: center;
-      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      padding: 20px 16px 28px;
+      max-inline-size: 1360px;
+      width: 100%;
+      margin-inline: auto;
     }
 
     .empty-view[hidden] { display: none; }
 
     .empty-box {
-      max-inline-size: 520px;
-      background: var(--bg-1);
+      max-inline-size: 680px;
+      width: 100%;
+      background: linear-gradient(180deg, rgba(18, 24, 36, 0.95) 0%, rgba(12, 16, 23, 0.98) 100%);
       border: 1px solid var(--border);
-      padding: 28px 24px;
+      border-block-start: 2px solid var(--accent);
+      padding: 22px 24px;
       text-align: center;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
     }
 
-    .empty-box h2 { color: var(--accent); font-size: 14px; margin-block-end: 8px; }
+    .empty-box h2 { color: var(--accent); font-size: 14.5px; margin-block-end: 8px; }
     .empty-box p { color: var(--text-1); font-size: 12px; }
 
     /* SINGLE-STOCK WORKSPACE */
@@ -655,31 +663,306 @@
       white-space: normal;
     }
 
-    /* NEWS */
-    .news-list {
-      list-style: none;
+    /* NEWS & TOP STORIES (EDITORIAL BLOOMBERG / KOYFIN STYLE) */
+    .news-workspace-stack {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 14px;
     }
 
-    .news-card {
+    .news-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+    }
+
+    .news-filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .news-filter-btn {
       background: var(--bg-2);
+      color: var(--text-1);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+    }
+
+    .news-filter-btn[aria-pressed="true"],
+    .news-filter-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-dim);
+      font-weight: 700;
+    }
+
+    .top-stories-showcase {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 960px) {
+      .top-stories-showcase {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .top-stories-side {
+      container-type: inline-size;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .news-grid {
+      container-type: inline-size;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 520px) {
+      .news-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Modern Web Guidance: Card + Content-Based Styling (:has(> img) + container queries + stretched link) */
+    .news-card {
+      container-type: inline-size;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      background: linear-gradient(165deg, #111826 0%, #0b1019 100%);
       border: 1px solid var(--border);
       border-inline-start: 3px solid var(--accent);
-      padding: 9px 11px;
+      padding: 12px;
+      transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
     }
 
-    .news-card a {
-      color: var(--text-0);
-      text-decoration: none;
-      font-weight: 700;
-      font-size: 12.5px;
+    .news-card:not(:has(> img)) {
+      background: linear-gradient(165deg, #0f1522 0%, #090d14 100%);
+      border-inline-start-color: var(--cyan);
+    }
+
+    .news-card > img {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: #06090e;
       display: block;
     }
 
-    .news-card a:hover { color: var(--accent); }
-    .news-meta { margin-block-start: 4px; font-size: 10.5px; color: var(--cyan); }
+    /* Standard and side cards switch to side-by-side layout when an image is present */
+    @container (width >= 360px) {
+      .news-card:not(.news-card--hero):has(> img) {
+        display: grid;
+        grid-template-columns: 144px 1fr;
+        grid-template-rows: 1fr auto;
+        column-gap: 14px;
+        row-gap: 8px;
+        align-items: start;
+      }
+
+      .news-card:not(.news-card--hero):has(> img) > img {
+        grid-column: 1;
+        grid-row: 1 / -1;
+        width: 144px;
+        height: 100%;
+        min-block-size: 94px;
+        max-block-size: 118px;
+        aspect-ratio: 16 / 10;
+      }
+
+      .news-card:not(.news-card--hero):has(> img) > header {
+        grid-column: 2;
+        grid-row: 1;
+      }
+
+      .news-card:not(.news-card--hero):has(> img) > footer {
+        grid-column: 2;
+        grid-row: 2;
+      }
+    }
+
+    /* Fallback for browsers without :has() support */
+    @supports not selector(:has(*)) {
+      .news-card.has-image:not(.news-card--hero) {
+        display: grid;
+        grid-template-columns: 148px 1fr;
+        column-gap: 14px;
+        align-items: start;
+      }
+      .news-card:not(.has-image) {
+        background: #0f1522;
+        border-inline-start-color: var(--cyan);
+      }
+    }
+
+    .news-card--hero {
+      border-inline-start: 4px solid var(--accent);
+      background: linear-gradient(180deg, #151e30 0%, #0b1018 100%);
+      padding: 14px;
+    }
+
+    .news-card--hero > img {
+      aspect-ratio: 16 / 9;
+      max-block-size: 250px;
+      border-color: rgba(255, 149, 0, 0.3);
+    }
+
+    .news-card > header {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-inline-size: 0;
+    }
+
+    .news-kicker-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 10.5px;
+    }
+
+    .news-impact-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 7px;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      background: rgba(255, 149, 0, 0.18);
+      color: var(--accent);
+      border: 1px solid rgba(255, 149, 0, 0.45);
+    }
+
+    .news-impact-badge.tier-top {
+      background: rgba(0, 230, 118, 0.15);
+      color: var(--green);
+      border-color: rgba(0, 230, 118, 0.45);
+    }
+
+    .news-publisher {
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .news-time {
+      color: var(--text-2);
+      margin-inline-start: auto;
+    }
+
+    .news-card h3 {
+      font-size: 13px;
+      line-height: 1.38;
+      font-weight: 700;
+      color: var(--text-0);
+    }
+
+    .news-card--hero h3 {
+      font-size: 16px;
+      line-height: 1.32;
+    }
+
+    /* Stretched link pattern from modern-web-guidance card guide */
+    .news-card:has(a.card-link) {
+      position: relative;
+    }
+
+    .news-card a.card-link {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .news-card a.card-link::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+
+    .news-card a.card-link:focus-visible {
+      outline: none;
+    }
+
+    .news-card:has(a.card-link:focus-visible) {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .news-card:has(a.card-link:hover) {
+      border-color: var(--accent);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      transform: translateY(-1px);
+    }
+
+    .news-card:has(a.card-link:hover) h3 {
+      color: var(--accent);
+    }
+
+    /* Keep other interactive controls in the card operable above the stretched link overlay */
+    .news-card:has(a.card-link) a:not(.card-link),
+    .news-card:has(a.card-link) button {
+      position: relative;
+      z-index: 1;
+    }
+
+    .news-card > footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-block-start: 6px;
+      border-block-start: 1px solid rgba(38, 49, 71, 0.65);
+      font-size: 10.5px;
+    }
+
+    .news-tickers-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .news-ticker-pill {
+      background: rgba(0, 212, 255, 0.1);
+      color: var(--cyan);
+      border: 1px solid rgba(0, 212, 255, 0.35);
+      padding: 1px 6px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .news-ticker-pill:hover {
+      background: var(--accent);
+      color: #000;
+      border-color: var(--accent);
+    }
+
+    .news-read-cta {
+      color: var(--text-2);
+      font-size: 10px;
+      margin-inline-start: auto;
+    }
 
     /* CART SIMULATOR DIALOG */
     dialog {
@@ -1213,6 +1496,605 @@
       border-color: rgba(255, 138, 128, 0.5);
       background: rgba(255, 138, 128, 0.12);
     }
+
+    /* Investing.com Global Equities Catalog */
+    .inv-catalog-view {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px;
+    }
+
+    .inv-catalog-view[hidden] {
+      display: none;
+    }
+
+    .nav-count-badge {
+      display: inline-block;
+      margin-inline-start: 6px;
+      padding: 1px 6px;
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(255, 179, 0, 0.16);
+      color: var(--accent);
+      border: 1px solid rgba(255, 179, 0, 0.4);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .inv-filter-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-block-end: 10px;
+    }
+
+    .inv-search-input {
+      flex: 1 1 240px;
+      min-inline-size: 180px;
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      color: var(--text-0);
+      font-family: inherit;
+      font-size: 12px;
+      padding: 6px 10px;
+    }
+
+    .inv-search-input:focus-visible,
+    .inv-select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .inv-select {
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      color: var(--text-0);
+      font-family: inherit;
+      font-size: 12px;
+      padding: 6px 8px;
+      max-inline-size: 240px;
+    }
+
+    .inv-letter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      margin-block-end: 10px;
+    }
+
+    .inv-letter-btn {
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      color: var(--text-1);
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 6px;
+      min-inline-size: 26px;
+      cursor: pointer;
+    }
+
+    .inv-letter-btn:hover {
+      border-color: var(--accent);
+      color: var(--text-0);
+    }
+
+    .inv-letter-btn[aria-pressed="true"] {
+      background: rgba(255, 179, 0, 0.18);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .inv-table-wrap {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(560px, 64vh);
+      border: 1px solid var(--border);
+      container-type: inline-size;
+    }
+
+    .inv-table {
+      width: 100%;
+      min-inline-size: 760px;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 12px;
+    }
+
+    .inv-table caption {
+      text-align: start;
+      padding: 6px 10px;
+      font-size: 11px;
+      color: var(--text-2);
+      background: var(--bg-0);
+      border-block-end: 1px solid var(--border);
+    }
+
+    .inv-table thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: var(--bg-2);
+    }
+
+    .inv-table th,
+    .inv-table td {
+      padding: 7px 10px;
+      border-block-end: 1px solid var(--border);
+      text-align: start;
+      vertical-align: middle;
+    }
+
+    .inv-table thead th {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-1);
+      font-weight: 700;
+      white-space: nowrap;
+      border-block-end: 1px solid var(--border-strong, var(--border));
+    }
+
+    .inv-table thead th:has(> button) {
+      padding: 0;
+    }
+
+    .inv-sort-btn {
+      width: 100%;
+      min-block-size: 30px;
+      padding: 7px 10px;
+      background: transparent;
+      border: 0;
+      color: inherit;
+      font: inherit;
+      text-transform: inherit;
+      letter-spacing: inherit;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    .inv-sort-btn:hover {
+      color: var(--accent);
+    }
+
+    .inv-sort-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    .inv-sort-icon::after {
+      content: "↕";
+      opacity: 0.35;
+      font-size: 10px;
+    }
+
+    th[aria-sort="ascending"] .inv-sort-icon::after {
+      content: "▲";
+      opacity: 1;
+      color: var(--accent);
+    }
+
+    th[aria-sort="descending"] .inv-sort-icon::after {
+      content: "▼";
+      opacity: 1;
+      color: var(--accent);
+    }
+
+    .inv-table tbody tr:hover {
+      background: rgba(255, 179, 0, 0.05);
+    }
+
+    .inv-table tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      background: var(--bg-1);
+      z-index: 1;
+      white-space: nowrap;
+    }
+
+    .inv-table tbody tr:hover th {
+      background: #171c26;
+    }
+
+    .inv-sub-meta {
+      display: block;
+      font-size: 10px;
+      color: var(--text-2);
+      max-inline-size: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .inv-isin {
+      font-size: 10.5px;
+      color: var(--text-2);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .inv-actions-cell {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      white-space: nowrap;
+    }
+
+    .inv-ext-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 6px;
+      font-size: 10.5px;
+      color: var(--cyan);
+      border: 1px solid rgba(0, 212, 255, 0.35);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .inv-ext-link:hover {
+      background: rgba(0, 212, 255, 0.12);
+      border-color: var(--cyan);
+    }
+
+    .inv-pagination {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-block-start: 10px;
+      font-size: 11.5px;
+      color: var(--text-1);
+    }
+
+    .inv-page-controls {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    @container (width < 680px) {
+      .inv-table {
+        min-inline-size: 0;
+      }
+      .inv-table,
+      .inv-table thead,
+      .inv-table tbody,
+      .inv-table tr,
+      .inv-table th,
+      .inv-table td {
+        display: block;
+      }
+      .inv-table thead {
+        display: none;
+      }
+      .inv-table tbody tr {
+        margin-block-end: 10px;
+        border: 1px solid var(--border);
+        background: var(--bg-1);
+      }
+      .inv-table tbody th {
+        position: static;
+        background: var(--bg-2);
+        border-block-end: 1px solid var(--border);
+      }
+      .inv-table td::before {
+        content: attr(data-label) ": ";
+        color: var(--text-2);
+        font-size: 10.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        margin-inline-end: 6px;
+      }
+    }
+
+    /* IOL Suggestions (High Downside / High Upside Screener) */
+    .sug-view {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px;
+    }
+
+    .sug-view[hidden] {
+      display: none;
+    }
+
+    .sug-methodology-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: rgba(255, 179, 0, 0.06);
+      border: 1px solid rgba(255, 179, 0, 0.28);
+      font-size: 11px;
+      color: var(--text-1);
+    }
+
+    .sug-controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-block-end: 12px;
+    }
+
+    .sug-control-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .sug-control-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-2);
+      letter-spacing: 0.04em;
+    }
+
+    .sug-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(460px, 100%), 1fr));
+      gap: 12px;
+    }
+
+    .sug-card {
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 13px 14px;
+      transition: border-color 0.15s ease;
+    }
+
+    .sug-card:hover {
+      border-color: rgba(255, 179, 0, 0.55);
+    }
+
+    .sug-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .sug-card-id {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .sug-card-title-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .sug-rank {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-inline-size: 24px;
+      padding: 2px 6px;
+      font-size: 10.5px;
+      font-weight: 800;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sug-iol-chip {
+      padding: 1px 6px;
+      font-size: 10px;
+      font-weight: 700;
+      border: 1px solid rgba(0, 212, 255, 0.4);
+      background: rgba(0, 212, 255, 0.1);
+      color: var(--cyan);
+      white-space: nowrap;
+    }
+
+    .sug-iol-chip.arg {
+      border-color: rgba(100, 181, 246, 0.5);
+      background: rgba(100, 181, 246, 0.12);
+      color: #82c8ff;
+    }
+
+    .sug-score-box {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+    }
+
+    .sug-score-pill {
+      padding: 3px 8px;
+      font-size: 11.5px;
+      font-weight: 800;
+      background: rgba(0, 230, 118, 0.12);
+      border: 1px solid rgba(0, 230, 118, 0.45);
+      color: var(--up);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .sug-badge-text {
+      font-size: 10px;
+      color: var(--accent);
+      font-weight: 700;
+      text-align: end;
+    }
+
+    .sug-metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    @media (max-width: 560px) {
+      .sug-metrics-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .sug-kpi {
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      padding: 7px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .sug-kpi .k {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      color: var(--text-2);
+      letter-spacing: 0.03em;
+    }
+
+    .sug-kpi .v {
+      font-size: 13.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sug-kpi .s {
+      font-size: 10px;
+      color: var(--text-2);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sug-pillars {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .sug-pillar {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 10px;
+      color: var(--text-2);
+    }
+
+    .sug-pillar-top {
+      display: flex;
+      justify-content: space-between;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sug-pillar-track {
+      height: 4px;
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .sug-pillar-fill {
+      height: 100%;
+      background: var(--accent);
+    }
+
+    .sug-pillar-fill.down { background: var(--down); }
+    .sug-pillar-fill.up { background: var(--up); }
+    .sug-pillar-fill.cyan { background: var(--cyan); }
+
+    .sug-headline {
+      margin: 0;
+      padding: 7px 10px;
+      background: rgba(0, 212, 255, 0.06);
+      border-inline-start: 3px solid var(--cyan);
+      font-size: 11.5px;
+      color: var(--text-0);
+      line-height: 1.45;
+    }
+
+    .sug-reasons {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .sug-reason-item {
+      display: grid;
+      grid-template-columns: 94px 1fr;
+      gap: 8px;
+      align-items: start;
+      font-size: 11.2px;
+      line-height: 1.42;
+      color: var(--text-1);
+    }
+
+    @media (max-width: 520px) {
+      .sug-reason-item {
+        grid-template-columns: 1fr;
+        gap: 2px;
+      }
+    }
+
+    .sug-tag {
+      display: inline-block;
+      padding: 1px 5px;
+      font-size: 9.5px;
+      font-weight: 800;
+      text-align: center;
+      border: 1px solid var(--border);
+      background: var(--bg-0);
+      color: var(--text-1);
+      letter-spacing: 0.03em;
+    }
+
+    .sug-tag.tag-downside { color: #ff8a80; border-color: rgba(255, 82, 82, 0.45); background: rgba(255, 82, 82, 0.08); }
+    .sug-tag.tag-upside { color: var(--up); border-color: rgba(0, 230, 118, 0.45); background: rgba(0, 230, 118, 0.08); }
+    .sug-tag.tag-fundamentales { color: var(--accent); border-color: rgba(255, 179, 0, 0.45); background: rgba(255, 179, 0, 0.08); }
+    .sug-tag.tag-tecnico { color: var(--cyan); border-color: rgba(0, 212, 255, 0.45); background: rgba(0, 212, 255, 0.08); }
+    .sug-tag.tag-iol { color: #90caf9; border-color: rgba(144, 202, 249, 0.45); background: rgba(144, 202, 249, 0.08); }
+
+    .sug-reason-title {
+      color: var(--text-0);
+      font-weight: 700;
+    }
+
+    .sug-risk-box {
+      padding: 7px 10px;
+      background: rgba(255, 82, 82, 0.07);
+      border: 1px solid rgba(255, 82, 82, 0.3);
+      font-size: 11px;
+      color: #ffb4ad;
+      line-height: 1.4;
+    }
+
+    .sug-card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-block-start: 6px;
+      border-block-start: 1px solid var(--border);
+      margin-block-start: auto;
+    }
   </style>
 </head>
 <body>
@@ -1256,6 +2138,12 @@
   <nav class="primary-nav-bar" aria-label="Secciones principales">
     <div class="primary-nav-tabs">
       <button type="button" class="primary-tab" id="nav-view-stock" data-view="stock" aria-current="page">Acción</button>
+      <button type="button" class="primary-tab" id="nav-view-suggestions" data-view="suggestions">
+        Sugerencias IOL <span class="nav-count-badge" id="nav-sug-badge" style="color:var(--up); border-color:rgba(0,230,118,0.45); background:rgba(0,230,118,0.12);">DOWNSIDE / UPSIDE</span>
+      </button>
+      <button type="button" class="primary-tab" id="nav-view-investing" data-view="investing">
+        Catálogo Investing.com <span class="nav-count-badge" id="nav-inv-badge">45K+</span>
+      </button>
       <button type="button" class="primary-tab" id="nav-view-smart-money" data-view="smart-money">Traders, Políticos, CEOs y Bancos</button>
     </div>
   </nav>
@@ -1263,11 +2151,26 @@
   <main class="main-shell" id="main-shell">
     <section id="empty-view" class="empty-view">
       <div class="empty-box">
-        <h2>Buscá una acción o explorá el mapa</h2>
-        <p>Escribí un ticker o empresa arriba para ver su gráfico por período, fondos institucionales, relaciones positivas/negativas o explorá qué operan traders, políticos, CEOs y bancos.</p>
+        <h2>Buscá cualquier acción de Investing.com o explorá el mapa</h2>
+        <p>Escribí un ticker, empresa o ISIN arriba —o explorá las más de 45.000 acciones listadas en Investing.com en 91 países— para ver gráficos por período, consenso, fundamentales, relaciones y flujo institucional.</p>
         <div style="margin-block-start: 14px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn-search" id="btn-empty-open-sug">Sugerencias IOL (Downside / Upside)</button>
+          <button type="button" class="btn-map" id="btn-empty-open-inv">Catálogo Investing.com</button>
           <button type="button" class="btn-map" id="btn-empty-open-map" command="show-modal" commandfor="map-dialog">Abrir Mapa de Índices</button>
           <button type="button" class="btn-cart" id="btn-empty-open-sm">Traders, Políticos, CEOs y Bancos</button>
+        </div>
+      </div>
+
+      <div class="terminal-box" style="width: 100%;" aria-labelledby="home-top-news-title">
+        <div class="box-header">
+          <h2 id="home-top-news-title">Artículos Más Importantes del Mercado · Top Stories en Vivo</h2>
+          <button type="button" class="btn-map" id="btn-refresh-home-news" style="padding: 2px 8px; font-size: 10.5px;">Actualizar Titulares</button>
+        </div>
+        <div class="box-body">
+          <div id="home-top-news-showcase" class="top-stories-showcase">
+            <p style="color: var(--cyan); font-size: 12px;">Cargando artículos más importantes y fotografías de mercado...</p>
+          </div>
+          <div id="home-more-news-grid" class="news-grid" style="margin-block-start: 12px;"></div>
         </div>
       </div>
     </section>
@@ -1434,11 +2337,50 @@
 
       <!-- TAB 4: NOTICIAS -->
       <div role="tabpanel" id="panel-news" aria-labelledby="tab-news" hidden="until-found">
-        <div style="padding: 12px 14px;">
-          <div class="terminal-box">
-            <div class="box-header"><h2 id="news-header">Noticias</h2></div>
+        <div class="news-workspace-stack" style="padding: 12px 14px;">
+          <div class="news-toolbar">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <strong style="color: var(--accent); font-size: 12px;" id="news-header">Noticias y Cobertura Editorial</strong>
+              <span id="news-count-badge" class="news-impact-badge tier-top">EN VIVO</span>
+            </div>
+            <div class="news-filter-group" role="group" aria-label="Filtrar artículos">
+              <button type="button" class="news-filter-btn" data-news-filter="all" aria-pressed="true">Todos los Artículos</button>
+              <button type="button" class="news-filter-btn" data-news-filter="top" aria-pressed="false">Solo Más Importantes</button>
+              <button type="button" class="news-filter-btn" data-news-filter="photo" aria-pressed="false">Con Fotografía</button>
+              <button type="button" class="news-filter-btn" data-news-filter="global" aria-pressed="false">Top Mercado Global</button>
+            </div>
+          </div>
+
+          <!-- SECCIÓN 1: ARTÍCULOS MÁS IMPORTANTES DEL ACTIVO -->
+          <div class="terminal-box" id="news-top-stories-wrapper">
+            <div class="box-header">
+              <h2 id="news-top-stories-title">Artículos Más Importantes · Destacados de Alto Impacto</h2>
+              <span style="color: var(--cyan); font-size: 10.5px;">SELECCIÓN EDITORIAL &amp; TIER-1 MEDIA</span>
+            </div>
             <div class="box-body">
-              <ul id="news-list" class="news-list"></ul>
+              <div id="news-top-stories-box" class="top-stories-showcase"></div>
+            </div>
+          </div>
+
+          <!-- SECCIÓN 2: ÚLTIMAS NOTICIAS Y COBERTURA DEL ACTIVO -->
+          <div class="terminal-box" id="news-latest-wrapper">
+            <div class="box-header">
+              <h2 id="news-latest-title">Últimas Noticias y Cobertura del Activo</h2>
+              <span style="color: var(--text-1); font-size: 10.5px;">FEED CRONOLÓGICO CON FOTOGRAFÍA</span>
+            </div>
+            <div class="box-body">
+              <div id="news-list" class="news-grid"></div>
+            </div>
+          </div>
+
+          <!-- SECCIÓN 3: ARTÍCULOS MÁS IMPORTANTES DEL MERCADO GLOBAL -->
+          <div class="terminal-box" id="news-global-wrapper">
+            <div class="box-header">
+              <h2>Artículos Más Importantes del Mercado · Wall Street &amp; Argentina</h2>
+              <span style="color: var(--cyan); font-size: 10.5px;">RADAR MACRO &amp; LÍDERES</span>
+            </div>
+            <div class="box-body">
+              <div id="news-global-top-box" class="news-grid"></div>
             </div>
           </div>
         </div>
@@ -1570,6 +2512,176 @@
                 <div class="box-body" id="sm-traders-lose-box"></div>
               </div>
             </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INVESTING.COM GLOBAL EQUITIES CATALOG (45,000+ STOCKS ACROSS 91 COUNTRIES) -->
+    <section id="investing-catalog-view" class="inv-catalog-view" aria-label="Catálogo global de acciones listadas en Investing.com" hidden>
+      <div class="metric-grid" id="inv-kpi-grid">
+        <div class="metric-card"><span class="k">Total Acciones Catalogadas</span><span class="v amber" id="inv-kpi-total">—</span></div>
+        <div class="metric-card"><span class="k">Países y Mercados</span><span class="v cyan" id="inv-kpi-countries">—</span></div>
+        <div class="metric-card"><span class="k">Divisas Negociadas</span><span class="v" id="inv-kpi-currencies">—</span></div>
+        <div class="metric-card"><span class="k">Coincidencias Actuales</span><span class="v up" id="inv-kpi-matched">—</span></div>
+      </div>
+
+      <div class="terminal-box">
+        <div class="box-header">
+          <h2>Directorio Completo de Acciones · Investing.com Global (91 Países)</h2>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn-search" id="btn-inv-live-quotes" style="padding:4px 10px; font-size:11px;">Cotizar Página en Vivo</button>
+            <button type="button" class="btn-secondary" id="btn-inv-reset">Limpiar Filtros</button>
+          </div>
+        </div>
+        <div class="box-body">
+          <div class="pill-group" id="inv-quick-pills" role="group" aria-label="Accesos rápidos por mercado o región" style="margin-block-end:10px;">
+            <button type="button" class="tf-btn inv-quick-pill" data-qmode="all" aria-pressed="true">Todo el Mundo</button>
+            <button type="button" class="tf-btn inv-quick-pill" data-qmode="country:argentina" aria-pressed="false">Argentina (BYMA)</button>
+            <button type="button" class="tf-btn inv-quick-pill" data-qmode="country:united states" aria-pressed="false">Estados Unidos</button>
+            <button type="button" class="tf-btn inv-quick-pill" data-qmode="region:Latinoamérica" aria-pressed="false">Latinoamérica</button>
+            <button type="button" class="tf-btn inv-quick-pill" data-qmode="region:Europa" aria-pressed="false">Europa</button>
+            <button type="button" class="tf-btn inv-quick-pill" data-qmode="region:Asia-Pacífico" aria-pressed="false">Asia-Pacífico</button>
+            <button type="button" class="tf-btn inv-quick-pill" data-qmode="region:Medio Oriente y África" aria-pressed="false">Medio Oriente y África</button>
+          </div>
+
+          <div class="inv-filter-grid">
+            <label for="inv-search-input" class="visually-hidden">Filtrar por ticker, empresa, ISIN o país</label>
+            <input
+              id="inv-search-input"
+              class="inv-search-input"
+              type="search"
+              placeholder="Filtrar por ticker, empresa, ISIN o país (ej. GGAL, Toyota, US0378331005, Petrobras)..."
+              autocomplete="off"
+              spellcheck="false"
+            />
+
+            <label for="inv-country-select" class="visually-hidden">Filtrar por país</label>
+            <select id="inv-country-select" class="inv-select">
+              <option value="all">Todos los países (91)</option>
+            </select>
+
+            <label for="inv-currency-select" class="visually-hidden">Filtrar por moneda</label>
+            <select id="inv-currency-select" class="inv-select">
+              <option value="all">Todas las monedas</option>
+            </select>
+
+            <label for="inv-pagesize-select" class="visually-hidden">Filas por página</label>
+            <select id="inv-pagesize-select" class="inv-select" style="max-inline-size:120px;">
+              <option value="50" selected>50 / pág.</option>
+              <option value="100">100 / pág.</option>
+              <option value="200">200 / pág.</option>
+            </select>
+          </div>
+
+          <div class="inv-letter-bar" id="inv-letter-bar" role="group" aria-label="Filtrar por inicial del ticker"></div>
+
+          <div id="inv-table-status" role="status" class="visually-hidden"></div>
+          <div class="inv-table-wrap" tabindex="0" role="region" aria-labelledby="inv-table-caption">
+            <table class="inv-table" id="inv-stocks-table">
+              <caption id="inv-table-caption">Acciones globales listadas en Investing.com — clic en cualquier ticker para abrir su análisis completo en vivo</caption>
+              <thead>
+                <tr>
+                  <th scope="col" data-sort-col="symbol" aria-sort="ascending">
+                    <button type="button" class="inv-sort-btn" commandfor="inv-stocks-table" command="--sort" aria-description="Ordenable">
+                      <span>Ticker</span><span class="inv-sort-icon" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th scope="col" data-sort-col="name">
+                    <button type="button" class="inv-sort-btn" commandfor="inv-stocks-table" command="--sort" aria-description="Ordenable">
+                      <span>Empresa</span><span class="inv-sort-icon" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th scope="col" data-sort-col="country_es">
+                    <button type="button" class="inv-sort-btn" commandfor="inv-stocks-table" command="--sort" aria-description="Ordenable">
+                      <span>País / Bolsa</span><span class="inv-sort-icon" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th scope="col" data-sort-col="currency">
+                    <button type="button" class="inv-sort-btn" commandfor="inv-stocks-table" command="--sort" aria-description="Ordenable">
+                      <span>Moneda</span><span class="inv-sort-icon" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th scope="col" data-sort-col="isin">
+                    <button type="button" class="inv-sort-btn" commandfor="inv-stocks-table" command="--sort" aria-description="Ordenable">
+                      <span>ISIN</span><span class="inv-sort-icon" aria-hidden="true"></span>
+                    </button>
+                  </th>
+                  <th scope="col">Precio Vivo / 1D</th>
+                  <th scope="col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="inv-stocks-tbody">
+                <tr><td colspan="7" style="color:var(--cyan); padding:16px;">Cargando catálogo global de Investing.com...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="inv-pagination">
+            <span id="inv-page-info">Mostrando 0 de 0 acciones</span>
+            <div class="inv-page-controls">
+              <button type="button" class="btn-secondary" id="btn-inv-first" disabled>« Primera</button>
+              <button type="button" class="btn-secondary" id="btn-inv-prev" disabled>‹ Anterior</button>
+              <span id="inv-page-num" style="padding:0 6px; font-weight:700; color:var(--accent);">Pág. 1 / 1</span>
+              <button type="button" class="btn-secondary" id="btn-inv-next" disabled>Siguiente ›</button>
+              <button type="button" class="btn-secondary" id="btn-inv-last" disabled>Última »</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- IOL SUGGESTIONS: HIGH DOWNSIDE / HIGH UPSIDE OPPORTUNITIES -->
+    <section id="iol-suggestions-view" class="sug-view" aria-label="Sugerencias de acciones en IOL con mayor downside y potencial de suba" hidden>
+      <div class="metric-grid" id="sug-kpi-grid">
+        <div class="metric-card"><span class="k">Universo IOL Escaneado</span><span class="v cyan" id="sug-kpi-scanned">—</span></div>
+        <div class="metric-card"><span class="k">Oportunidades Filtradas</span><span class="v amber" id="sug-kpi-count">—</span></div>
+        <div class="metric-card"><span class="k">Downside Promedio (vs Máx. 52s)</span><span class="v down" id="sug-kpi-dd">—</span></div>
+        <div class="metric-card"><span class="k">Potencial Alcista Promedio (Target)</span><span class="v up" id="sug-kpi-up">—</span></div>
+      </div>
+
+      <div class="sug-methodology-bar">
+        <span>
+          <strong style="color:var(--accent);">Metodología Cuantitativa (Score 0–100):</strong>
+          30% Downside desde máx. 52s y distancia a SMA 200 · 35% Upside al target de consenso Wall Street · 15% Convicción de analistas · 20% Valuación (Fwd P/E, ROE, márgenes) y RSI(14).
+        </span>
+        <span style="color:var(--text-2);" id="sug-updated-label">Screening informativo en vivo · no es asesoramiento financiero</span>
+      </div>
+
+      <div class="terminal-box">
+        <div class="box-header">
+          <h2>Sugerencias IOL · Mayor Downside con Mayor Potencial Alcista (Justificadas en Vivo)</h2>
+          <button type="button" class="btn-search" id="btn-sug-refresh" style="padding:4px 10px; font-size:11px;">Recalcular en Vivo</button>
+        </div>
+        <div class="box-body">
+          <div class="sug-controls-row">
+            <div class="sug-control-group" role="group" aria-label="Filtrar por instrumento en IOL">
+              <span class="sug-control-label">Instrumento:</span>
+              <button type="button" class="tf-btn sug-cat-btn" data-sug-cat="all" aria-pressed="true">Todas (IOL)</button>
+              <button type="button" class="tf-btn sug-cat-btn" data-sug-cat="CEDEAR" aria-pressed="false">CEDEARs (IOL)</button>
+              <button type="button" class="tf-btn sug-cat-btn" data-sug-cat="ARG" aria-pressed="false">Acciones ARG (BYMA / ADR)</button>
+            </div>
+
+            <div class="sug-control-group" role="group" aria-label="Downside mínimo desde máximo anual">
+              <span class="sug-control-label">Castigo mínimo:</span>
+              <button type="button" class="tf-btn sug-dd-btn" data-sug-dd="10" aria-pressed="true">≥ 10%</button>
+              <button type="button" class="tf-btn sug-dd-btn" data-sug-dd="20" aria-pressed="false">≥ 20%</button>
+              <button type="button" class="tf-btn sug-dd-btn" data-sug-dd="30" aria-pressed="false">≥ 30%</button>
+              <button type="button" class="tf-btn sug-dd-btn" data-sug-dd="40" aria-pressed="false">≥ 40%</button>
+            </div>
+
+            <div class="sug-control-group" role="group" aria-label="Ordenar oportunidades">
+              <span class="sug-control-label">Ordenar:</span>
+              <button type="button" class="tf-btn sug-sort-btn" data-sug-sort="score" aria-pressed="true">Mejor Asimetría</button>
+              <button type="button" class="tf-btn sug-sort-btn" data-sug-sort="downside" aria-pressed="false">Mayor Downside</button>
+              <button type="button" class="tf-btn sug-sort-btn" data-sug-sort="upside" aria-pressed="false">Mayor Potencial</button>
+              <button type="button" class="tf-btn sug-sort-btn" data-sug-sort="rsi" aria-pressed="false">Más Sobreventa (RSI)</button>
+            </div>
+          </div>
+
+          <div id="sug-status" role="status" class="visually-hidden"></div>
+          <div id="sug-cards-container" class="sug-grid">
+            <p style="color:var(--cyan); font-size:12px;">Escaneando universo IOL (CEDEARs y Acciones Argentinas) en vivo...</p>
           </div>
         </div>
       </div>
@@ -1829,20 +2941,42 @@
     function switchPrimaryView(viewName) {
       activePrimaryView = viewName;
       const stockBtn = document.getElementById('nav-view-stock');
+      const sugBtn = document.getElementById('nav-view-suggestions');
+      const invBtn = document.getElementById('nav-view-investing');
       const smBtn = document.getElementById('nav-view-smart-money');
+      const emptyEl = document.getElementById('empty-view');
+      const stockEl = document.getElementById('stock-workspace');
+      const sugEl = document.getElementById('iol-suggestions-view');
+      const invEl = document.getElementById('investing-catalog-view');
+      const smEl = document.getElementById('smart-money-view');
+
+      stockBtn.removeAttribute('aria-current');
+      sugBtn.removeAttribute('aria-current');
+      invBtn.removeAttribute('aria-current');
+      smBtn.removeAttribute('aria-current');
+
+      emptyEl.hidden = true;
+      stockEl.hidden = true;
+      sugEl.hidden = true;
+      invEl.hidden = true;
+      smEl.hidden = true;
+
       if (viewName === 'smart-money') {
         smBtn.setAttribute('aria-current', 'page');
-        stockBtn.removeAttribute('aria-current');
-        document.getElementById('empty-view').hidden = true;
-        document.getElementById('stock-workspace').hidden = true;
-        document.getElementById('smart-money-view').hidden = false;
+        smEl.hidden = false;
         ensureSmTabLoaded(activeSmTab, false);
+      } else if (viewName === 'suggestions') {
+        sugBtn.setAttribute('aria-current', 'page');
+        sugEl.hidden = false;
+        ensureIolSuggestionsLoaded(false);
+      } else if (viewName === 'investing') {
+        invBtn.setAttribute('aria-current', 'page');
+        invEl.hidden = false;
+        ensureInvestingCatalogLoaded();
       } else {
         stockBtn.setAttribute('aria-current', 'page');
-        smBtn.removeAttribute('aria-current');
-        document.getElementById('smart-money-view').hidden = true;
-        document.getElementById('empty-view').hidden = Boolean(currentQuote);
-        document.getElementById('stock-workspace').hidden = !currentQuote;
+        emptyEl.hidden = Boolean(currentQuote);
+        stockEl.hidden = !currentQuote;
       }
     }
 
@@ -1968,11 +3102,19 @@
         ? (q.price_usd ? `USD ${fmtNum(q.price_usd, 2)} CCL` : '')
         : (q.price_ars ? `ARS ${fmtNum(q.price_ars, 2)} CCL` : '');
 
+      const inv = q.investing || null;
+      const invExtra = inv ? `
+        ${inv.country_es ? `<span class="exch-badge" style="border-color:rgba(0,212,255,0.4); color:var(--cyan);">${esc(inv.country_es)}</span>` : ''}
+        ${inv.isin ? `<span class="inv-isin">ISIN: ${esc(inv.isin)}</span>` : ''}
+        ${inv.investing_url ? `<a class="inv-ext-link" href="${esc(inv.investing_url)}" target="_blank" rel="noopener noreferrer">Investing.com ↗</a>` : ''}
+      ` : '';
+
       document.getElementById('stock-id-group').innerHTML = `
-        <span class="stock-sym">${q.symbol}</span>
-        <span class="stock-name">${q.name}</span>
-        <span class="exch-badge">${q.exchange}</span>
-        <span style="color:var(--text-2); font-size:11px;">${q.updated_at}</span>
+        <span class="stock-sym">${esc(q.symbol)}</span>
+        <span class="stock-name">${esc(q.name)}</span>
+        <span class="exch-badge">${esc(q.exchange)}</span>
+        ${invExtra}
+        <span style="color:var(--text-2); font-size:11px;">${esc(q.updated_at)}</span>
       `;
 
       document.getElementById('stock-price-group').innerHTML = `
@@ -2292,20 +3434,171 @@
       ].join('');
     }
 
+    let activeNewsFilter = 'all';
+    let globalTopNewsCache = [];
+
+    function applyHasFallback(container) {
+      if (!CSS.supports('selector(:has(*))') && container) {
+        container.querySelectorAll('.news-card').forEach((card) => {
+          card.classList.toggle('has-image', Boolean(card.querySelector('img')));
+        });
+      }
+    }
+
+    function buildNewsCardHtml(n, isHero = false) {
+      const imgSrc = isHero
+        ? (n.image_url || n.thumbnail_url || '')
+        : (n.image_url || n.thumbnail_url || '');
+      const impact = n.impact_label || (n.is_top_story ? 'DESTACADO' : 'COBERTURA');
+      const badgeCls = (impact === 'ALTO IMPACTO' || impact === 'DESTACADO' || n.is_top_story)
+        ? 'news-impact-badge tier-top'
+        : 'news-impact-badge';
+      const timeStr = n.time_ago
+        ? `${n.time_ago}${n.published_at ? ` · ${n.published_at}` : ''}`
+        : (n.published_at || 'Reciente');
+      const tickers = Array.isArray(n.related_tickers) ? n.related_tickers.slice(0, 5) : [];
+
+      const imgTag = imgSrc
+        ? `<img src="${esc(imgSrc)}" alt="" loading="lazy" decoding="async" onerror="this.closest('.news-card')?.classList.remove('has-image'); this.remove();" />`
+        : '';
+
+      const tickerPills = tickers.length
+        ? `<div class="news-tickers-wrap">${tickers.map((t) => `<button type="button" class="news-ticker-pill" data-open-sym="${esc(t)}" title="Analizar ${esc(t)} en la terminal">${esc(t)}</button>`).join('')}</div>`
+        : `<span style="color:var(--text-2);">MERCADOS</span>`;
+
+      return `
+        <article class="news-card${isHero ? ' news-card--hero' : ''}${imgSrc ? ' has-image' : ''}">
+          ${imgTag}
+          <header>
+            <div class="news-kicker-row">
+              <span class="${badgeCls}">★ ${esc(impact)}</span>
+              <span class="news-publisher">${esc(n.publisher || 'Mercado')}</span>
+              <span class="news-time">${esc(timeStr)}</span>
+            </div>
+            <h3>
+              <a class="card-link" href="${esc(n.link)}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a>
+            </h3>
+          </header>
+          <footer>
+            ${tickerPills}
+            <span class="news-read-cta">Leer artículo ↗</span>
+          </footer>
+        </article>
+      `;
+    }
+
+    function buildTopStoriesShowcaseHtml(topItems) {
+      if (!topItems.length) {
+        return `<p style="color:var(--text-2); font-size:12px;">Sin artículos destacados disponibles para este filtro.</p>`;
+      }
+      const hero = topItems[0];
+      const sideItems = topItems.slice(1, 3);
+      return `
+        <div class="top-story-hero">
+          ${buildNewsCardHtml(hero, true)}
+        </div>
+        <div class="top-stories-side">
+          ${sideItems.length
+            ? sideItems.map((item) => buildNewsCardHtml(item, false)).join('')
+            : `<div style="color:var(--text-2); font-size:11.5px; padding:12px; border:1px dashed var(--border);">Mirá la cobertura adicional en el listado inferior.</div>`}
+        </div>
+      `;
+    }
+
     function renderNews(q) {
-      document.getElementById('news-header').textContent = `Noticias · ${q.symbol}`;
+      const sym = q?.symbol || 'MERCADO';
+      document.getElementById('news-header').textContent = `Noticias y Cobertura Editorial · ${sym}`;
+      document.getElementById('news-top-stories-title').textContent = `Artículos Más Importantes · ${sym}`;
+      document.getElementById('news-latest-title').textContent = `Últimas Noticias y Cobertura · ${sym}`;
+
+      const topWrapper = document.getElementById('news-top-stories-wrapper');
+      const latestWrapper = document.getElementById('news-latest-wrapper');
+      const globalWrapper = document.getElementById('news-global-wrapper');
+      const topBox = document.getElementById('news-top-stories-box');
       const list = document.getElementById('news-list');
-      const items = q.news || [];
-      if (!items.length) {
-        list.innerHTML = `<li style="color:var(--text-2);">Sin titulares recientes para ${q.symbol}.</li>`;
+      const countBadge = document.getElementById('news-count-badge');
+
+      const allItems = Array.isArray(q?.news) ? q.news : [];
+      const withPhotosCount = allItems.filter((n) => n.image_url || n.thumbnail_url).length;
+      countBadge.textContent = `${allItems.length} ARTÍCULOS · ${withPhotosCount} CON FOTO`;
+
+      if (activeNewsFilter === 'global') {
+        topWrapper.hidden = true;
+        latestWrapper.hidden = true;
+        globalWrapper.hidden = false;
+        if (!globalTopNewsCache.length) loadTopMarketNews();
         return;
       }
-      list.innerHTML = items.map((n) => `
-        <li class="news-card">
-          <a href="${n.link}" target="_blank" rel="noopener noreferrer">${n.title}</a>
-          <div class="news-meta">${n.publisher} · ${n.published_at}</div>
-        </li>
-      `).join('');
+
+      globalWrapper.hidden = false;
+
+      let filtered = allItems;
+      if (activeNewsFilter === 'photo') {
+        filtered = allItems.filter((n) => Boolean(n.image_url || n.thumbnail_url));
+      } else if (activeNewsFilter === 'top') {
+        filtered = allItems.filter((n) => n.is_top_story);
+      }
+
+      const topStories = filtered.filter((n) => n.is_top_story).slice(0, 3);
+      const effectiveTop = topStories.length ? topStories : filtered.slice(0, 3);
+      const topSet = new Set(effectiveTop.map((n) => n.uuid || n.link));
+      const remaining = activeNewsFilter === 'top'
+        ? []
+        : filtered.filter((n) => !topSet.has(n.uuid || n.link));
+
+      topWrapper.hidden = false;
+      topBox.innerHTML = buildTopStoriesShowcaseHtml(effectiveTop);
+      applyHasFallback(topBox);
+
+      if (activeNewsFilter === 'top') {
+        latestWrapper.hidden = true;
+      } else {
+        latestWrapper.hidden = false;
+        const feedList = remaining.length ? remaining : filtered;
+        if (!feedList.length) {
+          list.innerHTML = `<p style="color:var(--text-2);">Sin titulares adicionales para ${esc(sym)}.</p>`;
+        } else {
+          list.innerHTML = feedList.map((n) => buildNewsCardHtml(n, false)).join('');
+          applyHasFallback(list);
+        }
+      }
+    }
+
+    async function loadTopMarketNews() {
+      const homeShowcase = document.getElementById('home-top-news-showcase');
+      const homeMoreGrid = document.getElementById('home-more-news-grid');
+      const globalTabBox = document.getElementById('news-global-top-box');
+
+      try {
+        const res = await fetch('/api/news/top');
+        const data = await res.json();
+        const items = Array.isArray(data?.news) ? data.news : [];
+        globalTopNewsCache = items;
+
+        if (!items.length) {
+          if (homeShowcase) homeShowcase.innerHTML = '<p style="color:var(--text-2);">Sin artículos destacados en este momento.</p>';
+          if (globalTabBox) globalTabBox.innerHTML = '<p style="color:var(--text-2);">Sin artículos destacados en este momento.</p>';
+          return;
+        }
+
+        const topThree = items.slice(0, 3);
+        const rest = items.slice(3, 9);
+
+        if (homeShowcase) {
+          homeShowcase.innerHTML = buildTopStoriesShowcaseHtml(topThree);
+          applyHasFallback(homeShowcase);
+        }
+        if (homeMoreGrid) {
+          homeMoreGrid.innerHTML = rest.map((n) => buildNewsCardHtml(n, false)).join('');
+          applyHasFallback(homeMoreGrid);
+        }
+        if (globalTabBox) {
+          globalTabBox.innerHTML = items.slice(0, 6).map((n) => buildNewsCardHtml(n, false)).join('');
+          applyHasFallback(globalTabBox);
+        }
+      } catch {
+        if (homeShowcase) homeShowcase.innerHTML = '<p class="down">No se pudieron cargar los titulares del mercado.</p>';
+      }
     }
 
     // CART & PORTFOLIO COMPOSITION SIMULATOR
@@ -2628,15 +3921,18 @@
       currentSuggestions = items;
       activeSuggestionIdx = -1;
       if (!items.length) { hideSuggestions(); return; }
-      suggestionsBox.innerHTML = items.map((item, idx) => `
-        <li>
-          <button type="button" class="suggestion-item" data-sym="${item.symbol}" data-idx="${idx}">
-            <strong>${item.symbol}</strong>
-            <span>${item.name}</span>
-            <small>${item.exchange}</small>
-          </button>
-        </li>
-      `).join('');
+      suggestionsBox.innerHTML = items.map((item, idx) => {
+        const metaParts = [item.exchange, item.currency, item.isin ? `ISIN ${item.isin}` : ''].filter(Boolean);
+        return `
+          <li>
+            <button type="button" class="suggestion-item" data-sym="${esc(item.symbol)}" data-idx="${idx}">
+              <strong>${esc(item.symbol)}</strong>
+              <span>${esc(item.name)}</span>
+              <small>${esc(metaParts.join(' · '))}</small>
+            </button>
+          </li>
+        `;
+      }).join('');
       suggestionsBox.hidden = false;
       searchInput.setAttribute('aria-expanded', 'true');
     }
@@ -3733,8 +5029,543 @@
       }
     }
 
+    // --- INVESTING.COM GLOBAL EQUITIES CATALOG CONTROLLER ---
+    const invState = {
+      loaded: false,
+      summary: null,
+      q: '',
+      country: 'all',
+      region: 'all',
+      currency: 'all',
+      letter: 'all',
+      sort: 'symbol',
+      order: 'asc',
+      page: 1,
+      pageSize: 50,
+      total: 0,
+      totalPages: 1,
+      items: [],
+      quotesBySym: {},
+    };
+    let invSearchTimer = null;
+
+    function initInvLetterBar() {
+      const bar = document.getElementById('inv-letter-bar');
+      if (!bar || bar.childElementCount) return;
+      const letters = ['all', '0-9', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')];
+      bar.innerHTML = letters.map((lt) => `
+        <button type="button" class="inv-letter-btn" data-inv-letter="${lt}" aria-pressed="${lt === 'all'}">${lt === 'all' ? 'Todas' : lt}</button>
+      `).join('');
+    }
+
+    async function loadInvestingSummary() {
+      try {
+        const res = await fetch('/api/investing/summary');
+        if (!res.ok) return null;
+        const data = await res.json();
+        invState.summary = data;
+        const totalFmt = Number(data.total_stocks || 0).toLocaleString('es-AR');
+        const badge = document.getElementById('nav-inv-badge');
+        if (badge && data.total_stocks) badge.textContent = totalFmt;
+        document.getElementById('inv-kpi-total').textContent = totalFmt;
+        document.getElementById('inv-kpi-countries').textContent = String(data.countries_count || 0);
+        document.getElementById('inv-kpi-currencies').textContent = String(data.currencies_count || 0);
+
+        const cSel = document.getElementById('inv-country-select');
+        if (cSel && data.countries && data.countries.length) {
+          const pinnedKeys = ['argentina', 'united states', 'brazil', 'spain', 'germany', 'united kingdom', 'japan', 'china'];
+          const pinned = pinnedKeys
+            .map((k) => data.countries.find((c) => c.country === k))
+            .filter(Boolean);
+          const rest = data.countries.filter((c) => !pinnedKeys.includes(c.country));
+          cSel.innerHTML = `
+            <option value="all">Todos los países (${data.countries_count})</option>
+            <optgroup label="Mercados Principales">
+              ${pinned.map((c) => `<option value="${esc(c.country)}">${esc(c.country_es)} (${c.count.toLocaleString('es-AR')})</option>`).join('')}
+            </optgroup>
+            <optgroup label="Todos los Países (A–Z)">
+              ${rest.map((c) => `<option value="${esc(c.country)}">${esc(c.country_es)} (${c.count.toLocaleString('es-AR')})</option>`).join('')}
+            </optgroup>
+          `;
+        }
+
+        const curSel = document.getElementById('inv-currency-select');
+        if (curSel && data.currencies && data.currencies.length) {
+          curSel.innerHTML = `<option value="all">Todas las monedas (${data.currencies_count})</option>` +
+            data.currencies.map((c) => `<option value="${esc(c.currency)}">${esc(c.currency)} (${c.count.toLocaleString('es-AR')})</option>`).join('');
+        }
+        return data;
+      } catch {
+        return null;
+      }
+    }
+
+    function renderInvestingRows() {
+      const tbody = document.getElementById('inv-stocks-tbody');
+      const items = invState.items || [];
+      if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="color:var(--text-2); padding:16px;">No se encontraron acciones con esos filtros.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = items.map((st) => {
+        const ysym = st.yahoo_symbol || st.symbol;
+        const qLive = invState.quotesBySym[ysym];
+        let quoteHtml = '<span style="color:var(--text-2); font-size:11px;">—</span>';
+        if (qLive) {
+          const chg = Number(qLive.change_1d || 0);
+          const cls = chg >= 0 ? 'up' : 'down';
+          const sign = chg >= 0 ? '+' : '';
+          quoteHtml = `<strong>${esc(qLive.currency)} ${fmtNum(qLive.price, 2)}</strong> <span class="${cls}" style="font-size:11px;">(${sign}${fmtNum(chg, 2)}%)</span>`;
+        }
+        const tickerDisplay = st.symbol !== ysym
+          ? `${esc(st.symbol)} <span class="inv-sub-meta">Yahoo: ${esc(ysym)}</span>`
+          : esc(st.symbol);
+        return `
+          <tr data-ysym="${esc(ysym)}">
+            <th scope="row">
+              <button type="button" class="sym-link-btn" data-inv-open="${esc(ysym)}" title="Analizar ${esc(st.name)} en vivo">${tickerDisplay}</button>
+            </th>
+            <td data-label="Empresa">
+              <strong>${esc(st.name)}</strong>
+              ${st.full_name && st.full_name !== st.name ? `<span class="inv-sub-meta">${esc(st.full_name)}</span>` : ''}
+            </td>
+            <td data-label="País / Bolsa">
+              <span>${esc(st.country_es)}</span>
+              <span class="inv-sub-meta">${esc(st.exchange)} · ${esc(st.region)}</span>
+            </td>
+            <td data-label="Moneda">${esc(st.currency || '—')}</td>
+            <td data-label="ISIN"><span class="inv-isin">${esc(st.isin || '—')}</span></td>
+            <td data-label="Precio Vivo">${quoteHtml}</td>
+            <td data-label="Acciones">
+              <div class="inv-actions-cell">
+                <button type="button" class="btn-secondary" style="padding:2px 7px; font-size:10.5px;" data-inv-open="${esc(ysym)}">Analizar</button>
+                <button type="button" class="btn-secondary" style="padding:2px 7px; font-size:10.5px; color:var(--accent);" data-inv-cart="${esc(ysym)}" data-inv-name="${esc(st.name)}">+ Carrito</button>
+                ${st.investing_url ? `<a class="inv-ext-link" href="${esc(st.investing_url)}" target="_blank" rel="noopener noreferrer" title="Ver en Investing.com">Inv ↗</a>` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function fetchInvestingPage() {
+      const tbody = document.getElementById('inv-stocks-tbody');
+      tbody.innerHTML = '<tr><td colspan="7" style="color:var(--cyan); padding:14px;">Consultando catálogo global de Investing.com...</td></tr>';
+      const qs = new URLSearchParams({
+        q: invState.q,
+        country: invState.country,
+        region: invState.region,
+        currency: invState.currency,
+        letter: invState.letter,
+        sort: invState.sort,
+        order: invState.order,
+        page: String(invState.page),
+        page_size: String(invState.pageSize),
+      });
+      try {
+        const res = await fetch(`/api/investing/stocks?${qs.toString()}`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        invState.total = data.total || 0;
+        invState.totalPages = Math.max(1, data.total_pages || 1);
+        invState.page = Math.min(invState.page, invState.totalPages);
+        invState.items = data.items || [];
+        renderInvestingRows();
+
+        const startIdx = invState.total ? ((invState.page - 1) * invState.pageSize + 1) : 0;
+        const endIdx = Math.min(invState.total, invState.page * invState.pageSize);
+        document.getElementById('inv-kpi-matched').textContent = invState.total.toLocaleString('es-AR');
+        document.getElementById('inv-page-info').textContent =
+          `Mostrando ${startIdx.toLocaleString('es-AR')}–${endIdx.toLocaleString('es-AR')} de ${invState.total.toLocaleString('es-AR')} acciones`;
+        document.getElementById('inv-page-num').textContent = `Pág. ${invState.page.toLocaleString('es-AR')} / ${invState.totalPages.toLocaleString('es-AR')}`;
+        document.getElementById('btn-inv-first').disabled = invState.page <= 1;
+        document.getElementById('btn-inv-prev').disabled = invState.page <= 1;
+        document.getElementById('btn-inv-next').disabled = invState.page >= invState.totalPages;
+        document.getElementById('btn-inv-last').disabled = invState.page >= invState.totalPages;
+        document.getElementById('inv-table-status').textContent =
+          `${invState.total} acciones encontradas, página ${invState.page} de ${invState.totalPages}`;
+      } catch {
+        tbody.innerHTML = '<tr><td colspan="7" class="down" style="padding:14px;">Error cargando el catálogo de Investing.com.</td></tr>';
+      }
+    }
+
+    async function quoteCurrentInvestingPage() {
+      const btn = document.getElementById('btn-inv-live-quotes');
+      const syms = (invState.items || []).map((s) => s.yahoo_symbol || s.symbol).filter(Boolean).slice(0, 50);
+      if (!syms.length) return;
+      const origLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = `Cotizando ${syms.length}...`;
+      try {
+        const res = await fetch(`/api/investing/quotes?symbols=${encodeURIComponent(syms.join(','))}`);
+        if (res.ok) {
+          const data = await res.json();
+          Object.assign(invState.quotesBySym, data.quotes || {});
+          renderInvestingRows();
+        }
+      } catch {
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origLabel;
+      }
+    }
+
+    async function ensureInvestingCatalogLoaded() {
+      initInvLetterBar();
+      if (!invState.summary) await loadInvestingSummary();
+      if (!invState.loaded) {
+        invState.loaded = true;
+        await fetchInvestingPage();
+      }
+    }
+
+    function handleInvSortByButton(btn) {
+      const th = btn.closest('th[data-sort-col]');
+      if (!th) return;
+      const col = th.dataset.sortCol;
+      const nextDir = (invState.sort === col && invState.order === 'asc') ? 'desc' : 'asc';
+      invState.sort = col;
+      invState.order = nextDir;
+      invState.page = 1;
+      const table = document.getElementById('inv-stocks-table');
+      for (const header of table.tHead.rows[0].cells) header.removeAttribute('aria-sort');
+      th.setAttribute('aria-sort', nextDir === 'asc' ? 'ascending' : 'descending');
+      fetchInvestingPage();
+    }
+
+    const invTableEl = document.getElementById('inv-stocks-table');
+    invTableEl.addEventListener('command', (event) => {
+      if (event.command === '--sort' && event.source) handleInvSortByButton(event.source);
+    });
+    if (!('commandForElement' in HTMLButtonElement.prototype)) {
+      for (const btn of invTableEl.tHead.querySelectorAll('button[command="--sort"]')) {
+        btn.addEventListener('click', () => handleInvSortByButton(btn));
+      }
+    }
+
+    document.getElementById('inv-search-input').addEventListener('input', (e) => {
+      invState.q = e.target.value.trim();
+      invState.page = 1;
+      clearTimeout(invSearchTimer);
+      invSearchTimer = setTimeout(() => fetchInvestingPage(), 180);
+    });
+
+    document.getElementById('inv-country-select').addEventListener('change', (e) => {
+      invState.country = e.target.value;
+      if (invState.country !== 'all') invState.region = 'all';
+      invState.page = 1;
+      document.querySelectorAll('.inv-quick-pill').forEach((p) => p.setAttribute('aria-pressed', 'false'));
+      fetchInvestingPage();
+    });
+
+    document.getElementById('inv-currency-select').addEventListener('change', (e) => {
+      invState.currency = e.target.value;
+      invState.page = 1;
+      fetchInvestingPage();
+    });
+
+    document.getElementById('inv-pagesize-select').addEventListener('change', (e) => {
+      invState.pageSize = Number(e.target.value) || 50;
+      invState.page = 1;
+      fetchInvestingPage();
+    });
+
+    document.getElementById('inv-quick-pills').addEventListener('click', (e) => {
+      const btn = e.target.closest('.inv-quick-pill');
+      if (!btn) return;
+      document.querySelectorAll('.inv-quick-pill').forEach((p) => p.setAttribute('aria-pressed', String(p === btn)));
+      const mode = btn.dataset.qmode || 'all';
+      invState.country = 'all';
+      invState.region = 'all';
+      if (mode.startsWith('country:')) {
+        invState.country = mode.slice(8);
+        document.getElementById('inv-country-select').value = invState.country;
+      } else if (mode.startsWith('region:')) {
+        invState.region = mode.slice(7);
+        document.getElementById('inv-country-select').value = 'all';
+      } else {
+        document.getElementById('inv-country-select').value = 'all';
+      }
+      invState.page = 1;
+      fetchInvestingPage();
+    });
+
+    document.getElementById('inv-letter-bar').addEventListener('click', (e) => {
+      const btn = e.target.closest('.inv-letter-btn');
+      if (!btn) return;
+      invState.letter = btn.dataset.invLetter || 'all';
+      invState.page = 1;
+      document.querySelectorAll('.inv-letter-btn').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      fetchInvestingPage();
+    });
+
+    document.getElementById('btn-inv-reset').addEventListener('click', () => {
+      invState.q = '';
+      invState.country = 'all';
+      invState.region = 'all';
+      invState.currency = 'all';
+      invState.letter = 'all';
+      invState.page = 1;
+      document.getElementById('inv-search-input').value = '';
+      document.getElementById('inv-country-select').value = 'all';
+      document.getElementById('inv-currency-select').value = 'all';
+      document.querySelectorAll('.inv-quick-pill').forEach((p) => p.setAttribute('aria-pressed', String(p.dataset.qmode === 'all')));
+      document.querySelectorAll('.inv-letter-btn').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.invLetter === 'all')));
+      fetchInvestingPage();
+    });
+
+    document.getElementById('btn-inv-live-quotes').addEventListener('click', () => quoteCurrentInvestingPage());
+    document.getElementById('btn-inv-first').addEventListener('click', () => { invState.page = 1; fetchInvestingPage(); });
+    document.getElementById('btn-inv-prev').addEventListener('click', () => { if (invState.page > 1) { invState.page--; fetchInvestingPage(); } });
+    document.getElementById('btn-inv-next').addEventListener('click', () => { if (invState.page < invState.totalPages) { invState.page++; fetchInvestingPage(); } });
+    document.getElementById('btn-inv-last').addEventListener('click', () => { invState.page = invState.totalPages; fetchInvestingPage(); });
+
+    document.getElementById('inv-stocks-tbody').addEventListener('click', (e) => {
+      const openBtn = e.target.closest('[data-inv-open]');
+      if (openBtn) {
+        loadLiveStock(openBtn.dataset.invOpen);
+        return;
+      }
+      const cartBtn = e.target.closest('[data-inv-cart]');
+      if (cartBtn) {
+        const sym = cartBtn.dataset.invCart;
+        const name = cartBtn.dataset.invName || sym;
+        const existing = cartItems.find((x) => x.symbol === sym);
+        if (existing) existing.qty = Number((existing.qty + 1).toFixed(4));
+        else cartItems.push({ symbol: sym, name, qty: 1, include: true });
+        syncCartStorage();
+        const prev = cartBtn.textContent;
+        cartBtn.textContent = '✓ Agregada';
+        setTimeout(() => { cartBtn.textContent = prev; }, 1100);
+      }
+    });
+
+    // --- IOL SUGGESTIONS (HIGH DOWNSIDE / HIGH UPSIDE) CONTROLLER ---
+    const sugState = {
+      loaded: false,
+      loading: false,
+      category: 'all',
+      minDrawdown: 10,
+      sort: 'score',
+      items: [],
+    };
+
+    function sugTagClass(tag) {
+      const t = (tag || '').toUpperCase();
+      if (t.includes('DOWN')) return 'tag-downside';
+      if (t.includes('UP')) return 'tag-upside';
+      if (t.includes('FUND')) return 'tag-fundamentales';
+      if (t.includes('TÉC') || t.includes('TEC')) return 'tag-tecnico';
+      if (t.includes('IOL')) return 'tag-iol';
+      return '';
+    }
+
+    function renderIolSuggestionCards(items) {
+      const container = document.getElementById('sug-cards-container');
+      if (!items || !items.length) {
+        container.innerHTML = '<p style="color:var(--text-2); font-size:12px;">No hay acciones de IOL que cumplan ese umbral de castigo mínimo. Probá bajar el filtro de castigo a ≥ 10%.</p>';
+        return;
+      }
+
+      container.innerHTML = items.map((it, idx) => {
+        const upVal = it.upside_target_pct !== null && it.upside_target_pct !== undefined
+          ? `+${fmtNum(it.upside_target_pct, 1)}%`
+          : `+${fmtNum(it.recovery_to_high_pct, 1)}%`;
+        const upSub = it.target_mean
+          ? `Target ${esc(it.currency)} ${fmtNum(it.target_mean, 2)} · ${it.analyst_count} analistas`
+          : `Reversión a máx. 52s (${esc(it.currency)} ${fmtNum(it.high_52w, 2)})`;
+        const rsiTxt = it.rsi_14 !== null && it.rsi_14 !== undefined ? fmtNum(it.rsi_14, 1) : '—';
+        const rsiCls = it.rsi_14 !== null && it.rsi_14 <= 35 ? 'up' : (it.rsi_14 >= 65 ? 'amber' : 'cyan');
+        const peSub = it.forward_pe ? `Fwd P/E ${fmtNum(it.forward_pe, 1)}x` : (it.trailing_pe ? `P/E ${fmtNum(it.trailing_pe, 1)}x` : esc(it.consensus_label));
+        const arsSub = it.currency === 'USD' && it.price_ars
+          ? `≈ ARS ${fmtNum(it.price_ars, 0)} CCL`
+          : `1D: ${it.change_1d >= 0 ? '+' : ''}${fmtNum(it.change_1d, 2)}%`;
+        const p = it.pillars || { downside: 0, upside: 0, consensus: 0, quality_tech: 0 };
+
+        const reasonsHtml = (it.justifications || []).map((r) => `
+          <li class="sug-reason-item">
+            <span class="sug-tag ${sugTagClass(r.tag)}">${esc(r.tag)}</span>
+            <div><span class="sug-reason-title">${esc(r.title)}:</span> ${esc(r.detail)}</div>
+          </li>
+        `).join('');
+
+        return `
+          <article class="sug-card">
+            <header class="sug-card-head">
+              <div class="sug-card-id">
+                <div class="sug-card-title-row">
+                  <span class="sug-rank">#${idx + 1}</span>
+                  <button type="button" class="sym-link-btn" style="font-size:14px;" data-sug-open="${esc(it.symbol)}">${esc(it.symbol)}</button>
+                  <span class="sug-iol-chip ${it.category === 'ARG' ? 'arg' : ''}">IOL: ${esc(it.iol_ticker)} · ${it.category === 'ARG' ? 'ARG' : 'CEDEAR'}</span>
+                </div>
+                <div style="font-size:12px; color:var(--text-0); font-weight:700;">${esc(it.name)}</div>
+                <div style="font-size:10.5px; color:var(--text-2);">${esc(it.sector)} · ${esc(it.consensus_label)}</div>
+              </div>
+              <div class="sug-score-box">
+                <span class="sug-score-pill">Score ${fmtNum(it.opportunity_score, 0)} / 100</span>
+                <span class="sug-badge-text">${esc(it.badge)}</span>
+              </div>
+            </header>
+
+            <div class="sug-metrics-strip">
+              <div class="sug-kpi">
+                <span class="k">Precio Actual</span>
+                <span class="v">${esc(it.currency)} ${fmtNum(it.price, 2)}</span>
+                <span class="s">${arsSub}</span>
+              </div>
+              <div class="sug-kpi">
+                <span class="k">Downside (52s)</span>
+                <span class="v down">${fmtNum(it.drawdown_52w_pct, 1)}%</span>
+                <span class="s">Máx: ${esc(it.currency)} ${fmtNum(it.high_52w, 2)}</span>
+              </div>
+              <div class="sug-kpi">
+                <span class="k">Potencial Suba</span>
+                <span class="v up">${upVal}</span>
+                <span class="s" title="${esc(upSub)}">${esc(upSub)}</span>
+              </div>
+              <div class="sug-kpi">
+                <span class="k">RSI(14) / Valuación</span>
+                <span class="v ${rsiCls}">${rsiTxt}</span>
+                <span class="s">${esc(peSub)}</span>
+              </div>
+            </div>
+
+            <div class="sug-pillars" aria-label="Desglose de puntuación">
+              <div class="sug-pillar">
+                <div class="sug-pillar-top"><span>Downside</span><strong>${p.downside}</strong></div>
+                <div class="sug-pillar-track"><div class="sug-pillar-fill down" style="width:${p.downside}%"></div></div>
+              </div>
+              <div class="sug-pillar">
+                <div class="sug-pillar-top"><span>Upside</span><strong>${p.upside}</strong></div>
+                <div class="sug-pillar-track"><div class="sug-pillar-fill up" style="width:${p.upside}%"></div></div>
+              </div>
+              <div class="sug-pillar">
+                <div class="sug-pillar-top"><span>Consenso</span><strong>${p.consensus}</strong></div>
+                <div class="sug-pillar-track"><div class="sug-pillar-fill cyan" style="width:${p.consensus}%"></div></div>
+              </div>
+              <div class="sug-pillar">
+                <div class="sug-pillar-top"><span>Fund./Téc.</span><strong>${p.quality_tech}</strong></div>
+                <div class="sug-pillar-track"><div class="sug-pillar-fill" style="width:${p.quality_tech}%"></div></div>
+              </div>
+            </div>
+
+            <p class="sug-headline">${esc(it.headline_thesis)}</p>
+
+            <ul class="sug-reasons">${reasonsHtml}</ul>
+
+            <div class="sug-risk-box">
+              <strong>Riesgo clave a monitorear:</strong> ${esc(it.risk_note)}
+            </div>
+
+            <footer class="sug-card-footer">
+              <span style="font-size:10.5px; color:var(--text-2);">${esc(it.instrument_label)}</span>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn-search" style="padding:4px 10px; font-size:11px;" data-sug-open="${esc(it.symbol)}">Analizar en Terminal</button>
+                <button type="button" class="btn-secondary" style="padding:4px 9px; font-size:11px; color:var(--accent);" data-sug-cart="${esc(it.symbol)}" data-sug-name="${esc(it.name)}">+ Al Carrito</button>
+              </div>
+            </footer>
+          </article>
+        `;
+      }).join('');
+    }
+
+    async function loadIolSuggestions(forceRefresh = false) {
+      if (sugState.loading) return;
+      sugState.loading = true;
+      const container = document.getElementById('sug-cards-container');
+      const refreshBtn = document.getElementById('btn-sug-refresh');
+      if (refreshBtn) { refreshBtn.disabled = true; refreshBtn.textContent = 'Escaneando IOL...'; }
+      container.innerHTML = '<p style="color:var(--cyan); font-size:12px;">Escaneando cotizaciones en vivo, consensos de analistas, valuaciones y RSI(14) de acciones en IOL...</p>';
+
+      const qs = new URLSearchParams({
+        category: sugState.category,
+        min_drawdown: String(sugState.minDrawdown),
+        sort: sugState.sort,
+        refresh: forceRefresh ? '1' : '0',
+      });
+      try {
+        const res = await fetch(`/api/iol/suggestions?${qs.toString()}`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        sugState.loaded = true;
+        sugState.items = data.items || [];
+
+        document.getElementById('sug-kpi-scanned').textContent = String(data.universe_scanned || 0);
+        document.getElementById('sug-kpi-count').textContent = String(data.total_opportunities || 0);
+        document.getElementById('sug-kpi-dd').textContent = `${fmtNum(data.avg_drawdown_pct || 0, 1)}%`;
+        document.getElementById('sug-kpi-up').textContent = `+${fmtNum(data.avg_upside_pct || 0, 1)}%`;
+        document.getElementById('sug-updated-label').textContent =
+          `Actualizado ${data.updated_at || ''} · CCL $${fmtNum(data.ccl || 0, 0)} · Informativo, no es asesoramiento`;
+        document.getElementById('sug-status').textContent =
+          `${data.total_opportunities || 0} oportunidades IOL cargadas`;
+        const navBadge = document.getElementById('nav-sug-badge');
+        if (navBadge && data.total_opportunities) navBadge.textContent = `${data.total_opportunities} TOP`;
+
+        renderIolSuggestionCards(sugState.items);
+      } catch {
+        container.innerHTML = '<p class="down" style="font-size:12px;">Error consultando sugerencias de IOL en vivo. Intentá recalcular nuevamente.</p>';
+      } finally {
+        sugState.loading = false;
+        if (refreshBtn) { refreshBtn.disabled = false; refreshBtn.textContent = 'Recalcular en Vivo'; }
+      }
+    }
+
+    function ensureIolSuggestionsLoaded(forceRefresh = false) {
+      if (!sugState.loaded || forceRefresh) loadIolSuggestions(forceRefresh);
+    }
+
+    document.querySelectorAll('.sug-cat-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sugState.category = btn.dataset.sugCat || 'all';
+        document.querySelectorAll('.sug-cat-btn').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        loadIolSuggestions(false);
+      });
+    });
+
+    document.querySelectorAll('.sug-dd-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sugState.minDrawdown = Number(btn.dataset.sugDd) || 10;
+        document.querySelectorAll('.sug-dd-btn').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        loadIolSuggestions(false);
+      });
+    });
+
+    document.querySelectorAll('.sug-sort-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sugState.sort = btn.dataset.sugSort || 'score';
+        document.querySelectorAll('.sug-sort-btn').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        loadIolSuggestions(false);
+      });
+    });
+
+    document.getElementById('btn-sug-refresh').addEventListener('click', () => loadIolSuggestions(true));
+
+    document.getElementById('sug-cards-container').addEventListener('click', (e) => {
+      const openBtn = e.target.closest('[data-sug-open]');
+      if (openBtn) {
+        loadLiveStock(openBtn.dataset.sugOpen);
+        return;
+      }
+      const cartBtn = e.target.closest('[data-sug-cart]');
+      if (cartBtn) {
+        const sym = cartBtn.dataset.sugCart;
+        const name = cartBtn.dataset.sugName || sym;
+        const existing = cartItems.find((x) => x.symbol === sym);
+        if (existing) existing.qty = Number((existing.qty + 1).toFixed(4));
+        else cartItems.push({ symbol: sym, name, qty: 1, include: true });
+        syncCartStorage();
+        const prev = cartBtn.textContent;
+        cartBtn.textContent = '✓ En Carrito';
+        setTimeout(() => { cartBtn.textContent = prev; }, 1100);
+      }
+    });
+
     document.getElementById('nav-view-stock').addEventListener('click', () => switchPrimaryView('stock'));
+    document.getElementById('nav-view-suggestions').addEventListener('click', () => switchPrimaryView('suggestions'));
+    document.getElementById('nav-view-investing').addEventListener('click', () => switchPrimaryView('investing'));
     document.getElementById('nav-view-smart-money').addEventListener('click', () => switchPrimaryView('smart-money'));
+    document.getElementById('btn-empty-open-sug').addEventListener('click', () => switchPrimaryView('suggestions'));
+    document.getElementById('btn-empty-open-inv').addEventListener('click', () => switchPrimaryView('investing'));
     document.getElementById('btn-empty-open-sm').addEventListener('click', () => switchPrimaryView('smart-money'));
 
     document.querySelectorAll('.sm-pol-type-btn').forEach((btn) => {
@@ -3776,8 +5607,32 @@
       if (target) loadLiveStock(target.dataset.openSym);
     });
 
+    document.getElementById('panel-news').addEventListener('click', (e) => {
+      const target = e.target.closest('[data-open-sym]');
+      if (target) loadLiveStock(target.dataset.openSym);
+    });
+
+    document.getElementById('empty-view').addEventListener('click', (e) => {
+      const target = e.target.closest('[data-open-sym]');
+      if (target) loadLiveStock(target.dataset.openSym);
+    });
+
+    document.querySelectorAll('.news-filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeNewsFilter = btn.dataset.newsFilter || 'all';
+        document.querySelectorAll('.news-filter-btn').forEach((b) => {
+          b.setAttribute('aria-pressed', String(b === btn));
+        });
+        if (currentQuote) renderNews(currentQuote);
+      });
+    });
+
+    document.getElementById('btn-refresh-home-news')?.addEventListener('click', () => loadTopMarketNews());
+
     setDefaultDateInputs();
     syncCartStorage();
+    loadTopMarketNews();
+    loadInvestingSummary();
   </script>
 </body>
 </html>

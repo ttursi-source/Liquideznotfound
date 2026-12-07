@@ -848,3 +848,428 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* --- IOL LIVE CONNECTION, CRYPTO, REAL TRADING & PORTFOLIO NEWS DIGEST --- */
+.iol-connect-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 32px;
+  padding: 5px 12px;
+  border: 1px solid var(--cobalt);
+  border-radius: 7px;
+  background: var(--cobalt);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+
+.iol-connect-btn:hover { background: var(--cobalt-dark); }
+
+.iol-connect-btn.is-connected {
+  background: var(--green-soft);
+  border-color: #b7dfc8;
+  color: var(--green);
+}
+
+.iol-connect-btn.is-connected:hover { background: #dcf0e5; }
+
+.connection-dot.is-live { background: var(--green); box-shadow: 0 0 0 3px rgba(24, 118, 77, .18); }
+
+.demo-pill.is-live {
+  background: var(--green-soft);
+  color: var(--green);
+  border-color: #b7dfc8;
+}
+
+.iol-balances-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  padding: 12px 16px;
+  margin-block-end: 14px;
+  border-radius: var(--radius);
+  border: 1px solid #c6e6d4;
+  background: #f3fbf6;
+}
+
+.iol-balances-bar[hidden] { display: none; }
+
+.iol-balance-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 22px;
+  align-items: center;
+}
+
+.iol-balance-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.iol-balance-stat span {
+  font-size: 11px;
+  color: var(--slate-600);
+}
+
+.iol-balance-stat strong {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--slate-950);
+}
+
+.iol-balance-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Native Light-Dismiss IOL Login Dialog */
+.iol-dialog {
+  inline-size: min(440px, calc(100vw - 28px));
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--slate-950);
+  box-shadow: 0 24px 60px rgba(23, 32, 46, .24);
+}
+
+.iol-dialog::backdrop {
+  background: rgba(23, 32, 46, .48);
+  backdrop-filter: blur(2px);
+}
+
+.iol-dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border-block-end: 1px solid var(--border);
+}
+
+.iol-dialog-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.iol-dialog-body {
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.iol-dialog-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--cobalt-soft);
+  color: var(--slate-800);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.iol-form-error {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--coral-soft);
+  border: 1px solid #f0c2bd;
+  color: var(--coral);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.iol-form-error[hidden] { display: none; }
+
+/* Crypto Holdings Panel */
+.crypto-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, .85fr);
+  gap: 14px;
+}
+
+@media (max-width: 860px) {
+  .crypto-layout { grid-template-columns: 1fr; }
+}
+
+.crypto-list-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.crypto-card {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--slate-50);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.crypto-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.crypto-ticker-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--slate-950);
+}
+
+.crypto-remove-btn {
+  border: 1px solid var(--border);
+  background: var(--paper);
+  color: var(--slate-600);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.crypto-remove-btn:hover {
+  border-color: var(--coral);
+  color: var(--coral);
+}
+
+.crypto-val-main {
+  font-size: 16px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.crypto-val-sub {
+  font-size: 11.5px;
+  color: var(--slate-600);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Trade Mode Switch & Real Order Safety Confirmation */
+.mode-switch {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--slate-100);
+  border: 1px solid var(--border);
+  gap: 3px;
+}
+
+.mode-switch-btn {
+  border: 0;
+  background: transparent;
+  color: var(--slate-700);
+  padding: 5px 11px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mode-switch-btn[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--cobalt-dark);
+  box-shadow: 0 1px 2px rgba(23, 32, 46, .08);
+}
+
+.mode-switch-btn.is-real[aria-pressed="true"] {
+  background: var(--green);
+  color: #fff;
+}
+
+.trade-quote-row {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.trade-quote-row input { flex: 1 1 auto; min-inline-size: 0; }
+
+.confirm-real-box {
+  margin-block-start: 10px;
+  padding: 11px 12px;
+  border-radius: 8px;
+  border: 1px solid #f0c2bd;
+  background: #fff8f7;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.confirm-real-check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 12px;
+  color: var(--slate-950);
+  cursor: pointer;
+}
+
+.danger-confirm-btn {
+  min-block-size: 38px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--green);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.danger-confirm-btn:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.iol-orders-box {
+  margin-block-start: 14px;
+}
+
+/* Portfolio News Digest Section */
+.digest-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(240px, .8fr);
+  gap: 14px;
+  margin-block-end: 14px;
+}
+
+@media (max-width: 860px) {
+  .digest-hero { grid-template-columns: 1fr; }
+}
+
+.digest-summary-card {
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.digest-headline {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--slate-950);
+  line-height: 1.4;
+}
+
+.digest-highlights {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--slate-800);
+}
+
+.digest-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.digest-kpi-box {
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.digest-kpi-box span { font-size: 11px; color: var(--slate-600); }
+.digest-kpi-box strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+
+.digest-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-block-end: 12px;
+}
+
+.digest-news-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: 12px;
+}
+
+.digest-card {
+  padding: 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.digest-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--slate-600);
+}
+
+.digest-ticker-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: var(--cobalt-soft);
+  color: var(--cobalt-dark);
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.sentiment-pill {
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.sentiment-pill.positivo { background: var(--green-soft); color: var(--green); }
+.sentiment-pill.negativo { background: var(--coral-soft); color: var(--coral); }
+.sentiment-pill.neutral { background: var(--slate-100); color: var(--slate-700); }
+
+.digest-card h4 {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.38;
+}
+
+.digest-card h4 a {
+  color: var(--slate-950);
+  text-decoration: none;
+}
+
+.digest-card h4 a:hover { color: var(--cobalt); text-decoration: underline; }
+
+.digest-impact {
+  margin: 0;
+  font-size: 12px;
+  color: var(--slate-600);
+  line-height: 1.4;
+}

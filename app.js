@@ -1,4 +1,4 @@
-const assets = [
+const demoAssets = [
   { id: "gd30", name: "GD30", symbol: "GD", description: "Bono soberano", category: "Renta fija", units: 3840, value: 4820000, daily: 0.008, returns: { "1M": 0.019, "3M": 0.047, "6M": 0.082, "1A": 0.121 } },
   { id: "al30", name: "AL30", symbol: "AL", description: "Bono soberano", category: "Renta fija", units: 2910, value: 3460000, daily: 0.011, returns: { "1M": 0.021, "3M": 0.061, "6M": 0.114, "1A": 0.167 } },
   { id: "ypfd", name: "YPFD", symbol: "YP", description: "Acción argentina", category: "Acciones", units: 46, value: 2785000, daily: 0.018, returns: { "1M": 0.054, "3M": 0.118, "6M": 0.183, "1A": 0.252 } },
@@ -8,11 +8,28 @@ const assets = [
   { id: "fci", name: "FCI Pesos", symbol: "FC", description: "Fondo común · pesos", category: "Fondos", units: 1, value: 5346400, daily: 0.004, returns: { "1M": -0.001, "3M": 0.021, "6M": 0.046, "1A": 0.078 } },
 ];
 
+let iolState = {
+  connected: false,
+  user: null,
+  ccl: 1200,
+  assets: [],
+  balances: { disponible_ars: 0, disponible_usd: 0, cuentas: [] },
+  aumHistory: [],
+  twr1y: null,
+  operations: [],
+};
+
+let cryptoHoldings = [];
+let cryptoQuotes = {};
+let assets = [...demoAssets];
+
 const categoryColors = {
   "Renta fija": "#2855d9",
   "CEDEARs": "#6d83d8",
   "Acciones": "#76a6b0",
   "Fondos": "#b2c2d4",
+  "Cripto": "#e08e26",
+  "Opciones": "#8d6bc9",
 };
 
 const periods = {
@@ -27,7 +44,7 @@ const currency = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
 const percent = new Intl.NumberFormat("es-AR", { style: "percent", maximumFractionDigits: 1, signDisplay: "always" });
 const ratioPercent = new Intl.NumberFormat("es-AR", { style: "percent", maximumFractionDigits: 1 });
 const compactMillions = new Intl.NumberFormat("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const classes = ["Todas", "Renta fija", "CEDEARs", "Acciones", "Fondos"];
+const classes = ["Todas", "Renta fija", "CEDEARs", "Acciones", "Fondos", "Cripto"];
 
 const elements = {
   totalLabel: document.querySelector("#total-label"),
@@ -114,9 +131,10 @@ function renderSummary() {
   const label = isSelection
     ? "Posición seleccionada"
     : state.category === "Todas" ? "Valor de la cartera" : `Valor · ${state.category}`;
+  const modeTag = iolState.connected ? "Cuenta IOL en vivo" : "Valor ilustrativo";
   const caption = isSelection
-    ? "Valor ilustrativo · activo sintético"
-    : state.category === "Todas" ? "Valor ilustrativo · escenario completo" : "Subtotal ilustrativo · filtro aplicado";
+    ? `${modeTag} · posición seleccionada`
+    : state.category === "Todas" ? `${modeTag} · cartera completa` : `${modeTag} · filtro aplicado`;
 
   elements.totalLabel.textContent = label;
   elements.totalValue.textContent = formatCurrency(total);
@@ -129,24 +147,72 @@ function renderSummary() {
   elements.visibleValue.textContent = `${formatCurrency(sumValue(visibleAssets()))} en vista`;
 }
 
+function formatCompactAxis(value) {
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000) return `${compactMillions.format(value / 1_000_000)}M`;
+  if (abs >= 1_000) return `${Math.round(value / 1_000)}K`;
+  return String(Math.round(value));
+}
+
+function getRealAumSlice(periodCode) {
+  const hist = iolState.aumHistory || [];
+  if (!iolState.connected || hist.length < 2) return null;
+  const daysMap = { "1M": 31, "3M": 92, "6M": 183, "1A": 366 };
+  const days = daysMap[periodCode] || 366;
+  const lastDate = new Date(hist[hist.length - 1].date + "T00:00:00");
+  const cutoff = new Date(lastDate.getTime() - days * 86400 * 1000);
+  const sliced = hist.filter((pt) => new Date(pt.date + "T00:00:00") >= cutoff);
+  return sliced.length >= 2 ? sliced : hist;
+}
+
 function renderChart() {
   const selected = selectedAssets();
   const total = sumValue(selected);
-  const change = weightedReturn(selected, state.period);
-  const start = total / (1 + change);
   const periodData = periods[state.period];
-  const values = periodData.shape.map((progress, index) => {
-    const curvature = Math.sin((index / (periodData.shape.length - 1)) * Math.PI) * change * 0.035;
-    return start * (1 + progress * change + curvature);
-  });
+  const targetAsset = state.selectedId ? assets.find((asset) => asset.id === state.selectedId) : null;
+  const isFullIolView = iolState.connected && !targetAsset && state.category === "Todas";
+  const realSlice = isFullIolView ? getRealAumSlice(state.period) : null;
+
+  let values = [];
+  let xLabelsText = periodData.labels;
+  let change = 0;
+  let isRealSeries = false;
+
+  if (realSlice && realSlice.length >= 2) {
+    isRealSeries = true;
+    values = realSlice.map((p) => p.valuation_ars);
+    const firstVal = values[0] || 1;
+    const lastVal = values[values.length - 1] || firstVal;
+    change = firstVal > 0 ? (lastVal - firstVal) / firstVal : 0;
+    const n = realSlice.length;
+    const idxs = n <= 4
+      ? realSlice.map((_, i) => i)
+      : [0, Math.floor((n - 1) * 0.33), Math.floor((n - 1) * 0.66), n - 1];
+    xLabelsText = idxs.map((i) => {
+      const dt = realSlice[i].date.split("-");
+      return dt.length === 3 ? `${dt[2]}/${dt[1]}` : realSlice[i].date;
+    });
+  } else {
+    change = weightedReturn(selected, state.period);
+    const safeTotal = total > 0 ? total : 0;
+    const denom = 1 + change;
+    const start = denom > 0.05 ? safeTotal / denom : safeTotal;
+    values = periodData.shape.map((progress, index) => {
+      const curvature = Math.sin((index / (periodData.shape.length - 1)) * Math.PI) * change * 0.035;
+      return Math.max(0, start * (1 + progress * change + curvature));
+    });
+  }
+
   const low = Math.min(...values);
   const high = Math.max(...values);
-  const padding = Math.max((high - low) * 0.23, high * 0.006);
-  const min = low - padding;
+  const span = high - low;
+  const padding = Math.max(span * 0.22, high * 0.015, 100);
+  const min = Math.max(0, low - padding);
   const max = high + padding;
+  const range = Math.max(max - min, 1);
   const chart = { left: 54, right: 704, top: 24, bottom: 220 };
-  const x = (index) => chart.left + (index / (values.length - 1)) * (chart.right - chart.left);
-  const y = (value) => chart.bottom - ((value - min) / (max - min)) * (chart.bottom - chart.top);
+  const x = (index) => chart.left + (index / Math.max(values.length - 1, 1)) * (chart.right - chart.left);
+  const y = (value) => chart.bottom - ((value - min) / range) * (chart.bottom - chart.top);
   const coords = values.map((value, index) => [x(index), y(value)]);
   const line = coords.map(([xPoint, yPoint], index) => `${index ? "L" : "M"}${xPoint.toFixed(1)} ${yPoint.toFixed(1)}`).join(" ");
   const area = `${line} L${chart.right} ${chart.bottom} L${chart.left} ${chart.bottom} Z`;
@@ -154,14 +220,17 @@ function renderChart() {
   const yLabels = Array.from({ length: steps + 1 }, (_, index) => {
     const value = max - (index / steps) * (max - min);
     const yPoint = chart.top + (index / steps) * (chart.bottom - chart.top) + 4;
-    return `<text x="0" y="${yPoint.toFixed(1)}">${compactMillions.format(value / 1_000_000)}M</text>`;
+    return `<text x="0" y="${yPoint.toFixed(1)}">${formatCompactAxis(value)}</text>`;
   }).join("");
-  const xLabels = periodData.labels.map((label, index) => {
-    const xPoint = chart.left + (index / (periodData.labels.length - 1)) * (chart.right - chart.left);
+  const xLabels = xLabelsText.map((label, index) => {
+    const xPoint = chart.left + (index / Math.max(xLabelsText.length - 1, 1)) * (chart.right - chart.left);
     return `<text x="${xPoint.toFixed(1)}" y="243">${label}</text>`;
   }).join("");
-  const targetAsset = state.selectedId ? assets.find((asset) => asset.id === state.selectedId) : null;
-  const title = targetAsset ? `Rendimiento sintético de ${targetAsset.name}` : state.category === "Todas" ? "Rendimiento de cartera" : `Rendimiento · ${state.category}`;
+  const title = targetAsset
+    ? `Rendimiento de ${targetAsset.name}`
+    : state.category === "Todas"
+      ? (isRealSeries ? "Evolución real de tu cartera IOL" : "Rendimiento de cartera")
+      : `Rendimiento · ${state.category}`;
   const subject = targetAsset ? targetAsset.name : state.category === "Todas" ? "la cartera" : `la clase ${state.category}`;
   const periodLabel = periodData.title;
 
@@ -174,9 +243,13 @@ function renderChart() {
   elements.chartReturn.textContent = formatChange(change);
   elements.chartReturn.className = change < 0 ? "chart-return negative-text" : "chart-return";
   elements.performanceTitle.textContent = title;
-  elements.performanceSubtitle.textContent = `Evolución simulada · ${periodLabel}`;
-  elements.chartFootnote.textContent = `Serie ilustrativa · ${subject} · sin datos de mercado reales.`;
-  elements.chartDescription.textContent = `${title}: variación sintética de ${formatChange(change)} durante ${periodLabel}; valor final ${formatCurrency(total)}.`;
+  elements.performanceSubtitle.textContent = isRealSeries
+    ? `Patrimonio histórico real IOL (AUM en ARS) · ${periodLabel}`
+    : `${iolState.connected ? "Estimación por tenencias" : "Evolución simulada"} · ${periodLabel}`;
+  elements.chartFootnote.textContent = isRealSeries
+    ? `Datos reales de evolución patrimonial provistos por IOL MCP (${realSlice.length} ruedas).`
+    : `Serie ilustrativa · ${subject}.`;
+  elements.chartDescription.textContent = `${title}: variación de ${formatChange(change)} durante ${periodLabel}; valor final ${formatCurrency(total)}.`;
 }
 
 function renderAllocation() {
@@ -186,10 +259,18 @@ function renderAllocation() {
   })).filter((group) => group.value > 0);
   const total = grouped.reduce((sum, group) => sum + group.value, 0);
   const circumference = 2 * Math.PI * 46;
+  if (!total || !assets.length) {
+    elements.allocationSegments.innerHTML = "";
+    elements.allocationCount.textContent = "0";
+    elements.allocationLegend.innerHTML = "";
+    elements.largestPosition.textContent = "—";
+    elements.largestPositionLabel.textContent = "Sin posiciones";
+    return;
+  }
   let offset = 0;
   elements.allocationSegments.innerHTML = grouped.map((group) => {
     const length = (group.value / total) * circumference;
-    const segment = `<circle class="donut-segment" cx="60" cy="60" r="46" stroke="${categoryColors[group.category]}" stroke-dasharray="${length.toFixed(2)} ${(circumference - length).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}"/>`;
+    const segment = `<circle class="donut-segment" cx="60" cy="60" r="46" stroke="${categoryColors[group.category] || "#2855d9"}" stroke-dasharray="${length.toFixed(2)} ${(circumference - length).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}"/>`;
     offset += length;
     return segment;
   }).join("");
@@ -197,7 +278,7 @@ function renderAllocation() {
   elements.allocationDescription.textContent = grouped.map((group) => `${group.category}: ${ratioPercent.format(group.value / total)}`).join("; ");
   elements.allocationLegend.innerHTML = grouped.map((group) => `
     <button class="legend-button" type="button" data-category="${group.category}" aria-label="Filtrar por ${group.category}, ${ratioPercent.format(group.value / total)} de la cartera">
-      <span class="legend-swatch" style="background:${categoryColors[group.category]}" aria-hidden="true"></span>
+      <span class="legend-swatch" style="background:${categoryColors[group.category] || "#2855d9"}" aria-hidden="true"></span>
       <span class="legend-name">${group.category}</span>
       <span class="legend-value">${ratioPercent.format(group.value / total)}</span>
     </button>
@@ -210,9 +291,9 @@ function renderAllocation() {
 
 function renderPositions() {
   const list = visibleAssets();
-  const allValue = sumValue(assets);
+  const allValue = sumValue(assets) || 1;
   elements.positionsSummary.textContent = `${list.length} ${list.length === 1 ? "activo" : "activos"} · ${formatCurrency(sumValue(list))}`;
-  elements.tableStatus.textContent = `Mostrando ${list.length} ${list.length === 1 ? "activo" : "activos"} · datos sintéticos`;
+  elements.tableStatus.textContent = `Mostrando ${list.length} ${list.length === 1 ? "activo" : "activos"} · ${iolState.connected ? "IOL en vivo" : "datos sintéticos"}`;
   elements.emptyState.hidden = list.length > 0;
   elements.positionsBody.innerHTML = list.map((asset) => {
     const yearlyReturn = asset.returns["1A"];
@@ -273,56 +354,250 @@ function exportCsv() {
 }
 
 const tradeForm = document.querySelector("#trade-form");
-const tradeSymbol = document.querySelector("#trade-symbol");
+const tradeMarket = document.querySelector("#trade-market");
+const tradeSymbolInput = document.querySelector("#trade-symbol-input");
+const tradeSymbolList = document.querySelector("#trade-symbol-list");
 const tradeQuantity = document.querySelector("#trade-quantity");
+const tradeOrderType = document.querySelector("#trade-order-type");
+const tradeLimitPrice = document.querySelector("#trade-limit-price");
+const tradePlazo = document.querySelector("#trade-plazo");
 const tradePrice = document.querySelector("#trade-price");
+const tradePriceLabel = document.querySelector("#trade-price-label");
 const tradePreview = document.querySelector("#trade-preview");
+const tradePreviewState = document.querySelector("#trade-preview-state");
+const tradeModeBadge = document.querySelector("#trade-mode-badge");
+const tradeModeSimBtn = document.querySelector("#trade-mode-sim");
+const tradeModeRealBtn = document.querySelector("#trade-mode-real");
+const tradeSubmitBtn = document.querySelector("#trade-submit-btn");
+
+let tradeMode = "sim"; // "sim" | "real"
+let tradeQuoteCache = null;
 let tradePreviewHasRun = false;
 
+function escHtml(text) {
+  return String(text ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
 function assetUnitPrice(asset) {
-  return asset.value / asset.units;
+  return asset.unit_price || (asset.units > 0 ? asset.value / asset.units : asset.value);
+}
+
+function populateTradeSymbolOptions() {
+  if (!tradeSymbolList) return;
+  tradeSymbolList.innerHTML = "";
+  const seen = new Set();
+  for (const asset of assets) {
+    if (asset.category === "Cripto" || seen.has(asset.name)) continue;
+    seen.add(asset.name);
+    const option = document.createElement("option");
+    option.value = asset.name;
+    option.label = `${asset.description} · ${asset.category}`;
+    tradeSymbolList.append(option);
+  }
+}
+
+function setTradeMode(mode) {
+  if (mode === "real" && !iolState.connected) {
+    openIolLoginDialog();
+    return;
+  }
+  tradeMode = mode === "real" ? "real" : "sim";
+  tradeModeSimBtn.setAttribute("aria-pressed", String(tradeMode === "sim"));
+  tradeModeRealBtn.setAttribute("aria-pressed", String(tradeMode === "real"));
+  if (tradeMode === "real") {
+    tradeModeBadge.classList.add("is-live");
+    tradeModeBadge.innerHTML = '<span aria-hidden="true">●</span> CUENTA REAL IOL';
+    tradeSubmitBtn.textContent = "Previsualizar orden real";
+  } else {
+    tradeModeBadge.classList.remove("is-live");
+    tradeModeBadge.innerHTML = '<span aria-hidden="true">●</span> SIN EJECUCIÓN';
+    tradeSubmitBtn.textContent = "Previsualizar orden";
+  }
+  tradePreviewHasRun = false;
+  renderTradePlaceholder();
 }
 
 function updateTradePrice() {
-  const asset = assets.find((item) => item.id === tradeSymbol.value);
-  if (asset) tradePrice.textContent = formatCurrency(assetUnitPrice(asset));
+  const sym = (tradeSymbolInput.value || "").trim().toUpperCase();
+  const asset = assets.find((item) => item.name.toUpperCase() === sym || item.id.toUpperCase() === sym);
+  if (tradeQuoteCache && tradeQuoteCache.simbolo === sym) {
+    const currLabel = tradeQuoteCache.moneda === "USD" ? "US$" : "$";
+    tradePrice.textContent = `${currLabel} ${tradeQuoteCache.ultimo_precio.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    tradePriceLabel.textContent = `Cotización en vivo (${tradeQuoteCache.mercado})`;
+    return;
+  }
+  if (asset) {
+    tradePrice.textContent = formatCurrency(assetUnitPrice(asset));
+    tradePriceLabel.textContent = asset.source === "iol" ? "Último precio IOL" : "Precio de referencia";
+    if (!tradeLimitPrice.value) tradeLimitPrice.value = Number(assetUnitPrice(asset)).toFixed(2);
+  } else {
+    tradePrice.textContent = "Pulsá Cotizar";
+    tradePriceLabel.textContent = "Precio de referencia";
+  }
 }
 
-function renderTradePlaceholder(message = "Completa el ticket y genera una vista previa.") {
+async function fetchLiveTradeQuote() {
+  const sym = (tradeSymbolInput.value || "").trim().toUpperCase();
+  const market = tradeMarket.value || "bCBA";
+  if (!sym || !window.location.protocol.startsWith("http")) return;
+  tradePrice.textContent = "Consultando...";
+  try {
+    const res = await fetch(`/api/iol/quote?mercado=${encodeURIComponent(market)}&simbolo=${encodeURIComponent(sym)}`);
+    if (!res.ok) {
+      tradePrice.textContent = "Sin cotización";
+      return;
+    }
+    const data = await res.json();
+    if (data && data.quote && data.quote.ultimo_precio > 0) {
+      tradeQuoteCache = data.quote;
+      tradeLimitPrice.value = Number(data.quote.ultimo_precio).toFixed(2);
+      updateTradePrice();
+    }
+  } catch {
+    tradePrice.textContent = "Error al cotizar";
+  }
+}
+
+function renderTradePlaceholder(message = "Completá el ticket y generá una vista previa.") {
   tradePreview.replaceChildren();
+  tradePreviewState.textContent = "Sin enviar";
   const placeholder = document.createElement("span");
   placeholder.className = "preview-placeholder";
   placeholder.textContent = message;
   const safety = document.createElement("strong");
   safety.className = "preview-safety";
-  safety.textContent = "Esta acción nunca ejecuta una operación.";
+  safety.textContent = tradeMode === "real"
+    ? "Al previsualizar se te pedirá confirmación explícita antes de enviar la orden a IOL."
+    : "En modo Simulación nunca se envía ninguna orden.";
   tradePreview.append(placeholder, safety);
+}
+
+async function executeRealIolOrder(orderParams, btnEl) {
+  btnEl.disabled = true;
+  btnEl.textContent = "Enviando orden a IOL...";
+  try {
+    const res = await fetch("/api/iol/order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...orderParams, confirmed: true }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      tradePreviewState.textContent = "Rechazada";
+      const errP = document.createElement("p");
+      errP.className = "iol-form-error";
+      errP.textContent = data.error || "No se pudo enviar la orden a IOL.";
+      tradePreview.append(errP);
+      btnEl.disabled = false;
+      btnEl.textContent = "Confirmar y enviar orden REAL a IOL";
+      return;
+    }
+    tradePreviewState.textContent = data.confirmation_url ? "Falta aprobar en IOL" : "Enviada a IOL";
+    const confirmLinkHtml = data.confirmation_url
+      ? `<a class="primary-button" href="${escHtml(data.confirmation_url)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex; justify-content:center; text-decoration:none; margin-block-start:8px;">Abrir enlace oficial de confirmación en IOL ↗</a>`
+      : "";
+    tradePreview.innerHTML = `
+      <p class="preview-order-summary" style="color:var(--green);">
+        ✓ Orden ${escHtml(orderParams.side.toUpperCase())} preparada en IOL (${escHtml(orderParams.simbolo)} · ${orderParams.cantidad} u.)
+      </p>
+      <div class="preview-total-line">
+        <span>N° de operación</span>
+        <strong>${escHtml(data.numero_operacion ?? (data.confirmation_url ? "Pendiente de aprobación" : "Confirmada"))}</strong>
+      </div>
+      ${confirmLinkHtml}
+      <strong class="preview-safety" style="color:var(--green);">${data.confirmation_url ? "Aprobá la orden en el enlace oficial de IOL para ejecutarla." : "Podés ver el estado o cancelarla abajo en Órdenes recientes."}</strong>
+    `;
+    await Promise.all([refreshIolPortfolio(), loadIolOperations()]);
+  } catch {
+    btnEl.disabled = false;
+    btnEl.textContent = "Confirmar y enviar orden REAL a IOL";
+  }
 }
 
 function renderTradePreview(event) {
   event.preventDefault();
   const data = new FormData(tradeForm);
-  const asset = assets.find((item) => item.id === data.get("symbol"));
+  const symbol = String(data.get("symbol") || "").trim().toUpperCase();
+  const market = String(data.get("market") || "bCBA");
   const quantity = Number(data.get("quantity"));
-  if (!asset || !Number.isFinite(quantity) || quantity <= 0) return;
+  const orderType = String(data.get("orderType") || "precioLimite");
+  const plazo = String(data.get("plazo") || "t0");
+  const side = String(data.get("side") || "compra");
+  let unitPrice = Number(data.get("limitPrice"));
 
-  const side = data.get("side");
-  const total = assetUnitPrice(asset) * quantity;
+  if (!symbol || !Number.isFinite(quantity) || quantity <= 0) return;
+
+  const matchedAsset = assets.find((item) => item.name.toUpperCase() === symbol);
+  if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+    if (tradeQuoteCache && tradeQuoteCache.simbolo === symbol) unitPrice = tradeQuoteCache.ultimo_precio;
+    else if (matchedAsset) unitPrice = assetUnitPrice(matchedAsset);
+    else unitPrice = 0;
+  }
+
+  if (orderType === "precioLimite" && unitPrice <= 0) {
+    renderTradePlaceholder("Indicá un precio límite o pulsá Cotizar primero.");
+    return;
+  }
+
+  const total = unitPrice * quantity;
+  const isUsd = market !== "bCBA" || (tradeQuoteCache && tradeQuoteCache.simbolo === symbol && tradeQuoteCache.moneda === "USD");
+  const fmtTotal = isUsd
+    ? `US$ ${total.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : formatCurrency(total);
+  const fmtUnit = isUsd
+    ? `US$ ${unitPrice.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : `$ ${unitPrice.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
   tradePreview.replaceChildren();
+  tradePreviewState.textContent = tradeMode === "real" ? "Pendiente de confirmación" : "Simulada";
+
   const summary = document.createElement("p");
   summary.className = "preview-order-summary";
-  summary.textContent = `${side === "venta" ? "Venta simulada" : "Compra simulada"} · ${quantity} ${quantity === 1 ? "unidad" : "unidades"} de ${asset.name}`;
+  summary.textContent = `${side === "venta" ? "Venta" : "Compra"} ${tradeMode === "real" ? "REAL IOL" : "simulada"} · ${quantity} ${quantity === 1 ? "unidad" : "unidades"} de ${symbol} (${market} · ${plazo.toUpperCase()})`;
+
   const totalLine = document.createElement("div");
   totalLine.className = "preview-total-line";
-  const label = document.createElement("span");
-  label.textContent = "Importe estimado";
-  const value = document.createElement("strong");
-  value.textContent = formatCurrency(total);
-  totalLine.append(label, value);
-  const note = document.createElement("strong");
-  note.className = "preview-safety";
-  note.textContent = "Simulación local · no se envió ninguna orden.";
-  tradePreview.append(summary, totalLine, note);
+  totalLine.innerHTML = `<span>${orderType === "aMercado" ? "Importe estimado (a mercado)" : `Importe estimado (${escHtml(fmtUnit)} c/u)`}</span><strong>${escHtml(unitPrice > 0 ? fmtTotal : "A precio de mercado")}</strong>`;
+
+  tradePreview.append(summary, totalLine);
+
+  if (tradeMode === "real" && iolState.connected) {
+    const confirmBox = document.createElement("div");
+    confirmBox.className = "confirm-real-box";
+    confirmBox.innerHTML = `
+      <label class="confirm-real-check">
+        <input type="checkbox" id="confirm-real-checkbox">
+        <span>Confirmo que deseo enviar esta <strong>orden real</strong> a mi cuenta de InvertirOnline (${escHtml(iolState.user || "IOL")}).</span>
+      </label>
+      <button type="button" class="danger-confirm-btn" id="btn-confirm-send-iol" disabled>
+        Confirmar y enviar orden REAL a IOL
+      </button>
+    `;
+    tradePreview.append(confirmBox);
+    const chk = confirmBox.querySelector("#confirm-real-checkbox");
+    const sendBtn = confirmBox.querySelector("#btn-confirm-send-iol");
+    chk.addEventListener("change", () => { sendBtn.disabled = !chk.checked; });
+    sendBtn.addEventListener("click", () => {
+      executeRealIolOrder({
+        side,
+        mercado: market,
+        simbolo: symbol,
+        cantidad: quantity,
+        precio: orderType === "precioLimite" ? unitPrice : 0,
+        plazo,
+        tipo_orden: orderType,
+      }, sendBtn);
+    });
+  } else {
+    const note = document.createElement("strong");
+    note.className = "preview-safety";
+    note.textContent = "Simulación local · no se envió ninguna orden. Cambiá a 'Orden Real IOL' para operar en tu cuenta.";
+    tradePreview.append(note);
+  }
   tradePreviewHasRun = true;
 }
 
@@ -331,22 +606,27 @@ tradeForm.addEventListener("input", () => {
   updateTradePrice();
   if (tradePreviewHasRun) {
     tradePreviewHasRun = false;
-    renderTradePlaceholder("El ticket cambió. Genera una nueva vista previa.");
+    renderTradePlaceholder("El ticket cambió. Generá una nueva vista previa.");
   }
+});
+tradeOrderType.addEventListener("change", () => {
+  const isMarket = tradeOrderType.value === "aMercado";
+  tradeLimitPrice.disabled = isMarket;
+  if (isMarket) tradeLimitPrice.value = "";
 });
 tradeForm.addEventListener("reset", () => {
   window.setTimeout(() => {
     tradePreviewHasRun = false;
+    tradeQuoteCache = null;
+    tradeLimitPrice.disabled = false;
     updateTradePrice();
     renderTradePlaceholder();
   });
 });
-assets.forEach((asset) => {
-  const option = document.createElement("option");
-  option.value = asset.id;
-  option.textContent = `${asset.name} · ${asset.description}`;
-  tradeSymbol.append(option);
-});
+document.querySelector("#btn-fetch-trade-quote").addEventListener("click", fetchLiveTradeQuote);
+tradeModeSimBtn.addEventListener("click", () => setTradeMode("sim"));
+tradeModeRealBtn.addEventListener("click", () => setTradeMode("real"));
+populateTradeSymbolOptions();
 updateTradePrice();
 
 const monteCarloForm = document.querySelector("#montecarlo-form");
@@ -616,8 +896,12 @@ function renderLiveResearch(q) {
   document.querySelector("#research-total-value").textContent = f.market_cap || (q.price_ars ? `ARS ${currency.format(Math.round(q.price_ars))}` : "—");
   document.querySelector("#research-units").textContent = q.volume ? currency.format(q.volume) : "—";
   document.querySelector("#research-return").textContent = formatChange(ret1y);
+  const inv = q.investing || null;
+  const invMeta = inv
+    ? ` · ${inv.country_es || q.exchange}${inv.isin ? ` · ISIN ${inv.isin}` : ""}`
+    : "";
   document.querySelector("#research-context").textContent =
-    `${f.sector || q.exchange} · P/E: ${f.trailing_pe || "—"} · RSI(14): ${ind.rsi_14} · MACD: ${ind.macd} · Señal: ${ind.quant_signal}.`;
+    `${f.sector || q.exchange}${invMeta} · P/E: ${f.trailing_pe || "—"} · RSI(14): ${ind.rsi_14} · MACD: ${ind.macd} · Señal: ${ind.quant_signal}.`;
   document.querySelector("#research-chart-caption").textContent = `Serie real · ${q.symbol} · 1 año`;
   document.querySelector("#research-chart-title").textContent = `Cotización histórica de ${q.symbol}`;
   const srcBadge = document.querySelector(".research-source");
@@ -644,11 +928,44 @@ function findResearchAsset(query) {
   return assets.find((asset) => [asset.name, asset.id, asset.symbol].some((value) => value.toLocaleLowerCase("es") === normalized));
 }
 
-assets.forEach((asset) => {
-  const option = document.createElement("option");
-  option.value = asset.name;
-  option.label = `${asset.description} · símbolo de demostración`;
-  researchSymbols.append(option);
+let researchSearchTimer = null;
+function populateStaticResearchSymbols() {
+  researchSymbols.innerHTML = "";
+  assets.forEach((asset) => {
+    const option = document.createElement("option");
+    option.value = asset.name;
+    option.label = `${asset.description} · símbolo de demostración`;
+    researchSymbols.append(option);
+  });
+}
+populateStaticResearchSymbols();
+
+researchQuery.addEventListener("input", () => {
+  researchQuery.removeAttribute("aria-invalid");
+  researchStatus.textContent = "";
+  const q = researchQuery.value.trim();
+  clearTimeout(researchSearchTimer);
+  if (!window.location.protocol.startsWith("http") || q.length < 1) {
+    if (!q) populateStaticResearchSymbols();
+    return;
+  }
+  researchSearchTimer = setTimeout(async () => {
+    try {
+      const res = await fetch(`/api/stocks/search?q=${encodeURIComponent(q)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const hits = data.results || [];
+      if (!hits.length) return;
+      researchSymbols.innerHTML = "";
+      hits.forEach((item) => {
+        const option = document.createElement("option");
+        option.value = item.symbol;
+        const meta = [item.name, item.exchange, item.currency].filter(Boolean).join(" · ");
+        option.label = meta;
+        researchSymbols.append(option);
+      });
+    } catch {}
+  }, 180);
 });
 
 researchForm.addEventListener("submit", async (event) => {
@@ -689,10 +1006,6 @@ researchForm.addEventListener("submit", async (event) => {
   researchQuery.value = asset.name;
   researchStatus.textContent = `Mostrando ${asset.name} · datos sintéticos locales.`;
   renderResearch(asset);
-});
-researchQuery.addEventListener("input", () => {
-  researchQuery.removeAttribute("aria-invalid");
-  researchStatus.textContent = "";
 });
 renderResearch(assets.find((asset) => asset.name === researchQuery.value));
 if (window.location.protocol.startsWith("http")) {
@@ -761,3 +1074,532 @@ function updateNavigation() {
 
 render();
 updateNavigation();
+
+// --- IOL ACCOUNT CONNECTION, CRYPTO PORTFOLIO & PORTFOLIO NEWS DIGEST ---
+const CRYPTO_STORAGE_KEY = "hackiol_crypto_holdings_v1";
+const iolLoginDialog = document.querySelector("#iol-login-dialog");
+const iolLoginForm = document.querySelector("#iol-login-form");
+const iolLoginError = document.querySelector("#iol-login-error");
+const btnOpenIolLogin = document.querySelector("#btn-open-iol-login");
+const iolBalancesBar = document.querySelector("#iol-balances-bar");
+const iolOrdersPanel = document.querySelector("#iol-orders-panel");
+const iolOrdersList = document.querySelector("#iol-orders-list");
+const cryptoForm = document.querySelector("#crypto-form");
+const cryptoListEl = document.querySelector("#crypto-list");
+const cryptoSummaryText = document.querySelector("#crypto-summary-text");
+
+let digestState = { data: null, filter: "all" };
+
+// Light-dismiss Safari fallback for <dialog closedby="any">
+if (iolLoginDialog && !("closedBy" in HTMLDialogElement.prototype)) {
+  iolLoginDialog.addEventListener("click", (event) => {
+    if (event.target !== iolLoginDialog) return;
+    const rect = iolLoginDialog.getBoundingClientRect();
+    const inside =
+      rect.top <= event.clientY &&
+      event.clientY <= rect.top + rect.height &&
+      rect.left <= event.clientX &&
+      event.clientX <= rect.left + rect.width;
+    if (!inside) iolLoginDialog.close();
+  });
+}
+
+function openIolLoginDialog() {
+  if (!iolLoginDialog) return;
+  iolLoginError.hidden = true;
+  iolLoginError.textContent = "";
+  iolLoginDialog.showModal();
+}
+
+function loadCryptoFromStorage() {
+  try {
+    const raw = localStorage.getItem(CRYPTO_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    cryptoHoldings = Array.isArray(parsed)
+      ? parsed.filter((c) => c && c.symbol && Number(c.units) > 0)
+      : [];
+  } catch {
+    cryptoHoldings = [];
+  }
+}
+
+function saveCryptoToStorage() {
+  try {
+    localStorage.setItem(CRYPTO_STORAGE_KEY, JSON.stringify(cryptoHoldings));
+  } catch {}
+}
+
+function buildCryptoAssets() {
+  const ccl = iolState.ccl || 1200;
+  return cryptoHoldings.map((h) => {
+    const sym = h.symbol.toUpperCase();
+    const q = cryptoQuotes[sym];
+    const priceUsd = q ? q.price_usd : (["USDT", "USDC", "DAI"].includes(sym) ? 1 : 0);
+    const priceArs = q ? q.price_ars : priceUsd * ccl;
+    const totalArs = priceArs * h.units;
+    const chg1d = q ? (q.change_1d || 0) / 100 : 0;
+    const chg1y = q ? (q.change_1y || 0) / 100 : 0;
+    return {
+      id: `crypto-${sym.toLowerCase()}`,
+      name: sym,
+      symbol: sym.slice(0, 2),
+      description: `Cripto · ${q ? q.name : sym}`,
+      category: "Cripto",
+      units: h.units,
+      unit_price: priceArs,
+      price_usd: priceUsd,
+      value: Math.round(totalArs),
+      value_usd: priceUsd * h.units,
+      currency: "USD",
+      daily: chg1d,
+      source: "crypto",
+      returns: {
+        "1M": chg1y * 0.2,
+        "3M": chg1y * 0.45,
+        "6M": chg1y * 0.72,
+        "1A": chg1y,
+      },
+    };
+  });
+}
+
+function renderCryptoSection() {
+  const built = buildCryptoAssets();
+  if (!built.length) {
+    cryptoSummaryText.textContent = "Sin criptomonedas cargadas todavía · agregá BTC, ETH, SOL, USDT o USDC a la derecha para sumarlas a tu cartera.";
+    cryptoListEl.innerHTML = '<p style="color:var(--slate-500); font-size:13px; margin:4px 0;">Todavía no cargaste saldos cripto.</p>';
+    return;
+  }
+  const totalArs = built.reduce((s, c) => s + c.value, 0);
+  const totalUsd = built.reduce((s, c) => s + c.value_usd, 0);
+  cryptoSummaryText.textContent = `${built.length} ${built.length === 1 ? "cripto" : "criptos"} · ${formatCurrency(totalArs)} (US$ ${totalUsd.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`;
+  cryptoListEl.innerHTML = built.map((c) => {
+    const chgCls = c.daily < 0 ? "negative-text" : "positive-text";
+    return `
+      <div class="crypto-card">
+        <div class="crypto-card-head">
+          <span class="crypto-ticker-badge">${escHtml(c.name)} <small style="font-weight:500; color:var(--slate-500);">${c.units}</small></span>
+          <button type="button" class="crypto-remove-btn" data-remove-crypto="${escHtml(c.name)}" aria-label="Quitar ${escHtml(c.name)}">Quitar</button>
+        </div>
+        <div class="crypto-val-main">${formatCurrency(c.value)}</div>
+        <div class="crypto-val-sub">US$ ${c.value_usd.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · <span class="${chgCls}">${formatChange(c.daily)} hoy</span></div>
+        <div class="crypto-val-sub">1 ${escHtml(c.name)} = US$ ${c.price_usd.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+      </div>
+    `;
+  }).join("");
+}
+
+function rebuildActiveAssets() {
+  const cryptoBuilt = buildCryptoAssets();
+  if (iolState.connected) {
+    assets = [...iolState.assets, ...cryptoBuilt];
+  } else {
+    assets = [...demoAssets, ...cryptoBuilt];
+  }
+  if (state.selectedId && !assets.some((a) => a.id === state.selectedId)) {
+    state.selectedId = null;
+  }
+  renderCryptoSection();
+  populateTradeSymbolOptions();
+  updateTradePrice();
+  render();
+  document.querySelector("#positive-breadth").textContent = `${assets.filter((a) => (a.returns["1A"] || 0) > 0).length} de ${assets.length}`;
+}
+
+function syncIolHeaderUi() {
+  const dot = document.querySelector("#sidebar-conn-dot");
+  const sLabel = document.querySelector("#sidebar-conn-label");
+  const topNote = document.querySelector("#topbar-conn-note");
+  const pill = document.querySelector("#header-mode-pill");
+  const noticeBanner = document.querySelector("#demo-notice-banner");
+  const noticeText = document.querySelector("#demo-notice-text");
+  const noticeTail = document.querySelector("#demo-notice-tail");
+
+  if (iolState.connected) {
+    dot.classList.add("is-live");
+    sLabel.textContent = `IOL: ${iolState.user || "Conectado"}`;
+    topNote.textContent = `Cuenta IOL activa (${iolState.user || ""})`;
+    btnOpenIolLogin.classList.add("is-connected");
+    btnOpenIolLogin.textContent = `● IOL (${iolState.user || "Conectado"})`;
+    pill.classList.add("is-live");
+    pill.innerHTML = '<span aria-hidden="true">●</span> CUENTA IOL EN VIVO';
+    noticeBanner.hidden = true;
+    iolBalancesBar.hidden = false;
+    iolOrdersPanel.hidden = false;
+    document.querySelector("#iol-user-label").textContent = iolState.user || "Cuenta IOL";
+    document.querySelector("#iol-avail-ars").textContent = formatCurrency(iolState.balances.disponible_ars || 0);
+    document.querySelector("#iol-avail-usd").textContent = `US$ ${(iolState.balances.disponible_usd || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    document.querySelector("#iol-ccl-ref").textContent = `$ ${Math.round(iolState.ccl || 0).toLocaleString("es-AR")}`;
+  } else {
+    dot.classList.remove("is-live");
+    sLabel.textContent = "Modo demostración";
+    topNote.textContent = "Sin cuenta IOL conectada";
+    btnOpenIolLogin.classList.remove("is-connected");
+    btnOpenIolLogin.textContent = "Conectar mi IOL";
+    pill.classList.remove("is-live");
+    pill.innerHTML = '<span aria-hidden="true">●</span> DEMO · DATOS SINTÉTICOS';
+    noticeBanner.hidden = false;
+    noticeText.innerHTML = '<strong>Escenario de demostración.</strong> Hacé clic en <strong>Conectar mi IOL</strong> arriba para sincronizar tus posiciones reales de InvertirOnline, ver saldo disponible y habilitar trading.';
+    noticeTail.textContent = "Modo simulación activo";
+    iolBalancesBar.hidden = true;
+    iolOrdersPanel.hidden = true;
+    if (tradeMode === "real") setTradeMode("sim");
+  }
+}
+
+function applyIolPortfolioPayload(payload) {
+  if (!payload) return;
+  iolState.connected = Boolean(payload.status && payload.status.connected);
+  iolState.user = payload.status ? payload.status.user : null;
+  iolState.ccl = payload.ccl || iolState.ccl;
+  iolState.assets = Array.isArray(payload.assets) ? payload.assets : [];
+  iolState.balances = payload.balances || { disponible_ars: 0, disponible_usd: 0, cuentas: [] };
+  iolState.aumHistory = Array.isArray(payload.aum_history) ? payload.aum_history : [];
+  iolState.twr1y = payload.twr_1y ?? null;
+  syncIolHeaderUi();
+  rebuildActiveAssets();
+  if (iolState.connected && iolState.assets.length) {
+    tradeSymbolInput.value = iolState.assets[0].name;
+    updateTradePrice();
+  }
+  loadPortfolioNewsDigest();
+}
+
+async function refreshIolPortfolio() {
+  if (!window.location.protocol.startsWith("http")) return;
+  try {
+    const res = await fetch("/api/iol/portfolio");
+    if (!res.ok) {
+      if (res.status === 401) {
+        iolState.connected = false;
+        syncIolHeaderUi();
+        rebuildActiveAssets();
+      }
+      return;
+    }
+    const data = await res.json();
+    applyIolPortfolioPayload(data);
+  } catch {}
+}
+
+async function loadIolOperations() {
+  if (!iolState.connected || !window.location.protocol.startsWith("http")) return;
+  try {
+    const res = await fetch("/api/iol/operations");
+    if (!res.ok) return;
+    const data = await res.json();
+    const ops = data.operations || [];
+    iolState.operations = ops;
+    if (!ops.length) {
+      iolOrdersList.textContent = "No hay órdenes recientes registradas hoy en IOL.";
+      return;
+    }
+    iolOrdersList.innerHTML = `
+      <div class="table-scroll" tabindex="0">
+        <table class="positions-table" style="min-inline-size:600px;">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Símbolo</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Estado</th>
+              <th scope="col" class="numeric-cell">Cant.</th>
+              <th scope="col" class="numeric-cell">Precio</th>
+              <th scope="col">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${ops.map((op) => {
+              const est = String(op.estado || "").toLowerCase();
+              const canCancel = est.includes("iniciada") || est.includes("pendiente") || est.includes("en proceso");
+              return `
+                <tr>
+                  <td>${escHtml(op.numero)}</td>
+                  <td><strong>${escHtml(op.simbolo)}</strong> <small style="color:var(--slate-500);">${escHtml(op.mercado)}</small></td>
+                  <td>${escHtml(op.tipo)}</td>
+                  <td>${escHtml(op.estado)}</td>
+                  <td class="numeric-cell">${escHtml(op.cantidad ?? "—")}</td>
+                  <td class="numeric-cell">${op.precio ? `$ ${Number(op.precio).toLocaleString("es-AR", { minimumFractionDigits: 2 })}` : "—"}</td>
+                  <td>${canCancel ? `<button type="button" class="crypto-remove-btn" data-cancel-op="${escHtml(op.numero)}">Cancelar</button>` : "—"}</td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } catch {}
+}
+
+async function refreshCryptoQuotes() {
+  if (!window.location.protocol.startsWith("http")) {
+    rebuildActiveAssets();
+    return;
+  }
+  const syms = [...new Set(["BTC", "ETH", "SOL", "USDT", "USDC", ...cryptoHoldings.map((c) => c.symbol.toUpperCase())])];
+  try {
+    const res = await fetch(`/api/crypto/quotes?symbols=${encodeURIComponent(syms.join(","))}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data.ccl) iolState.ccl = data.ccl;
+      cryptoQuotes = data.quotes || {};
+    }
+  } catch {}
+  rebuildActiveAssets();
+}
+
+function renderPortfolioDigest() {
+  const data = digestState.data;
+  const grid = document.querySelector("#digest-news-grid");
+  const filtersEl = document.querySelector("#digest-filters");
+  if (!data) return;
+
+  const tonePill = document.querySelector("#digest-tone-pill");
+  tonePill.textContent = `Tono de cartera: ${data.tone}`;
+  tonePill.className = `sentiment-pill ${data.tone.includes("Favorable") ? "positivo" : data.tone.includes("Cautela") ? "negativo" : "neutral"}`;
+  document.querySelector("#digest-updated-at").textContent = `Actualizado ${data.updated_at}`;
+  document.querySelector("#digest-headline").textContent = data.summary_headline;
+
+  const hlList = document.querySelector("#digest-highlights");
+  hlList.innerHTML = (data.highlights || []).map((h) => `<li>${escHtml(h.text)}</li>`).join("") || "<li>Sin titulares destacados en este momento.</li>";
+
+  const counts = data.counts || {};
+  document.querySelector("#digest-kpi-covered").textContent = String(counts.covered_assets || 0);
+  document.querySelector("#digest-kpi-pos").textContent = String(counts.positive || 0);
+  document.querySelector("#digest-kpi-neg").textContent = String(counts.negative || 0);
+  document.querySelector("#digest-kpi-total").textContent = String(counts.total || 0);
+
+  const symPills = (data.covered_symbols || []).slice(0, 8);
+  const filterBtns = [
+    { id: "all", label: "Todas" },
+    { id: "positivo", label: `Catalizadores (${counts.positive || 0})` },
+    { id: "negativo", label: `Alertas (${counts.negative || 0})` },
+    ...symPills.map((s) => ({ id: `sym:${s}`, label: s })),
+  ];
+  filtersEl.innerHTML = filterBtns.map((f) => `
+    <button type="button" class="filter-button${digestState.filter === f.id ? " is-active" : ""}" data-digest-filter="${escHtml(f.id)}" aria-pressed="${digestState.filter === f.id}">
+      ${escHtml(f.label)}
+    </button>
+  `).join("");
+
+  const items = (data.items || []).filter((item) => {
+    if (digestState.filter === "all") return true;
+    if (digestState.filter === "positivo" || digestState.filter === "negativo") return item.sentiment === digestState.filter;
+    if (digestState.filter.startsWith("sym:")) return item.symbol === digestState.filter.slice(4);
+    return true;
+  });
+
+  if (!items.length) {
+    grid.innerHTML = '<p style="color:var(--slate-500); font-size:13px;">No hay titulares bajo ese filtro.</p>';
+    return;
+  }
+
+  grid.innerHTML = items.map((item) => {
+    const weightTxt = item.weight_pct > 0 ? ` · ${item.weight_pct}% cartera` : "";
+    const titleHtml = item.link
+      ? `<a href="${escHtml(item.link)}" target="_blank" rel="noopener noreferrer">${escHtml(item.title)} ↗</a>`
+      : escHtml(item.title);
+    return `
+      <article class="digest-card">
+        <div class="digest-card-meta">
+          <span class="digest-ticker-pill">${escHtml(item.symbol)}${escHtml(weightTxt)}</span>
+          <span class="sentiment-pill ${escHtml(item.sentiment)}">${escHtml(item.sentiment_label)}</span>
+        </div>
+        <h4>${titleHtml}</h4>
+        <p class="digest-impact">${escHtml(item.impact_note)}</p>
+        <div class="digest-card-meta">
+          <span>${escHtml(item.publisher)}</span>
+          <span>${escHtml(item.time_ago)}</span>
+        </div>
+      </article>
+    `;
+  }).join("");
+}
+
+async function loadPortfolioNewsDigest() {
+  if (!window.location.protocol.startsWith("http")) return;
+  const totalVal = sumValue(assets) || 1;
+  const payloadAssets = assets.map((a) => ({
+    symbol: a.name,
+    name: a.description,
+    category: a.category,
+    weight_pct: Number(((a.value / totalVal) * 100).toFixed(1)),
+  }));
+  try {
+    const res = await fetch("/api/portfolio/news-digest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ assets: payloadAssets }),
+    });
+    if (!res.ok) return;
+    digestState.data = await res.json();
+    digestState.filter = "all";
+    renderPortfolioDigest();
+  } catch {}
+}
+
+// Event bindings for IOL Login (MCP OAuth + Classic REST), Logout, Orders, Crypto & Digest
+const btnConnectIolMcp = document.querySelector("#btn-connect-iol-mcp");
+if (btnConnectIolMcp) {
+  btnConnectIolMcp.addEventListener("click", async () => {
+    iolLoginError.hidden = true;
+    btnConnectIolMcp.disabled = true;
+    btnConnectIolMcp.textContent = "Preparando autorización oficial de IOL...";
+    try {
+      const res = await fetch("/api/iol/mcp/start");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.authorize_url) {
+        iolLoginError.textContent = data.error || "No se pudo iniciar la autorización OAuth con IOL MCP.";
+        iolLoginError.hidden = false;
+        btnConnectIolMcp.disabled = false;
+        btnConnectIolMcp.textContent = "Conectar con MCP de IOL (OAuth + 2FA) →";
+        return;
+      }
+      window.location.href = data.authorize_url;
+    } catch {
+      iolLoginError.textContent = "No se pudo conectar con el servidor local (¿está corriendo terminal_server.py?).";
+      iolLoginError.hidden = false;
+      btnConnectIolMcp.disabled = false;
+      btnConnectIolMcp.textContent = "Conectar con MCP de IOL (OAuth + 2FA) →";
+    }
+  });
+}
+
+btnOpenIolLogin.addEventListener("click", () => {
+  if (iolState.connected) {
+    iolBalancesBar.scrollIntoView({ behavior: "smooth", block: "center" });
+  } else {
+    openIolLoginDialog();
+  }
+});
+
+iolLoginForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submitBtn = document.querySelector("#iol-login-submit");
+  const username = document.querySelector("#iol-username").value.trim();
+  const password = document.querySelector("#iol-password").value;
+  iolLoginError.hidden = true;
+  submitBtn.disabled = true;
+  submitBtn.textContent = "Conectando con IOL...";
+  try {
+    const res = await fetch("/api/iol/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      iolLoginError.textContent = data.error || "Error al iniciar sesión en IOL.";
+      iolLoginError.hidden = false;
+      return;
+    }
+    document.querySelector("#iol-password").value = "";
+    iolLoginDialog.close();
+    applyIolPortfolioPayload(data.portfolio);
+    setTradeMode("real");
+    loadIolOperations();
+  } catch {
+    iolLoginError.textContent = "No se pudo conectar con el servidor local (¿está corriendo terminal_server.py?).";
+    iolLoginError.hidden = false;
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = "Conectar y sincronizar cartera";
+  }
+});
+
+document.querySelector("#btn-refresh-iol").addEventListener("click", () => {
+  refreshIolPortfolio();
+  loadIolOperations();
+});
+
+document.querySelector("#btn-logout-iol").addEventListener("click", async () => {
+  try { await fetch("/api/iol/logout", { method: "POST" }); } catch {}
+  iolState.connected = false;
+  iolState.user = null;
+  iolState.assets = [];
+  iolState.balances = { disponible_ars: 0, disponible_usd: 0, cuentas: [] };
+  syncIolHeaderUi();
+  rebuildActiveAssets();
+  loadPortfolioNewsDigest();
+});
+
+document.querySelector("#btn-refresh-orders").addEventListener("click", loadIolOperations);
+iolOrdersList.addEventListener("click", async (event) => {
+  const btn = event.target.closest("[data-cancel-op]");
+  if (!btn) return;
+  const num = btn.dataset.cancelOp;
+  btn.disabled = true;
+  btn.textContent = "Cancelando...";
+  try {
+    const res = await fetch(`/api/iol/operations/${encodeURIComponent(num)}`, { method: "DELETE" });
+    if (res.ok) await Promise.all([loadIolOperations(), refreshIolPortfolio()]);
+  } catch {}
+});
+
+cryptoForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const sym = document.querySelector("#crypto-symbol").value.trim().toUpperCase();
+  const units = Number(document.querySelector("#crypto-units").value);
+  if (!sym || !Number.isFinite(units) || units <= 0) return;
+  const existing = cryptoHoldings.find((c) => c.symbol === sym);
+  if (existing) existing.units = Number((existing.units + units).toFixed(8));
+  else cryptoHoldings.push({ symbol: sym, units });
+  saveCryptoToStorage();
+  document.querySelector("#crypto-units").value = "";
+  await refreshCryptoQuotes();
+  loadPortfolioNewsDigest();
+});
+
+cryptoListEl.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-remove-crypto]");
+  if (!btn) return;
+  const sym = btn.dataset.removeCrypto;
+  cryptoHoldings = cryptoHoldings.filter((c) => c.symbol !== sym);
+  saveCryptoToStorage();
+  rebuildActiveAssets();
+  loadPortfolioNewsDigest();
+});
+
+document.querySelector("#btn-refresh-crypto").addEventListener("click", refreshCryptoQuotes);
+document.querySelector("#btn-refresh-digest").addEventListener("click", loadPortfolioNewsDigest);
+document.querySelector("#digest-filters").addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-digest-filter]");
+  if (!btn) return;
+  digestState.filter = btn.dataset.digestFilter;
+  renderPortfolioDigest();
+});
+
+// Boot sequence: load local crypto holdings, check if backend already has an active IOL session, fetch crypto quotes & news digest
+loadCryptoFromStorage();
+(async function bootLiveClara() {
+  if (!window.location.protocol.startsWith("http")) {
+    rebuildActiveAssets();
+    return;
+  }
+  await refreshCryptoQuotes();
+  const urlParams = new URLSearchParams(window.location.search);
+  const mcpErr = urlParams.get("iol_mcp_error");
+  const mcpJustConnected = urlParams.get("iol_mcp") === "connected";
+  if (mcpErr || mcpJustConnected) {
+    window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
+  }
+  if (mcpErr) {
+    openIolLoginDialog();
+    iolLoginError.textContent = `IOL MCP: ${mcpErr}`;
+    iolLoginError.hidden = false;
+  }
+  try {
+    const stRes = await fetch("/api/iol/status");
+    if (stRes.ok) {
+      const st = await stRes.json();
+      if (st.connected) {
+        await refreshIolPortfolio();
+        await loadIolOperations();
+        if (mcpJustConnected) setTradeMode("real");
+        return;
+      }
+    }
+  } catch {}
+  syncIolHeaderUi();
+  loadPortfolioNewsDigest();
+})();

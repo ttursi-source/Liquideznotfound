@@ -1,6 +1,7 @@
 import asyncio
 import math
 import re
+import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from html.parser import HTMLParser
@@ -10,16 +11,50 @@ from typing import Any, Dict, List, Optional
 import httpx
 import numpy as np
 import pandas as pd
-import pandas_ta as ta
-import scipy.optimize as sco
 from curl_cffi.requests import AsyncSession
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel
 
-import openbb_famafrench
-import openbb_federal_reserve
+try:
+    import scipy.optimize as sco
+except ImportError:
+    sco = None
+
+try:
+    import openbb_famafrench
+except ImportError:
+    openbb_famafrench = None
+
+try:
+    import openbb_federal_reserve
+except ImportError:
+    openbb_federal_reserve = None
+
+BASE_DIR = Path(__file__).parent
+ROOT_DIR = BASE_DIR.parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+import ta_compat as ta
+from investing_catalog import (
+    get_alternate_yahoo_symbols,
+    get_catalog_summary,
+    lookup_catalog_candidates,
+    query_catalog_stocks,
+    search_catalog,
+)
+from iol_client import IOLSessionClient
+from iol_mcp_client import IOLMCPClient
+from iol_suggestions import compute_iol_suggestions
+from session_crypto import (
+    OAUTH_STATE_COOKIE_NAME,
+    SESSION_COOKIE_NAME,
+    clear_cookie,
+    read_encrypted_cookie,
+    set_encrypted_cookie,
+)
 
 app = FastAPI(title="IOL Terminal — Live Market & Research")
 
@@ -29,9 +64,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-BASE_DIR = Path(__file__).parent
-ROOT_DIR = BASE_DIR.parent.parent
 
 YAHOO_HEADERS = {"User-Agent": "Mozilla/5.0"}
 EXCHANGE_LABELS = {
@@ -303,6 +335,8 @@ async def fetch_openbb_macro_data() -> Dict[str, Any]:
 
     async def load_yc():
         nonlocal yield_curve
+        if openbb_federal_reserve is None:
+            return
         try:
             yc_fetcher = openbb_federal_reserve.federal_reserve_provider.fetcher_dict["FederalReserveYieldCurve"]
             yc_res = await asyncio.wait_for(yc_fetcher.fetch_data({}, {}), timeout=4.5)
@@ -323,6 +357,8 @@ async def fetch_openbb_macro_data() -> Dict[str, Any]:
 
     async def load_sofr():
         nonlocal sofr_pct
+        if openbb_federal_reserve is None:
+            return
         try:
             sofr_fetcher = openbb_federal_reserve.federal_reserve_provider.fetcher_dict["FederalReserveSOFR"]
             sofr_res = await asyncio.wait_for(sofr_fetcher.fetch_data({}, {}), timeout=4.5)
@@ -335,6 +371,8 @@ async def fetch_openbb_macro_data() -> Dict[str, Any]:
 
     async def load_ff():
         nonlocal famafrench
+        if openbb_famafrench is None:
+            return
         try:
             ff_fetcher = openbb_famafrench.famafrench_provider.fetcher_dict["FamaFrenchFactors"]
             ff_res = await asyncio.wait_for(ff_fetcher.fetch_data({"frequency": "monthly"}, {}), timeout=4.5)
@@ -363,8 +401,8 @@ async def fetch_openbb_macro_data() -> Dict[str, Any]:
     return data
 
 
-async def search_live(query: str) -> List[Dict[str, str]]:
-    """Query Yahoo Finance live search API for any global stock, ETF, ADR, index, or crypto."""
+async def search_live(query: str) -> List[Dict[str, Any]]:
+    """Search both the local Investing.com 45K+ global catalog and Yahoo Finance live search."""
     q = query.strip()
     if not q:
         return []
@@ -374,12 +412,40 @@ async def search_live(query: str) -> List[Dict[str, str]]:
     if cached and (now - cached["ts"] < 180):
         return cached["results"]
 
-    payload = await yahoo_client.get_json(
-        "https://query2.finance.yahoo.com/v1/finance/search",
-        params={"q": q, "quotesCount": 12, "newsCount": 0},
+    local_hits, payload = await asyncio.gather(
+        asyncio.to_thread(search_catalog, q, 14),
+        yahoo_client.get_json(
+            "https://query2.finance.yahoo.com/v1/finance/search",
+            params={"q": q, "quotesCount": 10, "newsCount": 0},
+        ),
     )
-    results: List[Dict[str, str]] = []
+
+    results: List[Dict[str, Any]] = []
     seen = set()
+
+    # 1. Local Investing.com global catalog hits (instant, 91 countries, ISIN & country metadata)
+    for item in local_hits:
+        ysym = (item.get("yahoo_symbol") or item.get("symbol") or "").upper()
+        if not ysym or ysym in seen:
+            continue
+        seen.add(ysym)
+        exch_label = f"{item['country_es']} · {item['exchange']}" if item.get("country_es") else item.get("exchange", "Mercado")
+        results.append(
+            {
+                "symbol": ysym,
+                "raw_symbol": item.get("symbol") or ysym,
+                "name": item.get("name") or item.get("full_name") or ysym,
+                "exchange": exch_label,
+                "country": item.get("country_es") or "",
+                "currency": item.get("currency") or "",
+                "isin": item.get("isin") or "",
+                "investing_url": item.get("investing_url") or "",
+                "type": "EQUITY",
+                "source": item.get("source") or "investing.com",
+            }
+        )
+
+    # 2. Yahoo Finance live hits (adds ETFs, indices, crypto, or additional live exchanges)
     allowed = {"EQUITY", "ETF", "INDEX", "CRYPTOCURRENCY", "MUTUALFUND", "FUTURE"}
     if payload:
         for item in payload.get("quotes", []):
@@ -394,11 +460,26 @@ async def search_live(query: str) -> List[Dict[str, str]]:
             results.append(
                 {
                     "symbol": sym,
+                    "raw_symbol": sym,
                     "name": name,
                     "exchange": exch_name,
+                    "country": "",
+                    "currency": "",
+                    "isin": "",
+                    "investing_url": "",
                     "type": qtype,
+                    "source": "yahoo",
                 }
             )
+
+    # Keep exact matches at top
+    results.sort(
+        key=lambda r: (
+            0 if (r["symbol"] == key or r.get("raw_symbol") == key or r.get("isin") == key) else 1,
+            0 if r.get("source", "").startswith("investing") else 1,
+        )
+    )
+    results = results[:18]
     _SEARCH_CACHE[key] = {"ts": now, "results": results}
     return results
 
@@ -925,29 +1006,199 @@ def _compute_technical_consensus(df: pd.DataFrame) -> Dict[str, Any]:
     }
 
 
-async def _fetch_news(symbol: str) -> List[Dict[str, str]]:
-    data = await yahoo_client.get_json(
-        "https://query2.finance.yahoo.com/v1/finance/search",
-        params={"q": symbol, "quotesCount": 0, "newsCount": 8},
+_TOP_PUBLISHERS = {
+    "bloomberg",
+    "reuters",
+    "wall street journal",
+    "wsj",
+    "financial times",
+    "cnbc",
+    "barron's",
+    "barrons",
+    "marketwatch",
+    "yahoo finance",
+    "the economist",
+    "forbes",
+    "seeking alpha",
+    "business insider",
+    "associated press",
+    "ap finance",
+}
+
+_TOP_NEWS_CACHE: Dict[str, Any] = {"ts": 0.0, "items": []}
+
+
+def _format_time_ago(ts: Optional[int]) -> str:
+    if not ts:
+        return "Reciente"
+    now_ts = int(datetime.now().timestamp())
+    diff = max(0, now_ts - int(ts))
+    if diff < 3600:
+        mins = max(1, diff // 60)
+        return f"Hace {mins} min"
+    if diff < 86400:
+        hrs = diff // 3600
+        return f"Hace {hrs} h"
+    days = diff // 86400
+    if days == 1:
+        return "Ayer"
+    if days < 30:
+        return f"Hace {days} días"
+    return datetime.fromtimestamp(ts).strftime("%d/%m/%Y")
+
+
+def _parse_yahoo_news_item(n: Dict[str, Any], primary_sym: str = "") -> Optional[Dict[str, Any]]:
+    title = (n.get("title") or "").strip()
+    link = (n.get("link") or "").strip()
+    if not title or not link:
+        return None
+
+    ts = n.get("providerPublishTime")
+    pub_str = datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M") if ts else ""
+    publisher = (n.get("publisher") or "Mercado").strip()
+
+    thumb_obj = n.get("thumbnail") or {}
+    resolutions = thumb_obj.get("resolutions") or []
+    image_url = ""
+    thumb_url = ""
+    if isinstance(resolutions, list) and resolutions:
+        orig = next((r.get("url") for r in resolutions if r.get("tag") == "original" and r.get("url")), None)
+        best = max(resolutions, key=lambda r: int(r.get("width") or 0), default={})
+        small = next((r.get("url") for r in resolutions if r.get("tag") == "140x140" and r.get("url")), None)
+        image_url = orig or best.get("url") or small or ""
+        thumb_url = small or image_url
+
+    raw_tickers = n.get("relatedTickers") or []
+    related_tickers = [str(t).upper() for t in raw_tickers if t and not str(t).endswith(".PVT")][:6]
+    if primary_sym and primary_sym not in related_tickers:
+        related_tickers.insert(0, primary_sym)
+        related_tickers = related_tickers[:6]
+
+    pub_low = publisher.lower()
+    is_tier1 = any(tp in pub_low for tp in _TOP_PUBLISHERS)
+    score = (
+        (35 if image_url else 0)
+        + (25 if is_tier1 else 10)
+        + min(20, len(related_tickers) * 5)
     )
-    items = []
-    if data:
-        for n in data.get("news", []):
-            title = n.get("title")
-            link = n.get("link")
-            if not title or not link:
-                continue
-            ts = n.get("providerPublishTime")
-            pub_str = datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M") if ts else ""
-            items.append(
-                {
-                    "title": title,
-                    "publisher": n.get("publisher") or "Mercado",
-                    "link": link,
-                    "published_at": pub_str,
-                }
+    if primary_sym and primary_sym.replace(".BA", "") in title.upper():
+        score += 15
+
+    if is_tier1 and len(related_tickers) >= 2:
+        impact_label = "ALTO IMPACTO"
+    elif is_tier1:
+        impact_label = "DESTACADO"
+    elif len(related_tickers) >= 3:
+        impact_label = "TENDENCIA"
+    else:
+        impact_label = "COBERTURA"
+
+    return {
+        "uuid": n.get("uuid") or link,
+        "title": title,
+        "publisher": publisher,
+        "link": link,
+        "published_at": pub_str,
+        "timestamp": ts or 0,
+        "time_ago": _format_time_ago(ts),
+        "image_url": image_url,
+        "thumbnail_url": thumb_url,
+        "related_tickers": related_tickers,
+        "impact_label": impact_label,
+        "importance_score": score,
+        "is_top_story": False,
+    }
+
+
+async def _fetch_news(symbol: str) -> List[Dict[str, Any]]:
+    clean_sym = symbol.strip().upper()
+    queries = [clean_sym]
+    if clean_sym.endswith(".BA"):
+        base_sym = clean_sym[:-3]
+        adr_alias = {"YPFD": "YPF", "BMA": "BMA", "GGAL": "GGAL", "PAMP": "PAM", "CEPU": "CEPU", "TECO2": "TEO"}.get(base_sym, base_sym)
+        if adr_alias not in queries:
+            queries.append(adr_alias)
+
+    responses = await asyncio.gather(
+        *[
+            yahoo_client.get_json(
+                "https://query2.finance.yahoo.com/v1/finance/search",
+                params={"q": q, "quotesCount": 0, "newsCount": 12},
             )
+            for q in queries
+        ]
+    )
+
+    seen = set()
+    items: List[Dict[str, Any]] = []
+    for data in responses:
+        if not data:
+            continue
+        for n in data.get("news", []):
+            parsed = _parse_yahoo_news_item(n, primary_sym=clean_sym)
+            if not parsed:
+                continue
+            dedup_key = parsed["title"].lower()
+            if dedup_key in seen:
+                continue
+            seen.add(dedup_key)
+            items.append(parsed)
+
+    # Identify top 3 most important stories (prioritizing image availability + importance score + recency)
+    ranked = sorted(
+        items,
+        key=lambda x: (1 if x.get("image_url") else 0, x.get("importance_score", 0), x.get("timestamp", 0)),
+        reverse=True,
+    )
+    top_uuids = {x["uuid"] for x in ranked[:3]}
+    for item in items:
+        if item["uuid"] in top_uuids:
+            item["is_top_story"] = True
+
     return items
+
+
+async def fetch_top_market_news() -> List[Dict[str, Any]]:
+    now = datetime.now().timestamp()
+    if _TOP_NEWS_CACHE["items"] and (now - _TOP_NEWS_CACHE["ts"] < 300):
+        return _TOP_NEWS_CACHE["items"]
+
+    seeds = ["SPY", "NVDA", "AAPL", "YPF", "MELI"]
+    responses = await asyncio.gather(
+        *[
+            yahoo_client.get_json(
+                "https://query2.finance.yahoo.com/v1/finance/search",
+                params={"q": q, "quotesCount": 0, "newsCount": 6},
+            )
+            for q in seeds
+        ]
+    )
+    seen = set()
+    all_items: List[Dict[str, Any]] = []
+    for seed, data in zip(seeds, responses):
+        if not data:
+            continue
+        for n in data.get("news", []):
+            parsed = _parse_yahoo_news_item(n, primary_sym=seed)
+            if not parsed:
+                continue
+            key = parsed["title"].lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            all_items.append(parsed)
+
+    ranked = sorted(
+        all_items,
+        key=lambda x: (1 if x.get("image_url") else 0, x.get("importance_score", 0), x.get("timestamp", 0)),
+        reverse=True,
+    )[:12]
+    for idx, item in enumerate(ranked):
+        item["is_top_story"] = idx < 4
+
+    _TOP_NEWS_CACHE["ts"] = now
+    _TOP_NEWS_CACHE["items"] = ranked
+    return ranked
 
 
 def _build_live_quote_payload(
@@ -1099,27 +1350,86 @@ def _build_live_quote_payload(
     }
 
 
+async def _yahoo_search_first_symbol(query: str) -> Optional[str]:
+    """Query Yahoo Finance search directly (helpful for ISIN or full company name resolution)."""
+    q = (query or "").strip()
+    if not q:
+        return None
+    payload = await yahoo_client.get_json(
+        "https://query2.finance.yahoo.com/v1/finance/search",
+        params={"q": q, "quotesCount": 5, "newsCount": 0},
+    )
+    if not payload:
+        return None
+    for item in payload.get("quotes", []):
+        sym = (item.get("symbol") or "").strip().upper()
+        if sym:
+            return sym
+    return None
+
+
 async def resolve_symbol_and_chart(query_or_symbol: str) -> Optional[Dict[str, Any]]:
-    """Resolve any ticker or company name to its live Yahoo Finance 1Y chart payload."""
+    """Resolve any ticker, ISIN, Investing.com stock, or company name to a live Yahoo Finance 1Y chart."""
     raw = query_or_symbol.strip()
     if not raw:
         return None
     sym = raw.upper()
 
-    if " " not in sym:
-        res = await _fetch_chart_raw(sym, "1y")
+    tried = set()
+
+    async def _try_sym(candidate: str) -> Optional[Dict[str, Any]]:
+        c = (candidate or "").strip().upper()
+        if not c or c in tried:
+            return None
+        tried.add(c)
+        res = await _fetch_chart_raw(c, "1y")
         if res and _parse_chart_df(res) is not None:
             return res
-        if "." not in sym:
-            res_ba = await _fetch_chart_raw(f"{sym}.BA", "1y")
-            if res_ba and _parse_chart_df(res_ba) is not None:
-                return res_ba
+        return None
+
+    # 1. Direct ticker check
+    if " " not in sym:
+        direct = await _try_sym(sym)
+        if direct:
+            return direct
+
+    # 2. Investing.com catalog lookup (maps yahoo_symbol, alternate country suffixes, ISIN, full_name)
+    candidates = await asyncio.to_thread(lookup_catalog_candidates, raw)
+    for cand in candidates[:3]:
+        res = await _try_sym(cand.get("yahoo_symbol", ""))
+        if res:
+            return res
+        for alt in get_alternate_yahoo_symbols(cand.get("symbol", ""), cand.get("country", "")):
+            res = await _try_sym(alt)
+            if res:
+                return res
+        # ISIN resolution via Yahoo Finance (works across 90+ countries!)
+        if cand.get("isin"):
+            isin_sym = await _yahoo_search_first_symbol(cand["isin"])
+            if isin_sym:
+                res = await _try_sym(isin_sym)
+                if res:
+                    return res
+
+    # 3. Fallback BYMA (.BA) suffix for Argentine local tickers
+    if " " not in sym and "." not in sym:
+        res_ba = await _try_sym(f"{sym}.BA")
+        if res_ba:
+            return res_ba
+
+    # 4. Fallback live Yahoo search by full_name (if catalog matched) or raw query
+    if candidates and candidates[0].get("full_name"):
+        name_sym = await _yahoo_search_first_symbol(candidates[0]["full_name"])
+        if name_sym:
+            res = await _try_sym(name_sym)
+            if res:
+                return res
 
     matches = await search_live(raw)
-    if matches:
-        res_match = await _fetch_chart_raw(matches[0]["symbol"], "1y")
-        if res_match and _parse_chart_df(res_match) is not None:
-            return res_match
+    for m in matches[:3]:
+        res = await _try_sym(m.get("symbol", ""))
+        if res:
+            return res
     return None
 
 
@@ -1141,12 +1451,15 @@ async def fetch_live_stock_bundle(query_or_symbol: str) -> Optional[Dict[str, An
         return None
 
     resolved_sym = str((chart_res.get("meta") or {}).get("symbol") or cache_key).upper()
-    dolar, macro, summary_bundle, news = await asyncio.gather(
+    dolar, macro, summary_bundle, news, inv_matches = await asyncio.gather(
         fetch_dolar_rates(),
         fetch_openbb_macro_data(),
         _fetch_quote_summary_bundle(resolved_sym),
         _fetch_news(resolved_sym),
+        asyncio.to_thread(lookup_catalog_candidates, resolved_sym),
     )
+    if not inv_matches and resolved_sym != cache_key:
+        inv_matches = await asyncio.to_thread(lookup_catalog_candidates, raw)
 
     payload = _build_live_quote_payload(
         chart_res=chart_res,
@@ -1156,6 +1469,18 @@ async def fetch_live_stock_bundle(query_or_symbol: str) -> Optional[Dict[str, An
         ccl=dolar.get("ccl"),
         rf_sofr_pct=macro.get("sofr_rate"),
     )
+    if inv_matches:
+        top_inv = inv_matches[0]
+        payload["investing"] = {
+            "investing_id": top_inv.get("investing_id") or "",
+            "raw_symbol": top_inv.get("symbol") or resolved_sym,
+            "country": top_inv.get("country") or "",
+            "country_es": top_inv.get("country_es") or "",
+            "region": top_inv.get("region") or "",
+            "isin": top_inv.get("isin") or "",
+            "investing_url": top_inv.get("investing_url") or "",
+            "source": top_inv.get("source") or "investing.com",
+        }
     payload["investor_consensus"] = summary_bundle.get("investor_consensus") or {}
     payload["technical_consensus"] = _compute_technical_consensus(df)
     payload["history"] = _summarize_period_df(
@@ -1209,17 +1534,17 @@ async def terminal_index():
 @app.get("/clara")
 @app.get("/index.html")
 async def light_station_index():
-    return FileResponse(ROOT_DIR / "index.html")
+    return FileResponse(ROOT_DIR / "index.html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/styles.css")
 async def light_station_css():
-    return FileResponse(ROOT_DIR / "styles.css", media_type="text/css")
+    return FileResponse(ROOT_DIR / "styles.css", media_type="text/css", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/app.js")
 async def light_station_js():
-    return FileResponse(ROOT_DIR / "app.js", media_type="application/javascript")
+    return FileResponse(ROOT_DIR / "app.js", media_type="application/javascript", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/favicon.svg")
@@ -1228,10 +1553,647 @@ async def light_station_favicon():
 
 
 # --- LIVE MARKET ENDPOINTS ---
+@app.get("/api/news/top")
+async def get_top_market_news():
+    items = await fetch_top_market_news()
+    return JSONResponse({"news": items})
+
+
 @app.get("/api/stocks/search")
 async def search_stocks(q: str = Query(default="", max_length=80)):
     results = await search_live(q)
     return JSONResponse({"results": results})
+
+
+@app.get("/api/investing/summary")
+async def get_investing_catalog_summary():
+    summary = await asyncio.to_thread(get_catalog_summary)
+    return JSONResponse(summary)
+
+
+@app.get("/api/investing/stocks")
+async def list_investing_stocks(
+    q: str = Query(default="", max_length=100),
+    country: str = Query(default="all", max_length=60),
+    region: str = Query(default="all", max_length=60),
+    currency: str = Query(default="all", max_length=12),
+    letter: str = Query(default="all", max_length=6),
+    sort: str = Query(default="symbol", max_length=24),
+    order: str = Query(default="asc", max_length=8),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=10, le=200),
+):
+    data = await asyncio.to_thread(
+        query_catalog_stocks,
+        q=q,
+        country=country,
+        region=region,
+        currency=currency,
+        letter=letter,
+        sort=sort,
+        order=order,
+        page=page,
+        page_size=page_size,
+    )
+    return JSONResponse(data)
+
+
+@app.get("/api/investing/quotes")
+async def get_investing_page_quotes(symbols: str = Query(default="", max_length=1200)):
+    raw_list = [s.strip().upper() for s in symbols.split(",") if s.strip()]
+    deduped = list(dict.fromkeys(raw_list))[:50]
+    if not deduped:
+        return JSONResponse({"quotes": {}})
+    dolar = await fetch_dolar_rates()
+    ccl = float(dolar.get("ccl") or 1200.0)
+    quotes = await _fetch_batch_quotes(deduped, ccl)
+    return JSONResponse({"quotes": quotes})
+
+
+@app.get("/api/iol/suggestions")
+async def get_iol_suggestions(
+    category: str = Query(default="all", max_length=16),
+    min_drawdown: float = Query(default=10.0, ge=0.0, le=80.0),
+    sort: str = Query(default="score", max_length=16),
+    refresh: bool = Query(default=False),
+):
+    data = await compute_iol_suggestions(
+        yahoo_client=yahoo_client,
+        fetch_dolar_rates=fetch_dolar_rates,
+        fetch_spark_closes=_fetch_spark_closes,
+        category=category,
+        min_drawdown=min_drawdown,
+        sort_by=sort,
+        force_refresh=refresh,
+    )
+    return JSONResponse(data)
+
+
+# --- IOL LIVE ACCOUNT, TRADING, CRYPTO QUOTES & PORTFOLIO NEWS DIGEST ---
+class IOLLoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class IOLOrderRequest(BaseModel):
+    side: str
+    mercado: str = "bCBA"
+    simbolo: str
+    cantidad: float
+    precio: Optional[float] = None
+    plazo: str = "t0"
+    tipo_orden: str = "precioLimite"
+    confirmed: bool = False
+
+
+class PortfolioDigestAsset(BaseModel):
+    symbol: str
+    name: Optional[str] = None
+    category: Optional[str] = None
+    weight_pct: float = 0.0
+
+
+class PortfolioNewsDigestRequest(BaseModel):
+    assets: List[PortfolioDigestAsset] = []
+
+
+IOL_NEWS_SYMBOL_MAP: Dict[str, str] = {
+    "YPFD": "YPF",
+    "PAMP": "PAM",
+    "TGSU2": "TGS",
+    "TECO2": "TEO",
+    "TXAR": "TX",
+    "CRES": "CRESY",
+    "IRSA": "IRS",
+    "AL30": "ARGT",
+    "GD30": "ARGT",
+    "AL35": "ARGT",
+    "GD35": "ARGT",
+    "AE38": "ARGT",
+    "AL29": "ARGT",
+    "GD29": "ARGT",
+    "BTC": "BTC-USD",
+    "ETH": "ETH-USD",
+    "SOL": "SOL-USD",
+    "USDT": "USDT-USD",
+    "USDC": "USDC-USD",
+    "DAI": "DAI-USD",
+    "ADA": "ADA-USD",
+    "XRP": "XRP-USD",
+    "BNB": "BNB-USD",
+    "DOGE": "DOGE-USD",
+    "AVAX": "AVAX-USD",
+    "LINK": "LINK-USD",
+    "MATIC": "POL-USD",
+    "BRKB": "BRK-B",
+}
+
+CRYPTO_DEFAULTS: Dict[str, str] = {
+    "BTC": "Bitcoin",
+    "ETH": "Ethereum",
+    "SOL": "Solana",
+    "USDT": "Tether USD",
+    "USDC": "USD Coin",
+    "DAI": "Dai Stablecoin",
+    "ADA": "Cardano",
+    "XRP": "XRP",
+    "BNB": "BNB",
+    "DOGE": "Dogecoin",
+    "AVAX": "Avalanche",
+    "LINK": "Chainlink",
+}
+
+_POS_NEWS_WORDS = (
+    "surge", "soar", "rally", "beat", "upgrade", "record", "growth", "profit",
+    "gain", "jump", "bullish", "strong", "boost", "buy", "outperform", "dividend",
+    "expansion", "approval", "deal", "partnership", "rebound", "breakout", "sube",
+    "alza", "crece", "récord", "mejora", "ganancia",
+)
+_NEG_NEWS_WORDS = (
+    "crash", "plunge", "drop", "fall", "miss", "downgrade", "lawsuit", "debt",
+    "loss", "slump", "cut", "warning", "sell", "bearish", "risk", "probe",
+    "investigation", "layoff", "decline", "weak", "default", "bankruptcy",
+    "tumble", "sinks", "tariff", "cae", "baja", "pérdida", "riesgo", "crisis",
+)
+
+
+def _classify_news_sentiment(title: str) -> tuple:
+    t = (title or "").lower()
+    pos_hits = sum(1 for w in _POS_NEWS_WORDS if w in t)
+    neg_hits = sum(1 for w in _NEG_NEWS_WORDS if w in t)
+    if pos_hits > neg_hits:
+        return "positivo", "Catalizador (+)", "Titular favorable para el momentum o los fundamentos del activo."
+    if neg_hits > pos_hits:
+        return "negativo", "Alerta / Riesgo", "Noticia con posible presión bajista o riesgo a monitorear."
+    return "neutral", "Seguimiento", "Actualización informativa relevante para seguir el contexto de la posición."
+
+
+def _public_base_url(request: Request) -> str:
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip()
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc).split(",")[0].strip()
+    return f"{proto}://{host}".rstrip("/")
+
+
+def _get_request_iol_clients(request: Request) -> tuple:
+    """Hydrate request-scoped IOL clients exclusively from this browser's encrypted HttpOnly cookie."""
+    sess_data = read_encrypted_cookie(request, SESSION_COOKIE_NAME)
+    mcp_cli = IOLMCPClient.from_session(sess_data)
+    rest_cli = IOLSessionClient.from_session(sess_data)
+    return mcp_cli, rest_cli
+
+
+def _sync_iol_cookie(response: JSONResponse, request: Request, mcp_cli: IOLMCPClient, rest_cli: IOLSessionClient) -> JSONResponse:
+    exported = mcp_cli.export_session() or rest_cli.export_session()
+    if exported:
+        set_encrypted_cookie(response, request, SESSION_COOKIE_NAME, exported)
+    else:
+        clear_cookie(response, request, SESSION_COOKIE_NAME)
+    return response
+
+
+@app.get("/api/iol/status")
+async def get_iol_status(request: Request):
+    mcp_cli, rest_cli = _get_request_iol_clients(request)
+    if mcp_cli.is_connected:
+        return JSONResponse(mcp_cli.status_dict())
+    st = rest_cli.status_dict()
+    st["mode"] = "rest" if st["connected"] else None
+    return JSONResponse(st)
+
+
+@app.get("/api/iol/mcp/start")
+async def start_iol_mcp_oauth(request: Request):
+    try:
+        base = _public_base_url(request)
+        redirect_uri = f"{base}/api/iol/mcp/callback"
+        mcp_cli = IOLMCPClient()
+        flow = await mcp_cli.start_oauth_flow_stateless(redirect_uri)
+        resp = JSONResponse({"authorize_url": flow["authorize_url"], "state": flow["state"]})
+        set_encrypted_cookie(resp, request, OAUTH_STATE_COOKIE_NAME, flow["cookie_payload"], max_age=900)
+        return resp
+    except Exception as exc:
+        return JSONResponse({"error": f"No se pudo iniciar OAuth con IOL MCP: {exc}"}, status_code=502)
+
+
+@app.get("/api/iol/mcp/callback")
+async def iol_mcp_oauth_callback(
+    request: Request,
+    code: Optional[str] = Query(default=None),
+    state: Optional[str] = Query(default=None),
+    error: Optional[str] = Query(default=None),
+    error_description: Optional[str] = Query(default=None),
+):
+    from urllib.parse import quote
+
+    if error:
+        msg = error_description or error
+        resp = RedirectResponse(url=f"/clara?iol_mcp_error={quote(msg)}", status_code=302)
+        clear_cookie(resp, request, OAUTH_STATE_COOKIE_NAME)
+        return resp
+    if not code or not state:
+        resp = RedirectResponse(url="/clara?iol_mcp_error=Faltan+parametros+OAuth", status_code=302)
+        clear_cookie(resp, request, OAUTH_STATE_COOKIE_NAME)
+        return resp
+    try:
+        oauth_cookie = read_encrypted_cookie(request, OAUTH_STATE_COOKIE_NAME, max_age=900)
+        mcp_cli = IOLMCPClient()
+        await mcp_cli.complete_oauth_callback_stateless(code, state, oauth_cookie)
+        resp = RedirectResponse(url="/clara?iol_mcp=connected", status_code=302)
+        clear_cookie(resp, request, OAUTH_STATE_COOKIE_NAME)
+        exported = mcp_cli.export_session()
+        if exported:
+            set_encrypted_cookie(resp, request, SESSION_COOKIE_NAME, exported)
+        return resp
+    except Exception as exc:
+        resp = RedirectResponse(url=f"/clara?iol_mcp_error={quote(str(exc))}", status_code=302)
+        clear_cookie(resp, request, OAUTH_STATE_COOKIE_NAME)
+        return resp
+
+
+@app.get("/api/iol/mcp/tools")
+async def get_iol_mcp_tools(request: Request):
+    mcp_cli, _ = _get_request_iol_clients(request)
+    if not mcp_cli.is_connected:
+        return JSONResponse({"connected": False, "tools": []})
+    try:
+        tools = await mcp_cli.initialize_session()
+        return JSONResponse({"connected": True, "tools": tools})
+    except Exception as exc:
+        return JSONResponse({"connected": False, "error": str(exc), "tools": []}, status_code=401)
+
+
+@app.post("/api/iol/login")
+async def login_iol(req: IOLLoginRequest, request: Request):
+    rest_cli = IOLSessionClient()
+    try:
+        status = await rest_cli.login(req.username, req.password)
+        dolar = await fetch_dolar_rates()
+        ccl = float(dolar.get("ccl") or 1200.0)
+        portfolio = await rest_cli.get_portfolio_and_balances(ccl)
+        resp = JSONResponse({"ok": True, "status": status, "portfolio": portfolio})
+        exported = rest_cli.export_session()
+        if exported:
+            set_encrypted_cookie(resp, request, SESSION_COOKIE_NAME, exported)
+        return resp
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except RuntimeError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=401)
+    except Exception as exc:
+        return JSONResponse({"error": f"Error conectando con IOL: {exc}"}, status_code=502)
+
+
+@app.post("/api/iol/logout")
+async def logout_iol(request: Request):
+    resp = JSONResponse({"ok": True, "status": {"connected": False, "mode": None, "user": None, "connected_at": None}})
+    clear_cookie(resp, request, SESSION_COOKIE_NAME)
+    clear_cookie(resp, request, OAUTH_STATE_COOKIE_NAME)
+    return resp
+
+
+@app.get("/api/iol/portfolio")
+async def get_iol_portfolio(request: Request):
+    mcp_cli, rest_cli = _get_request_iol_clients(request)
+    if not mcp_cli.is_connected and not rest_cli.is_connected:
+        return JSONResponse({"error": "Cuenta IOL no conectada."}, status_code=401)
+    try:
+        dolar = await fetch_dolar_rates()
+        ccl = float(dolar.get("ccl") or 1200.0)
+        if mcp_cli.is_connected:
+            data = await mcp_cli.get_portfolio_and_balances(ccl)
+        else:
+            data = await rest_cli.get_portfolio_and_balances(ccl)
+        resp = JSONResponse(data)
+        return _sync_iol_cookie(resp, request, mcp_cli, rest_cli)
+    except PermissionError as exc:
+        resp = JSONResponse({"error": str(exc)}, status_code=401)
+        clear_cookie(resp, request, SESSION_COOKIE_NAME)
+        return resp
+    except Exception as exc:
+        return JSONResponse({"error": f"No se pudo leer tu cartera IOL: {exc}"}, status_code=502)
+
+
+@app.get("/api/iol/quote")
+async def get_iol_symbol_quote(
+    request: Request,
+    mercado: str = Query(default="bCBA", max_length=24),
+    simbolo: str = Query(default="", max_length=24),
+):
+    sym = simbolo.strip().upper()
+    if not sym:
+        return JSONResponse({"error": "Indicá un símbolo válido."}, status_code=400)
+
+    mcp_cli, rest_cli = _get_request_iol_clients(request)
+    if mcp_cli.is_connected:
+        q = await mcp_cli.get_iol_quote(mercado, sym)
+        if q and q.get("ultimo_precio", 0) > 0:
+            return JSONResponse({"source": "iol_mcp", "quote": q})
+
+    if rest_cli.is_connected:
+        q = await rest_cli.get_iol_quote(mercado, sym)
+        if q and q.get("ultimo_precio", 0) > 0:
+            return JSONResponse({"source": "iol", "quote": q})
+
+    # Fallback to live Yahoo Finance quote
+    dolar = await fetch_dolar_rates()
+    ccl = float(dolar.get("ccl") or 1200.0)
+    mapped = IOL_NEWS_SYMBOL_MAP.get(sym, sym)
+    candidates = [f"{sym}.BA", sym, mapped] if mercado.lower() == "bcba" else [sym, mapped]
+    batch = await _fetch_batch_quotes(candidates, ccl)
+    for c in candidates:
+        if c in batch:
+            rec = batch[c]
+            return JSONResponse(
+                {
+                    "source": "yahoo",
+                    "quote": {
+                        "simbolo": sym,
+                        "mercado": mercado,
+                        "ultimo_precio": rec["price"],
+                        "variacion_pct": rec["change_1d"],
+                        "bid": rec["price"],
+                        "ask": rec["price"],
+                        "moneda": rec["currency"],
+                    },
+                }
+            )
+    return JSONResponse({"error": f"No se encontró cotización para '{sym}'."}, status_code=404)
+
+
+@app.post("/api/iol/order")
+async def execute_iol_order(req: IOLOrderRequest, request: Request):
+    mcp_cli, rest_cli = _get_request_iol_clients(request)
+    if not mcp_cli.is_connected and not rest_cli.is_connected:
+        return JSONResponse({"error": "Conectá tu cuenta IOL antes de enviar una orden real."}, status_code=401)
+    if not req.confirmed:
+        return JSONResponse(
+            {"error": "Debés confirmar explícitamente el envío de la orden real."},
+            status_code=400,
+        )
+    try:
+        client_impl = mcp_cli if mcp_cli.is_connected else rest_cli
+        result = await client_impl.place_order(
+            side=req.side,
+            mercado=req.mercado,
+            simbolo=req.simbolo,
+            cantidad=req.cantidad,
+            precio=req.precio,
+            plazo=req.plazo,
+            tipo_orden=req.tipo_orden,
+        )
+        resp = JSONResponse(result)
+        return _sync_iol_cookie(resp, request, mcp_cli, rest_cli)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except PermissionError as exc:
+        resp = JSONResponse({"error": str(exc)}, status_code=401)
+        clear_cookie(resp, request, SESSION_COOKIE_NAME)
+        return resp
+    except RuntimeError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except Exception as exc:
+        return JSONResponse({"error": f"Error enviando orden a IOL: {exc}"}, status_code=502)
+
+
+@app.get("/api/iol/operations")
+async def list_iol_operations(request: Request):
+    mcp_cli, rest_cli = _get_request_iol_clients(request)
+    if mcp_cli.is_connected:
+        ops = await mcp_cli.get_operations()
+        return JSONResponse({"operations": ops})
+    if not rest_cli.is_connected:
+        return JSONResponse({"operations": []})
+    ops = await rest_cli.get_operations()
+    return JSONResponse({"operations": ops})
+
+
+@app.delete("/api/iol/operations/{numero}")
+async def cancel_iol_operation(numero: int, request: Request):
+    mcp_cli, rest_cli = _get_request_iol_clients(request)
+    if not mcp_cli.is_connected and not rest_cli.is_connected:
+        return JSONResponse({"error": "Cuenta IOL no conectada."}, status_code=401)
+    try:
+        client_impl = mcp_cli if mcp_cli.is_connected else rest_cli
+        res = await client_impl.cancel_operation(numero)
+        return JSONResponse(res)
+    except Exception as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+@app.get("/api/crypto/quotes")
+async def get_crypto_live_quotes(symbols: str = Query(default="BTC,ETH,SOL,USDT,USDC,DAI,ADA,XRP")):
+    raw_list = [s.strip().upper().replace("-USD", "") for s in symbols.split(",") if s.strip()]
+    deduped = list(dict.fromkeys(raw_list))[:25]
+    yahoo_syms = [f"{s}-USD" for s in deduped]
+    dolar = await fetch_dolar_rates()
+    ccl = float(dolar.get("ccl") or 1200.0)
+    batch = await _fetch_batch_quotes(yahoo_syms, ccl)
+
+    out: Dict[str, Any] = {}
+    for sym in deduped:
+        ysym = f"{sym}-USD"
+        rec = batch.get(ysym)
+        if rec:
+            price_usd = float(rec["price"])
+            out[sym] = {
+                "symbol": sym,
+                "name": CRYPTO_DEFAULTS.get(sym, rec.get("name") or sym),
+                "price_usd": round(price_usd, 4),
+                "price_ars": round(price_usd * ccl, 2),
+                "change_1d": rec["change_1d"],
+                "change_1y": rec["change_1y"],
+            }
+        elif sym in ("USDT", "USDC", "DAI"):
+            out[sym] = {
+                "symbol": sym,
+                "name": CRYPTO_DEFAULTS.get(sym, sym),
+                "price_usd": 1.0,
+                "price_ars": round(ccl, 2),
+                "change_1d": 0.0,
+                "change_1y": 0.0,
+            }
+    return JSONResponse({"ccl": ccl, "quotes": out})
+
+
+@app.post("/api/portfolio/news-digest")
+async def get_portfolio_news_digest(req: PortfolioNewsDigestRequest):
+    """Fetch live news tailored to the user's exact portfolio (stocks, CEDEARs, bonds & crypto) and build an executive summary."""
+    input_assets = sorted(req.assets, key=lambda a: a.weight_pct, reverse=True)
+    # Deduplicate by news lookup symbol while keeping original portfolio symbol & weight
+    targets: List[Dict[str, Any]] = []
+    seen_lookup = set()
+    for a in input_assets:
+        orig = (a.symbol or "").strip().upper()
+        if not orig or orig in ("FCI", "FCI PESOS", "PESOS", "ARS", "USD"):
+            continue
+        if (a.category or "").lower() == "cripto":
+            lookup = orig if orig.endswith("-USD") else f"{orig}-USD"
+        else:
+            lookup = IOL_NEWS_SYMBOL_MAP.get(orig, orig)
+        if lookup in seen_lookup:
+            continue
+        seen_lookup.add(lookup)
+        targets.append(
+            {
+                "orig_symbol": orig,
+                "lookup_symbol": lookup,
+                "name": a.name or orig,
+                "category": a.category or "Acciones",
+                "weight_pct": round(float(a.weight_pct or 0.0), 1),
+            }
+        )
+        if len(targets) >= 8:
+            break
+
+    async def _fetch_for_target(t: Dict[str, Any]) -> tuple:
+        items = await _fetch_news(t["lookup_symbol"])
+        return t, items[:4]
+
+    fetched = await asyncio.gather(*[_fetch_for_target(t) for t in targets])
+
+    all_items: List[Dict[str, Any]] = []
+    seen_titles = set()
+    by_symbol_counts: Dict[str, Dict[str, int]] = {}
+
+    for t, news_list in fetched:
+        orig = t["orig_symbol"]
+        for n in news_list:
+            title = (n.get("title") or "").strip()
+            if not title:
+                continue
+            tkey = title.lower()[:90]
+            if tkey in seen_titles:
+                continue
+            seen_titles.add(tkey)
+            sent, sent_label, impact_note = _classify_news_sentiment(title)
+            rec = {
+                "title": title,
+                "publisher": n.get("publisher") or "Mercado",
+                "link": n.get("link") or "",
+                "time_ago": n.get("time_ago") or "Reciente",
+                "symbol": orig,
+                "asset_name": t["name"],
+                "category": t["category"],
+                "weight_pct": t["weight_pct"],
+                "sentiment": sent,
+                "sentiment_label": sent_label,
+                "impact_note": impact_note,
+                "thumbnail": n.get("thumbnail") or "",
+            }
+            all_items.append(rec)
+            bucket = by_symbol_counts.setdefault(orig, {"pos": 0, "neg": 0, "neu": 0, "weight": t["weight_pct"]})
+            if sent == "positivo":
+                bucket["pos"] += 1
+            elif sent == "negativo":
+                bucket["neg"] += 1
+            else:
+                bucket["neu"] += 1
+
+    # Fallback macro news if portfolio had no specific headlines
+    if len(all_items) < 4:
+        top_macro = await fetch_top_market_news()
+        for n in top_macro[:6]:
+            title = (n.get("title") or "").strip()
+            tkey = title.lower()[:90]
+            if not title or tkey in seen_titles:
+                continue
+            seen_titles.add(tkey)
+            sent, sent_label, impact_note = _classify_news_sentiment(title)
+            all_items.append(
+                {
+                    "title": title,
+                    "publisher": n.get("publisher") or "Mercado Global",
+                    "link": n.get("link") or "",
+                    "time_ago": n.get("time_ago") or "Reciente",
+                    "symbol": "MACRO",
+                    "asset_name": "Contexto de Mercado",
+                    "category": "Macro",
+                    "weight_pct": 0.0,
+                    "sentiment": sent,
+                    "sentiment_label": sent_label,
+                    "impact_note": impact_note,
+                    "thumbnail": n.get("thumbnail") or "",
+                }
+            )
+
+    # Sort by portfolio weight (highest exposure first), then non-neutral priority
+    all_items.sort(
+        key=lambda x: (
+            0 if x["symbol"] != "MACRO" else 1,
+            -x["weight_pct"],
+            0 if x["sentiment"] != "neutral" else 1,
+        )
+    )
+
+    pos_total = sum(1 for x in all_items if x["sentiment"] == "positivo")
+    neg_total = sum(1 for x in all_items if x["sentiment"] == "negativo")
+    neu_total = sum(1 for x in all_items if x["sentiment"] == "neutral")
+    covered = [s for s in by_symbol_counts.keys()]
+
+    if pos_total > neg_total + 1:
+        tone = "Favorable"
+        headline = f"Tono mayormente positivo para tu cartera: {pos_total} catalizadores frente a {neg_total} alertas en {len(covered)} activos con cobertura."
+    elif neg_total > pos_total + 1:
+        tone = "Cautela"
+        headline = f"Jornada de cautela en tus posiciones: {neg_total} titulares de riesgo/alerta frente a {pos_total} catalizadores en {len(covered)} activos."
+    else:
+        tone = "Mixto / Equilibrado"
+        headline = f"Balance mixto hoy en tu cartera: {pos_total} catalizadores, {neg_total} alertas y {neu_total} notas de seguimiento sobre {len(covered)} posiciones."
+
+    highlights: List[Dict[str, str]] = []
+    # Highlight top risk alerts affecting highest-weight holdings
+    neg_items = [x for x in all_items if x["sentiment"] == "negativo" and x["symbol"] != "MACRO"]
+    pos_items = [x for x in all_items if x["sentiment"] == "positivo" and x["symbol"] != "MACRO"]
+    for item in pos_items[:2]:
+        w_txt = f" ({item['weight_pct']}% de tu cartera)" if item["weight_pct"] > 0 else ""
+        highlights.append(
+            {
+                "type": "positivo",
+                "symbol": item["symbol"],
+                "text": f"Catalizador en {item['symbol']}{w_txt}: \"{item['title']}\" ({item['publisher']}).",
+            }
+        )
+    for item in neg_items[:2]:
+        w_txt = f" ({item['weight_pct']}% de tu cartera)" if item["weight_pct"] > 0 else ""
+        highlights.append(
+            {
+                "type": "negativo",
+                "symbol": item["symbol"],
+                "text": f"Punto de atención en {item['symbol']}{w_txt}: \"{item['title']}\" ({item['publisher']}).",
+            }
+        )
+    if len(highlights) < 3:
+        for item in all_items:
+            if any(h["text"].find(item["title"]) >= 0 for h in highlights):
+                continue
+            w_txt = f" ({item['weight_pct']}% de tu cartera)" if item["weight_pct"] > 0 else ""
+            highlights.append(
+                {
+                    "type": item["sentiment"],
+                    "symbol": item["symbol"],
+                    "text": f"Seguimiento en {item['symbol']}{w_txt}: \"{item['title']}\" ({item['publisher']}).",
+                }
+            )
+            if len(highlights) >= 4:
+                break
+
+    return JSONResponse(
+        {
+            "updated_at": datetime.now().strftime("%d/%m/%Y %H:%M"),
+            "tone": tone,
+            "summary_headline": headline,
+            "highlights": highlights,
+            "counts": {
+                "total": len(all_items),
+                "positive": pos_total,
+                "negative": neg_total,
+                "neutral": neu_total,
+                "covered_assets": len(covered),
+            },
+            "covered_symbols": covered,
+            "items": all_items[:24],
+        }
+    )
 
 
 @app.get("/api/stocks/quote/{symbol}")
@@ -2479,11 +3441,19 @@ async def compare_stocks(req: CompareRequest):
     def port_var(w):
         return float(np.dot(w.T, np.dot(cov, w)))
 
-    res_sharpe = sco.minimize(neg_sharpe, init_w, method="SLSQP", bounds=bounds, constraints=cons)
-    res_minvol = sco.minimize(port_var, init_w, method="SLSQP", bounds=bounds, constraints=cons)
-
-    w_sharpe = res_sharpe.x if res_sharpe.success else init_w
-    w_minvol = res_minvol.x if res_minvol.success else init_w
+    if sco is not None:
+        res_sharpe = sco.minimize(neg_sharpe, init_w, method="SLSQP", bounds=bounds, constraints=cons)
+        res_minvol = sco.minimize(port_var, init_w, method="SLSQP", bounds=bounds, constraints=cons)
+        w_sharpe = res_sharpe.x if res_sharpe.success else init_w
+        w_minvol = res_minvol.x if res_minvol.success else init_w
+    else:
+        rng = np.random.default_rng(42)
+        candidates_w = np.vstack([init_w, np.eye(n), rng.dirichlet(np.ones(n), size=3000)])
+        rets = candidates_w @ mu
+        vols = np.sqrt(np.einsum("ij,jk,ik->i", candidates_w, cov, candidates_w))
+        sharpes = (rets - rf) / np.maximum(vols, 1e-6)
+        w_sharpe = candidates_w[int(np.argmax(sharpes))]
+        w_minvol = candidates_w[int(np.argmin(vols))]
 
     stats = []
     for i, sym in enumerate(syms):

@@ -12,6 +12,7 @@ __pycache__/
 .playwright-mcp/
 .impeccable/
 .git_openbb_backup/
+.vercel/
 
 # Environment variables & secrets
 .env
