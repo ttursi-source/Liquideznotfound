@@ -2095,6 +2095,104 @@
       border-block-start: 1px solid var(--border);
       margin-block-start: auto;
     }
+
+    /* Accessible Skeleton Loaders (surface-derived oklab tones + synchronized shimmer) */
+    .skel-scope {
+      --skeleton-tone: color-mix(in oklab, var(--bg-1) 80%, var(--text-0));
+      --skeleton-highlight: color-mix(in oklab, var(--bg-1) 64%, var(--text-0));
+    }
+
+    .skel-bar,
+    .skel-block {
+      display: block;
+      background-color: var(--skeleton-tone);
+      border-radius: 4px;
+      user-select: none;
+    }
+
+    .skel-bar {
+      block-size: 12px;
+    }
+
+    .skel-bar.h-lg { block-size: 20px; }
+    .skel-bar.h-xl { block-size: 28px; }
+    .skel-bar.h-sm { block-size: 9px; }
+
+    .skel-block {
+      border-radius: 6px;
+    }
+
+    @keyframes skel-sweep {
+      0% { background-position: 180% 0; }
+      100% { background-position: -80% 0; }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .skel-bar,
+      .skel-block {
+        background-image: linear-gradient(
+          110deg,
+          transparent 28%,
+          var(--skeleton-highlight) 50%,
+          transparent 72%
+        );
+        background-size: 220% 100%;
+        background-attachment: fixed;
+        animation: skel-sweep 1.6s linear infinite;
+      }
+    }
+
+    @media (forced-colors: active) {
+      .skel-scope {
+        --skeleton-tone: GrayText;
+        --skeleton-highlight: GrayText;
+      }
+      .skel-bar,
+      .skel-block {
+        forced-color-adjust: none;
+        background-image: none;
+        animation: none;
+      }
+    }
+
+    .stock-skeleton-shell {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 12px 14px;
+    }
+
+    .stock-skeleton-shell[hidden] {
+      display: none;
+    }
+
+    .stock-skeleton-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+    }
+
+    .stock-skeleton-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(260px, 0.85fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 960px) {
+      .stock-skeleton-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .is-chart-loading #stock-chart-svg {
+      opacity: 0.35;
+      transition: opacity 0.15s ease;
+    }
   </style>
 </head>
 <body>
@@ -2167,10 +2265,70 @@
           <button type="button" class="btn-map" id="btn-refresh-home-news" style="padding: 2px 8px; font-size: 10.5px;">Actualizar Titulares</button>
         </div>
         <div class="box-body">
-          <div id="home-top-news-showcase" class="top-stories-showcase">
-            <p style="color: var(--cyan); font-size: 12px;">Cargando artículos más importantes y fotografías de mercado...</p>
+          <div id="home-top-news-showcase" class="top-stories-showcase skel-scope" aria-busy="true">
+            <article class="terminal-box" style="padding:12px; display:flex; flex-direction:column; gap:10px;" aria-hidden="true">
+              <span class="skel-block" style="inline-size:100%; block-size:150px;"></span>
+              <span class="skel-bar h-lg" style="inline-size:84%;"></span>
+              <span class="skel-bar" style="inline-size:66%;"></span>
+              <span class="skel-bar h-sm" style="inline-size:38%;"></span>
+            </article>
+            <article class="terminal-box" style="padding:12px; display:flex; flex-direction:column; gap:10px;" aria-hidden="true">
+              <span class="skel-block" style="inline-size:100%; block-size:150px;"></span>
+              <span class="skel-bar h-lg" style="inline-size:78%;"></span>
+              <span class="skel-bar" style="inline-size:60%;"></span>
+              <span class="skel-bar h-sm" style="inline-size:34%;"></span>
+            </article>
+            <article class="terminal-box" style="padding:12px; display:flex; flex-direction:column; gap:10px;" aria-hidden="true">
+              <span class="skel-block" style="inline-size:100%; block-size:150px;"></span>
+              <span class="skel-bar h-lg" style="inline-size:88%;"></span>
+              <span class="skel-bar" style="inline-size:55%;"></span>
+              <span class="skel-bar h-sm" style="inline-size:40%;"></span>
+            </article>
           </div>
           <div id="home-more-news-grid" class="news-grid" style="margin-block-start: 12px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="stock-loading-skeleton" class="stock-skeleton-shell skel-scope" aria-busy="true" aria-hidden="true" inert hidden>
+      <div class="stock-skeleton-banner">
+        <div style="display:flex; flex-direction:column; gap:8px; min-inline-size:220px;">
+          <div style="display:flex; gap:8px; align-items:center;">
+            <span class="skel-bar h-xl" style="inline-size:88px;"></span>
+            <span class="skel-bar h-lg" style="inline-size:190px;"></span>
+            <span class="skel-bar" style="inline-size:64px;"></span>
+          </div>
+          <span class="skel-bar h-sm" style="inline-size:160px;"></span>
+        </div>
+        <div style="display:flex; gap:14px; align-items:center;">
+          <span class="skel-bar h-xl" style="inline-size:130px;"></span>
+          <span class="skel-bar h-lg" style="inline-size:86px;"></span>
+        </div>
+      </div>
+      <div class="stock-skeleton-grid">
+        <div class="terminal-box" style="padding:14px; display:flex; flex-direction:column; gap:12px;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <span class="skel-bar" style="inline-size:38px; block-size:24px;"></span>
+            <span class="skel-bar" style="inline-size:38px; block-size:24px;"></span>
+            <span class="skel-bar" style="inline-size:38px; block-size:24px;"></span>
+            <span class="skel-bar" style="inline-size:38px; block-size:24px;"></span>
+            <span class="skel-bar" style="inline-size:38px; block-size:24px;"></span>
+          </div>
+          <span class="skel-block" style="inline-size:100%; block-size:285px;"></span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div class="terminal-box" style="padding:14px; display:grid; grid-template-columns:repeat(2, 1fr); gap:10px;">
+            <span class="skel-block" style="block-size:62px;"></span>
+            <span class="skel-block" style="block-size:62px;"></span>
+            <span class="skel-block" style="block-size:62px;"></span>
+            <span class="skel-block" style="block-size:62px;"></span>
+          </div>
+          <div class="terminal-box" style="padding:14px; display:flex; flex-direction:column; gap:10px;">
+            <span class="skel-bar h-lg" style="inline-size:62%;"></span>
+            <span class="skel-bar" style="inline-size:94%;"></span>
+            <span class="skel-bar" style="inline-size:86%;"></span>
+            <span class="skel-bar" style="inline-size:74%;"></span>
+          </div>
         </div>
       </div>
     </section>
@@ -2960,6 +3118,8 @@
       sugEl.hidden = true;
       invEl.hidden = true;
       smEl.hidden = true;
+      const skelEl = document.getElementById('stock-loading-skeleton');
+      if (skelEl) skelEl.hidden = true;
 
       if (viewName === 'smart-money') {
         smBtn.setAttribute('aria-current', 'page');
@@ -3020,28 +3180,100 @@
       document.getElementById('cart-count').textContent = String(cartItems.length);
     }
 
+    let lastSearchStatusMsg = '';
+    function announceStatus(el, msg) {
+      if (!el) return;
+      if (msg && msg === lastSearchStatusMsg) msg += '\u00A0';
+      lastSearchStatusMsg = msg;
+      el.textContent = msg;
+    }
+
+    function buildInvTableSkeletonRows(count = 10) {
+      return Array.from({ length: count }, () => `
+        <tr class="skel-scope" aria-hidden="true">
+          <th><span class="skel-bar" style="inline-size:68px;"></span></th>
+          <td><span class="skel-bar" style="inline-size:76%;"></span><span class="skel-bar h-sm" style="inline-size:48%; margin-block-start:5px;"></span></td>
+          <td><span class="skel-bar" style="inline-size:90px;"></span></td>
+          <td><span class="skel-bar" style="inline-size:38px;"></span></td>
+          <td><span class="skel-bar" style="inline-size:102px;"></span></td>
+          <td><span class="skel-bar" style="inline-size:72px;"></span></td>
+          <td><span class="skel-bar" style="inline-size:120px; block-size:20px;"></span></td>
+        </tr>
+      `).join('');
+    }
+
+    function buildSugCardsSkeleton(count = 6) {
+      return Array.from({ length: count }, () => `
+        <article class="sug-card skel-scope" aria-hidden="true">
+          <div style="display:flex; justify-content:space-between; gap:10px;">
+            <div style="display:flex; flex-direction:column; gap:6px; flex:1;">
+              <span class="skel-bar h-lg" style="inline-size:52%;"></span>
+              <span class="skel-bar" style="inline-size:74%;"></span>
+              <span class="skel-bar h-sm" style="inline-size:40%;"></span>
+            </div>
+            <span class="skel-block" style="inline-size:96px; block-size:28px;"></span>
+          </div>
+          <div class="sug-metrics-strip">
+            <span class="skel-block" style="block-size:56px;"></span>
+            <span class="skel-block" style="block-size:56px;"></span>
+            <span class="skel-block" style="block-size:56px;"></span>
+            <span class="skel-block" style="block-size:56px;"></span>
+          </div>
+          <span class="skel-block" style="inline-size:100%; block-size:36px;"></span>
+          <div style="display:flex; flex-direction:column; gap:7px;">
+            <span class="skel-bar" style="inline-size:94%;"></span>
+            <span class="skel-bar" style="inline-size:88%;"></span>
+            <span class="skel-bar" style="inline-size:76%;"></span>
+          </div>
+          <span class="skel-block" style="inline-size:100%; block-size:30px;"></span>
+        </article>
+      `).join('');
+    }
+
     async function loadLiveStock(symbolOrQuery) {
       const clean = symbolOrQuery.trim();
       if (!clean) return;
       const errBox = document.getElementById('search-error');
       const statusBox = document.getElementById('search-status');
+      const skelEl = document.getElementById('stock-loading-skeleton');
+      const emptyEl = document.getElementById('empty-view');
+      const stockEl = document.getElementById('stock-workspace');
+      const sugEl = document.getElementById('iol-suggestions-view');
+      const invEl = document.getElementById('investing-catalog-view');
+      const smEl = document.getElementById('smart-money-view');
+
       errBox.hidden = true;
       document.getElementById('add-cart-feedback').textContent = '';
-      statusBox.textContent = `Cargando ${clean}...`;
+      announceStatus(statusBox, `Cargando ${clean}...`);
+
+      // Immediately show full stock workspace skeleton (zero blank wait!)
+      emptyEl.hidden = true;
+      stockEl.hidden = true;
+      sugEl.hidden = true;
+      invEl.hidden = true;
+      smEl.hidden = true;
+      skelEl.hidden = false;
 
       try {
         const res = await fetch(`/api/stocks/quote/${encodeURIComponent(clean)}`);
         if (!res.ok) {
+          skelEl.hidden = true;
+          switchPrimaryView(activePrimaryView || 'stock');
           const err = await res.json().catch(() => ({}));
           errBox.textContent = err.error || `No se encontró "${clean}".`;
           errBox.hidden = false;
-          statusBox.textContent = errBox.textContent;
+          announceStatus(statusBox, errBox.textContent);
           return;
         }
         const data = await res.json();
         const q = data.quote;
-        if (!q) return;
+        if (!q) {
+          skelEl.hidden = true;
+          switchPrimaryView(activePrimaryView || 'stock');
+          return;
+        }
 
+        skelEl.hidden = true;
         currentQuote = q;
         activePeriod = '1A';
         setPeriodButtonsState('1A');
@@ -3054,8 +3286,10 @@
         renderNews(q);
         loadStockCorrelations(q.symbol, activeCorrPeriod);
         selectTab(document.getElementById('tab-quote'));
-        statusBox.textContent = `${q.symbol} cargado`;
+        announceStatus(statusBox, '');
       } catch {
+        skelEl.hidden = true;
+        switchPrimaryView(activePrimaryView || 'stock');
         errBox.textContent = 'Error consultando el mercado.';
         errBox.hidden = false;
       }
@@ -3064,7 +3298,10 @@
     async function loadPeriodHistory(periodCode, start = null, end = null) {
       if (!currentQuote) return;
       const errBox = document.getElementById('search-error');
+      const panelQuote = document.getElementById('panel-quote');
       errBox.hidden = true;
+      panelQuote?.classList.add('is-chart-loading');
+      panelQuote?.setAttribute('aria-busy', 'true');
       const params = start && end
         ? `start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`
         : `period=${encodeURIComponent(periodCode)}`;
@@ -3087,6 +3324,9 @@
       } catch {
         errBox.textContent = 'Error cargando el período.';
         errBox.hidden = false;
+      } finally {
+        panelQuote?.classList.remove('is-chart-loading');
+        panelQuote?.removeAttribute('aria-busy');
       }
     }
 
@@ -3585,6 +3825,7 @@
         const rest = items.slice(3, 9);
 
         if (homeShowcase) {
+          homeShowcase.removeAttribute('aria-busy');
           homeShowcase.innerHTML = buildTopStoriesShowcaseHtml(topThree);
           applyHasFallback(homeShowcase);
         }
@@ -5150,7 +5391,9 @@
 
     async function fetchInvestingPage() {
       const tbody = document.getElementById('inv-stocks-tbody');
-      tbody.innerHTML = '<tr><td colspan="7" style="color:var(--cyan); padding:14px;">Consultando catálogo global de Investing.com...</td></tr>';
+      const tableEl = document.getElementById('inv-stocks-table');
+      tableEl?.setAttribute('aria-busy', 'true');
+      tbody.innerHTML = buildInvTableSkeletonRows(10);
       const qs = new URLSearchParams({
         q: invState.q,
         country: invState.country,
@@ -5184,7 +5427,9 @@
         document.getElementById('btn-inv-last').disabled = invState.page >= invState.totalPages;
         document.getElementById('inv-table-status').textContent =
           `${invState.total} acciones encontradas, página ${invState.page} de ${invState.totalPages}`;
+        tableEl?.removeAttribute('aria-busy');
       } catch {
+        tableEl?.removeAttribute('aria-busy');
         tbody.innerHTML = '<tr><td colspan="7" class="down" style="padding:14px;">Error cargando el catálogo de Investing.com.</td></tr>';
       }
     }
@@ -5475,7 +5720,8 @@
       const container = document.getElementById('sug-cards-container');
       const refreshBtn = document.getElementById('btn-sug-refresh');
       if (refreshBtn) { refreshBtn.disabled = true; refreshBtn.textContent = 'Escaneando IOL...'; }
-      container.innerHTML = '<p style="color:var(--cyan); font-size:12px;">Escaneando cotizaciones en vivo, consensos de analistas, valuaciones y RSI(14) de acciones en IOL...</p>';
+      container.setAttribute('aria-busy', 'true');
+      container.innerHTML = buildSugCardsSkeleton(6);
 
       const qs = new URLSearchParams({
         category: sugState.category,
@@ -5506,6 +5752,7 @@
         container.innerHTML = '<p class="down" style="font-size:12px;">Error consultando sugerencias de IOL en vivo. Intentá recalcular nuevamente.</p>';
       } finally {
         sugState.loading = false;
+        container.removeAttribute('aria-busy');
         if (refreshBtn) { refreshBtn.disabled = false; refreshBtn.textContent = 'Recalcular en Vivo'; }
       }
     }

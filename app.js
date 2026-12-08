@@ -1418,6 +1418,25 @@ function renderPortfolioDigest() {
 
 async function loadPortfolioNewsDigest() {
   if (!window.location.protocol.startsWith("http")) return;
+  const grid = document.querySelector("#digest-news-grid");
+  const hlList = document.querySelector("#digest-highlights");
+  if (grid) {
+    grid.setAttribute("aria-busy", "true");
+    grid.innerHTML = Array.from({ length: 3 }, () => `
+      <article class="digest-card skel-scope" aria-hidden="true">
+        <div style="display:flex; justify-content:space-between; gap:8px;">
+          <span class="skel-bar" style="inline-size:96px; block-size:20px;"></span>
+          <span class="skel-bar" style="inline-size:84px; block-size:20px;"></span>
+        </div>
+        <span class="skel-bar h-lg" style="inline-size:92%;"></span>
+        <span class="skel-bar" style="inline-size:76%;"></span>
+        <span class="skel-bar h-sm" style="inline-size:52%;"></span>
+      </article>
+    `).join("");
+  }
+  if (hlList && !digestState.data) {
+    hlList.innerHTML = '<li class="skel-scope" aria-hidden="true" style="list-style:none;"><span class="skel-bar" style="inline-size:86%;"></span></li><li class="skel-scope" aria-hidden="true" style="list-style:none;"><span class="skel-bar" style="inline-size:74%;"></span></li>';
+  }
   const totalVal = sumValue(assets) || 1;
   const payloadAssets = assets.map((a) => ({
     symbol: a.name,
@@ -1435,7 +1454,10 @@ async function loadPortfolioNewsDigest() {
     digestState.data = await res.json();
     digestState.filter = "all";
     renderPortfolioDigest();
-  } catch {}
+  } catch {
+  } finally {
+    if (grid) grid.removeAttribute("aria-busy");
+  }
 }
 
 // Event bindings for IOL Login (MCP OAuth + Classic REST), Logout, Orders, Crypto & Digest
