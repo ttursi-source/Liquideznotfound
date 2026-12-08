@@ -65,11 +65,16 @@ def bbands(close: pd.Series, length: int = 20, std: float = 2.0) -> pd.DataFrame
     sd = close.rolling(window=length, min_periods=length).std(ddof=0)
     lower = mid - std * sd
     upper = mid + std * sd
+    span = (upper - lower).replace(0.0, np.nan)
+    bandwidth = 100.0 * span / mid.replace(0.0, np.nan)
+    percent_b = ((close - lower) / span).fillna(0.5)
     return pd.DataFrame(
         {
             f"BBL_{length}_{std}": lower,
             f"BBM_{length}_{std}": mid,
             f"BBU_{length}_{std}": upper,
+            f"BBB_{length}_{std}": bandwidth,
+            f"BBP_{length}_{std}": percent_b,
         },
         index=close.index,
     )
