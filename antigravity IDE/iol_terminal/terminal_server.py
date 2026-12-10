@@ -3783,6 +3783,186 @@ async def simulate_portfolio(req: PortfolioSimulateRequest):
     )
 
 
+# ═══════════════════════════════════════════════════════════════════════════
+# ARGENTINA MACRO (DolarAPI + ArgentinaDatos), BYMA OPEN DATA, SEC EDGAR,
+# WORLDMONITOR, TRADINGAGENTS, DEXTER RESEARCH & QUANTSTATS / GHOSTFOLIO
+# ═══════════════════════════════════════════════════════════════════════════
+import argentina_byma
+import sec_edgar
+import world_monitor
+import ai_agents
+import quant_analytics
+
+
+class DexterResearchRequest(BaseModel):
+    symbol: str
+    question: str = ""
+
+
+class QuantStatsHolding(BaseModel):
+    symbol: str
+    value: float = 0.0
+    asset_class: str = "Acciones"
+    currency: str = "USD"
+
+
+class QuantStatsRequest(BaseModel):
+    holdings: List[QuantStatsHolding] = []
+    benchmark: str = "^GSPC"
+    period: str = "1y"
+
+
+@app.get("/api/argentina/macro")
+async def api_argentina_macro(refresh: bool = Query(default=False)):
+    try:
+        data = await argentina_byma.get_argentina_macro(force_refresh=refresh)
+        return JSONResponse(data)
+    except Exception as exc:
+        return JSONResponse({"error": f"Error consultando macro Argentina: {exc}"}, status_code=502)
+
+
+@app.get("/api/byma/panel")
+async def api_byma_panel(
+    panel: str = Query(default="public-bonds", max_length=32),
+    limit: int = Query(default=80, ge=5, le=250),
+    search: str = Query(default="", max_length=40),
+    refresh: bool = Query(default=False),
+):
+    try:
+        data = await argentina_byma.get_byma_panel(panel=panel, limit=limit, search=search, force_refresh=refresh)
+        return JSONResponse(data)
+    except Exception as exc:
+        return JSONResponse({"error": f"Error consultando BYMA Open Data ({panel}): {exc}"}, status_code=502)
+
+
+@app.get("/api/sec/filings/{symbol}")
+async def api_sec_filings(symbol: str):
+    try:
+        data = await sec_edgar.get_sec_company_filings(symbol)
+        return JSONResponse(data)
+    except Exception as exc:
+        return JSONResponse({"error": f"Error consultando SEC EDGAR para {symbol}: {exc}"}, status_code=502)
+
+
+@app.get("/api/world/monitor")
+async def api_world_monitor(refresh: bool = Query(default=False)):
+    try:
+        data = await world_monitor.get_world_monitor(force_refresh=refresh)
+        return JSONResponse(data)
+    except Exception as exc:
+        return JSONResponse({"error": f"Error consultando WorldMonitor: {exc}"}, status_code=502)
+
+
+def _normalize_stock_ctx_for_ai(bundle: Dict[str, Any]) -> Dict[str, Any]:
+    ind = bundle.get("indicators") or {}
+    fund = bundle.get("fundamentals") or {}
+    return {
+        "quote": {
+            "symbol": bundle.get("symbol"),
+            "name": bundle.get("name"),
+            "price": bundle.get("price"),
+            "currency": bundle.get("currency"),
+            "change_pct": bundle.get("change_pct"),
+            "market_cap": fund.get("market_cap") or bundle.get("market_cap"),
+            "fifty_two_week_high": bundle.get("high_52w"),
+            "fifty_two_week_low": bundle.get("low_52w"),
+        },
+        "fundamentals": fund,
+        "technicals": {
+            "rsi_14": ind.get("rsi_14"),
+            "macd": ind.get("macd"),
+            "macd_signal": ind.get("macd_signal"),
+            "sma_50": ind.get("ema_50"),
+            "sma_200": ind.get("sma_200"),
+            "volatility_30d_pct": (bundle.get("history") or {}).get("volatility_pct"),
+        },
+        "news": bundle.get("news") or [],
+    }
+
+
+@app.get("/api/ai/trading-agents/{symbol}")
+async def api_trading_agents(symbol: str):
+    bundle, sec_data = await asyncio.gather(
+        fetch_live_stock_bundle(symbol),
+        sec_edgar.get_sec_company_filings(symbol),
+        return_exceptions=True,
+    )
+    if isinstance(bundle, Exception) or not bundle:
+        return JSONResponse({"error": f"No se encontró información en vivo para '{symbol}'."}, status_code=404)
+    sec_ctx = sec_data if isinstance(sec_data, dict) else None
+    stock_ctx = _normalize_stock_ctx_for_ai(bundle)
+    result = await ai_agents.run_trading_agents(bundle.get("symbol") or symbol.upper(), stock_ctx, sec_ctx)
+    return JSONResponse(result)
+
+
+@app.post("/api/ai/dexter")
+async def api_dexter_research(req: DexterResearchRequest):
+    sym = (req.symbol or "").strip()
+    if not sym:
+        return JSONResponse({"error": "Indicá un ticker para investigar."}, status_code=400)
+    bundle, sec_data, arg_data = await asyncio.gather(
+        fetch_live_stock_bundle(sym),
+        sec_edgar.get_sec_company_filings(sym),
+        argentina_byma.get_argentina_macro(force_refresh=False),
+        return_exceptions=True,
+    )
+    if isinstance(bundle, Exception) or not bundle:
+        return JSONResponse({"error": f"No se encontró '{sym}' para investigar."}, status_code=404)
+    sec_ctx = sec_data if isinstance(sec_data, dict) else None
+    arg_ctx = arg_data if isinstance(arg_data, dict) else None
+    stock_ctx = _normalize_stock_ctx_for_ai(bundle)
+    result = await ai_agents.run_dexter_research(
+        bundle.get("symbol") or sym.upper(),
+        req.question,
+        stock_ctx,
+        sec_ctx,
+        arg_ctx,
+    )
+    return JSONResponse(result)
+
+
+@app.post("/api/portfolio/quantstats")
+async def api_portfolio_quantstats(request: Request, req: QuantStatsRequest):
+    holdings_list = [h.model_dump() for h in req.holdings if h.value > 0]
+    if not holdings_list:
+        # Try extracting directly from active IOL session if connected
+        mcp_cli, rest_cli = _get_request_iol_clients(request)
+        if mcp_cli.is_connected or rest_cli.is_connected:
+            try:
+                dolar = await fetch_dolar_rates()
+                ccl = float(dolar.get("ccl") or 1200.0)
+                port = await (mcp_cli.get_portfolio_and_balances(ccl) if mcp_cli.is_connected else rest_cli.get_portfolio_and_balances(ccl))
+                for p in port.get("activos") or []:
+                    val = float(p.get("valorizado_ars") or p.get("valorizado") or 0.0)
+                    if val > 0:
+                        holdings_list.append(
+                            {
+                                "symbol": str(p.get("simbolo") or ""),
+                                "value": val,
+                                "asset_class": str(p.get("clase") or p.get("tipo") or "Acciones"),
+                                "currency": str(p.get("moneda") or "ARS"),
+                            }
+                        )
+            except Exception:
+                pass
+
+    try:
+        arg_macro = await argentina_byma.get_argentina_macro(force_refresh=False)
+    except Exception:
+        arg_macro = None
+
+    try:
+        data = await quant_analytics.compute_portfolio_quantstats(
+            holdings=holdings_list,
+            benchmark=req.benchmark,
+            period=req.period,
+            arg_macro=arg_macro,
+        )
+        return JSONResponse(data)
+    except Exception as exc:
+        return JSONResponse({"error": f"Error calculando QuantStats: {exc}"}, status_code=502)
+
+
 if __name__ == "__main__":
     import uvicorn
 

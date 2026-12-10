@@ -1,0 +1,547 @@
+"""
+Multi-Agent Financial Debate (TradingAgents) & Deep Autonomous Research (Dexter).
+Inspired by:
+  - TauricResearch/TradingAgents (Fundamental, Technical, News/Sentiment, Bull vs. Bear, Risk Manager)
+  - virattt/dexter (Plan -> Gather -> Verify -> Synthesize autonomous research trace)
+
+Uses Google Gemini 3.8 Flash (`gemini-3.8-flash`) via the official Interactions REST API
+when `GEMINI_API_KEY` is available, with a comprehensive live-data-grounded Quantitative
+Multi-Agent fallback so it always works out-of-the-box on Vercel and locally.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from datetime import datetime
+from typing import Any
+
+import httpx
+
+GEMINI_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
+GEMINI_MODEL_ID = "gemini-3.8-flash"
+GEMINI_API_REVISION = "2026-05-20"
+
+
+def _f(val: Any, default: float = 0.0) -> float:
+    try:
+        if val is None:
+            return default
+        x = float(val)
+        return x if x == x else default
+    except Exception:
+        return default
+
+
+def _fmt_num(val: Any, dec: int = 2, suffix: str = "") -> str:
+    if val is None:
+        return "N/D"
+    try:
+        x = float(val)
+        if x != x:
+            return "N/D"
+        return f"{x:,.{dec}f}{suffix}".replace(",", "X").replace(".", ",").replace("X", ".")
+    except Exception:
+        return "N/D"
+
+
+def _fmt_compact_usd(val: Any) -> str:
+    x = _f(val, 0.0)
+    if x <= 0:
+        return "N/D"
+    if x >= 1e12:
+        return f"USD {x / 1e12:.2f}T"
+    if x >= 1e9:
+        return f"USD {x / 1e9:.2f}B"
+    if x >= 1e6:
+        return f"USD {x / 1e6:.1f}M"
+    return f"USD {x:,.0f}"
+
+
+async def _call_gemini_json(prompt: str, api_key: str | None = None) -> dict[str, Any] | None:
+    key = (api_key or os.environ.get("GEMINI_API_KEY") or "").strip()
+    if not key:
+        return None
+    try:
+        async with httpx.AsyncClient(timeout=24.0) as client:
+            r = await client.post(
+                GEMINI_INTERACTIONS_URL,
+                headers={
+                    "x-goog-api-key": key,
+                    "Content-Type": "application/json",
+                    "Api-Revision": GEMINI_API_REVISION,
+                },
+                json={
+                    "model": GEMINI_MODEL_ID,
+                    "input": prompt,
+                },
+            )
+            if r.status_code != 200:
+                return None
+            data = r.json()
+            text_parts: list[str] = []
+            for step in data.get("steps", []):
+                if step.get("type") == "model_output":
+                    for part in step.get("content", []):
+                        if part.get("type") == "text" and part.get("text"):
+                            text_parts.append(part["text"])
+            raw_text = "\n".join(text_parts).strip()
+            if not raw_text:
+                return None
+            # Strip optional ```json fences
+            if raw_text.startswith("```"):
+                raw_text = raw_text.split("\n", 1)[-1]
+                if raw_text.endswith("```"):
+                    raw_text = raw_text[:-3]
+            return json.loads(raw_text.strip())
+    except Exception:
+        return None
+
+
+def _build_quantitative_trading_agents(
+    symbol: str,
+    stock_ctx: dict[str, Any],
+    sec_ctx: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    quote = stock_ctx.get("quote") or {}
+    fund = stock_ctx.get("fundamentals") or {}
+    tech = stock_ctx.get("technicals") or {}
+    news = stock_ctx.get("news") or []
+
+    name = quote.get("name") or symbol
+    price = _f(quote.get("price"))
+    currency = quote.get("currency") or "USD"
+    chg_1d = _f(quote.get("change_pct"))
+    hi_52 = _f(quote.get("fifty_two_week_high") or fund.get("fifty_two_week_high"))
+    lo_52 = _f(quote.get("fifty_two_week_low") or fund.get("fifty_two_week_low"))
+    drawdown_52 = ((price - hi_52) / hi_52) * 100.0 if (price > 0 and hi_52 > 0) else 0.0
+    upside_from_lo = ((price - lo_52) / lo_52) * 100.0 if (price > 0 and lo_52 > 0) else 0.0
+
+    pe = fund.get("pe_ratio") or fund.get("trailing_pe")
+    fpe = fund.get("forward_pe")
+    pb = fund.get("price_to_book")
+    roe = fund.get("roe") or fund.get("return_on_equity")
+    margin = fund.get("profit_margin")
+    rev_growth = fund.get("revenue_growth")
+    debt_eq = fund.get("debt_to_equity")
+    mcap = fund.get("market_cap") or quote.get("market_cap")
+    target_mean = _f(fund.get("target_mean_price"))
+    target_upside = ((target_mean - price) / price) * 100.0 if (target_mean > 0 and price > 0) else None
+    rec_key = str(fund.get("recommendation_key") or "").upper()
+
+    rsi = tech.get("rsi_14")
+    macd = tech.get("macd")
+    macd_sig = tech.get("macd_signal")
+    sma50 = _f(tech.get("sma_50"))
+    sma200 = _f(tech.get("sma_200"))
+    vol_30d = tech.get("volatility_30d_pct")
+
+    # Scores per analyst (-2..+2)
+    fund_score = 0.0
+    fund_points: list[str] = []
+    if pe is not None and _f(pe) > 0:
+        if _f(pe) < 16:
+            fund_score += 1.0
+            fund_points.append(f"Valuación atractiva: P/E trailing de {_fmt_num(pe, 1)}x por debajo del promedio de mercado.")
+        elif _f(pe) > 38:
+            fund_score -= 0.7
+            fund_points.append(f"Múltiplo exigente: P/E trailing de {_fmt_num(pe, 1)}x descuenta alto crecimiento futuro.")
+        else:
+            fund_points.append(f"Múltiplo equilibrado: P/E trailing de {_fmt_num(pe, 1)}x (Forward P/E: {_fmt_num(fpe, 1)}x).")
+    if roe is not None:
+        roe_pct = _f(roe) * 100 if abs(_f(roe)) <= 2.5 else _f(roe)
+        if roe_pct >= 15:
+            fund_score += 0.8
+            fund_points.append(f"Alta rentabilidad sobre capital (ROE {_fmt_num(roe_pct, 1)}%).")
+        elif roe_pct < 5:
+            fund_score -= 0.6
+            fund_points.append(f"Rentabilidad de capital acotada (ROE {_fmt_num(roe_pct, 1)}%).")
+    if rev_growth is not None:
+        rg_pct = _f(rev_growth) * 100 if abs(_f(rev_growth)) <= 2.5 else _f(rev_growth)
+        if rg_pct >= 10:
+            fund_score += 0.7
+            fund_points.append(f"Expansión sólida de ingresos interanuales (+{_fmt_num(rg_pct, 1)}%).")
+        elif rg_pct < 0:
+            fund_score -= 0.8
+            fund_points.append(f"Contracción de ingresos recientes ({_fmt_num(rg_pct, 1)}%).")
+    if debt_eq is not None and _f(debt_eq) > 150:
+        fund_score -= 0.5
+        fund_points.append(f"Apalancamiento elevado (Deuda/Patrimonio de {_fmt_num(debt_eq, 1)}%).")
+    if sec_ctx and sec_ctx.get("found"):
+        ins = sec_ctx.get("insider_summary") or {}
+        if ins.get("buy_count", 0) > 0:
+            fund_score += 0.4
+            fund_points.append(
+                f"SEC Form 4 registra {ins['buy_count']} compras directas de insiders por {_fmt_compact_usd(ins.get('buy_value_usd'))}."
+            )
+        elif ins.get("sell_count", 0) >= 3:
+            fund_score -= 0.2
+            fund_points.append(
+                f"SEC Form 4 muestra {ins['sell_count']} ventas recientes de ejecutivos ({_fmt_compact_usd(ins.get('sell_value_usd'))})."
+            )
+    if not fund_points:
+        fund_points.append(f"Capitalización de {_fmt_compact_usd(mcap)} · Precio actual {currency} {_fmt_num(price, 2)}.")
+
+    # Technical analyst
+    tech_score = 0.0
+    tech_points: list[str] = []
+    if rsi is not None:
+        r_val = _f(rsi)
+        if r_val <= 35:
+            tech_score += 1.0
+            tech_points.append(f"RSI(14) en {_fmt_num(r_val, 1)}: zona de sobreventa con potencial rebote táctico.")
+        elif r_val >= 70:
+            tech_score -= 0.8
+            tech_points.append(f"RSI(14) en {_fmt_num(r_val, 1)}: sobrecompra de corto plazo, riesgo de toma de ganancias.")
+        else:
+            tech_points.append(f"RSI(14) en terreno neutral ({_fmt_num(r_val, 1)}).")
+    if sma50 > 0 and sma200 > 0:
+        if price > sma50 > sma200:
+            tech_score += 0.9
+            tech_points.append(f"Estructura alcista confirmada (Precio > SMA50 {_fmt_num(sma50, 2)} > SMA200 {_fmt_num(sma200, 2)}).")
+        elif price < sma50 < sma200:
+            tech_score -= 0.9
+            tech_points.append(f"Tendencia bajista activa (Precio debajo de SMA50 {_fmt_num(sma50, 2)} y SMA200 {_fmt_num(sma200, 2)}).")
+        else:
+            tech_points.append(f"Transición lateral entre SMA50 ({_fmt_num(sma50, 2)}) y SMA200 ({_fmt_num(sma200, 2)}).")
+    if macd is not None and macd_sig is not None:
+        if _f(macd) > _f(macd_sig):
+            tech_score += 0.4
+            tech_points.append("Cruce MACD positivo sobre su línea de señal (momentum comprador).")
+        else:
+            tech_score -= 0.4
+            tech_points.append("MACD debajo de la línea de señal (momentum vendedor vigente).")
+    if drawdown_52 < -15:
+        tech_points.append(f"Cotiza {_fmt_num(drawdown_52, 1)}% por debajo de su máximo de 52 semanas ({_fmt_num(hi_52, 2)}).")
+
+    # News & Sentiment analyst
+    sent_score = 0.0
+    sent_points: list[str] = []
+    if target_upside is not None:
+        if target_upside >= 15:
+            sent_score += 1.0
+            sent_points.append(
+                f"Consenso Wall Street ({rec_key or 'ANALISTAS'}) proyecta precio objetivo {_fmt_num(target_mean, 2)} (+{_fmt_num(target_upside, 1)}% upside)."
+            )
+        elif target_upside <= -5:
+            sent_score -= 0.8
+            sent_points.append(
+                f"Precio actual supera el objetivo de consenso ({_fmt_num(target_mean, 2)}, {_fmt_num(target_upside, 1)}%)."
+            )
+        else:
+            sent_points.append(f"Precio objetivo consenso en {_fmt_num(target_mean, 2)} ({_fmt_num(target_upside, 1)}%).")
+
+    pos_kw = ("beat", "upgrade", "surge", "record", "growth", "profit", "buy", "sube", "record", "ganancia")
+    neg_kw = ("miss", "downgrade", "drop", "lawsuit", "cut", "fall", "loss", "risk", "cae", "perdida", "deuda")
+    pos_n = 0
+    neg_n = 0
+    for art in news[:10]:
+        t_low = str(art.get("title") or "").lower()
+        if any(k in t_low for k in pos_kw):
+            pos_n += 1
+        if any(k in t_low for k in neg_kw):
+            neg_n += 1
+    if news:
+        if pos_n > neg_n:
+            sent_score += 0.5
+            sent_points.append(f"Flujo de {len(news)} titulares recientes con sesgo positivo ({pos_n} catalizadores alcistas vs {neg_n} alertas).")
+        elif neg_n > pos_n:
+            sent_score -= 0.5
+            sent_points.append(f"Flujo de {len(news)} noticias con sesgo defensivo ({neg_n} titulares de cautela vs {pos_n} positivos).")
+        else:
+            sent_points.append(f"Cobertura mediática mixta ({len(news)} noticias recientes sin consenso direccional extremo).")
+    else:
+        sent_points.append(f"Variación diaria de {_fmt_num(chg_1d, 2)}% con flujo informativo acotado.")
+
+    # Bull vs Bear structured debate
+    bull_args: list[str] = []
+    bear_args: list[str] = []
+
+    if target_upside is not None and target_upside > 5:
+        bull_args.append(f"Potencial implícito de +{_fmt_num(target_upside, 1)}% hacia el target medio de analistas ({currency} {_fmt_num(target_mean, 2)}).")
+    if drawdown_52 <= -12:
+        bull_args.append(f"Descuento de {_fmt_num(abs(drawdown_52), 1)}% desde el máximo de 52 semanas mejora la asimetría riesgo/retorno.")
+    if roe is not None and (_f(roe) * 100 if abs(_f(roe)) <= 2.5 else _f(roe)) >= 12:
+        bull_args.append("Generación de retorno sobre capital superior al costo de oportunidad respalda la tesis de calidad.")
+    if rev_growth is not None and (_f(rev_growth) * 100 if abs(_f(rev_growth)) <= 2.5 else _f(rev_growth)) > 5:
+        bull_args.append("Crecimiento orgánico de ingresos sostiene expansión de beneficios operativos.")
+    if rsi is not None and _f(rsi) < 42:
+        bull_args.append(f"Indicador RSI(14) comprimido ({_fmt_num(rsi, 1)}) sugiere agotamiento de presión vendedora.")
+    if not bull_args:
+        bull_args.append(f"Liquidez institucional ({_fmt_compact_usd(mcap)}) y soporte técnico sobre mínimo anual ({_fmt_num(lo_52, 2)}).")
+
+    if pe is not None and _f(pe) > 30:
+        bear_args.append(f"Valuación exigente (P/E {_fmt_num(pe, 1)}x) deja poco margen de error ante desaceleración de márgenes.")
+    if sma200 > 0 and price < sma200:
+        bear_args.append(f"El precio opera por debajo de la SMA200 ({_fmt_num(sma200, 2)}), confirmando presión estructural de oferta.")
+    if debt_eq is not None and _f(debt_eq) > 100:
+        bear_args.append(f"Nivel de endeudamiento (D/E {_fmt_num(debt_eq, 1)}%) eleva sensibilidad a tasas altas.")
+    if upside_from_lo > 45:
+        bear_args.append(f"Acumula +{_fmt_num(upside_from_lo, 1)}% desde el piso de 52 semanas, vulnerable a toma de ganancias.")
+    if neg_n > 0:
+        bear_args.append(f"Titulares recientes ({neg_n} menciones de cautela) pueden amplificar volatilidad en próximos balances.")
+    if not bear_args:
+        bear_args.append("Riesgo macro de tasas, compresión de múltiplos sectoriales y volatilidad de mercado.")
+
+    # Composite conviction & Risk Manager verdict
+    total_score = fund_score * 0.42 + tech_score * 0.30 + sent_score * 0.28
+    conviction = int(round(max(25, min(92, 55 + total_score * 18))))
+    if total_score >= 0.85:
+        verdict = "COMPRA FUERTE"
+        verdict_tone = "up"
+        pos_size = "4% - 6% de cartera (entrada escalonada en 2 tramos)"
+    elif total_score >= 0.30:
+        verdict = "COMPRA"
+        verdict_tone = "up"
+        pos_size = "3% - 4% de cartera"
+    elif total_score >= -0.30:
+        verdict = "MANTENER / ESPERAR"
+        verdict_tone = "neutral"
+        pos_size = "2% - 3% máximo · esperar catalizador o mejor punto de entrada"
+    elif total_score >= -0.85:
+        verdict = "REDUCIR"
+        verdict_tone = "down"
+        pos_size = "Recortar exposición o cubrir con stop ajustado"
+    else:
+        verdict = "VENTA / EVITAR"
+        verdict_tone = "down"
+        pos_size = "0% nueva exposición · priorizar preservación de capital"
+
+    stop_loss = round(price * 0.92, 2) if price > 0 else None
+    take_profit = round(target_mean if target_mean > price * 1.05 else price * 1.16, 2) if price > 0 else None
+
+    return {
+        "symbol": symbol,
+        "name": name,
+        "engine": "TradingAgents Quant Multi-Agent (Datos en Vivo + SEC EDGAR)",
+        "model": GEMINI_MODEL_ID,
+        "generated_at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "verdict": verdict,
+        "verdict_tone": verdict_tone,
+        "conviction_pct": conviction,
+        "risk_plan": {
+            "position_size": pos_size,
+            "stop_loss_ref": f"{currency} {_fmt_num(stop_loss, 2)} (-8%)" if stop_loss else "N/D",
+            "target_ref": f"{currency} {_fmt_num(take_profit, 2)}" if take_profit else "N/D",
+            "volatility_note": f"Volatilidad 30D: {_fmt_num(vol_30d, 1)}%" if vol_30d is not None else "Monitorear volatilidad implícita y calendario de balances.",
+        },
+        "analysts": [
+            {
+                "role": "Analista Fundamental",
+                "bias": "ALCISTA" if fund_score > 0.25 else ("BAJISTA" if fund_score < -0.25 else "NEUTRAL"),
+                "points": fund_points,
+            },
+            {
+                "role": "Analista Técnico",
+                "bias": "ALCISTA" if tech_score > 0.25 else ("BAJISTA" if tech_score < -0.25 else "NEUTRAL"),
+                "points": tech_points,
+            },
+            {
+                "role": "Analista de Noticias y Consenso",
+                "bias": "ALCISTA" if sent_score > 0.25 else ("BAJISTA" if sent_score < -0.25 else "NEUTRAL"),
+                "points": sent_points,
+            },
+        ],
+        "debate": {
+            "bull_thesis": bull_args[:4],
+            "bear_thesis": bear_args[:4],
+            "synthesis": (
+                f"El comité pondera valuación ({_fmt_num(pe, 1)}x P/E), tendencia técnica (RSI {_fmt_num(rsi, 1)}) "
+                f"y consenso de mercado para emitir veredicto **{verdict}** con convicción del {conviction}%."
+            ),
+        },
+    }
+
+
+async def run_trading_agents(
+    symbol: str,
+    stock_ctx: dict[str, Any],
+    sec_ctx: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    base = _build_quantitative_trading_agents(symbol, stock_ctx, sec_ctx)
+    if not os.environ.get("GEMINI_API_KEY"):
+        return base
+
+    prompt = (
+        f"Sos un comité institucional estilo TradingAgents analizando {symbol} ({base['name']}). "
+        f"Usá EXCLUSIVAMENTE estos datos reales en vivo y devolvé JSON estricto con claves: "
+        f"verdict (COMPRA FUERTE|COMPRA|MANTENER|REDUCIR|VENTA), conviction_pct (int 0-100), "
+        f"bull_thesis (array 3 strings concisos en español), bear_thesis (array 3 strings concisos en español), "
+        f"synthesis (string 2 oraciones en español).\n"
+        f"DATOS: {json.dumps({'quote': stock_ctx.get('quote'), 'fundamentals': stock_ctx.get('fundamentals'), 'technicals': stock_ctx.get('technicals'), 'sec_insiders': (sec_ctx or {}).get('insider_summary')}, default=str)[:4500]}"
+    )
+    ai = await _call_gemini_json(prompt)
+    if isinstance(ai, dict) and ai.get("bull_thesis") and ai.get("bear_thesis"):
+        base["engine"] = f"TradingAgents + Gemini ({GEMINI_MODEL_ID})"
+        if ai.get("verdict"):
+            v = str(ai["verdict"]).upper()
+            base["verdict"] = v
+            base["verdict_tone"] = "up" if "COMPRA" in v else ("down" if ("VENTA" in v or "REDUCIR" in v) else "neutral")
+        if isinstance(ai.get("conviction_pct"), (int, float)):
+            base["conviction_pct"] = max(10, min(98, int(ai["conviction_pct"])))
+        base["debate"]["bull_thesis"] = [str(x) for x in ai["bull_thesis"][:4]]
+        base["debate"]["bear_thesis"] = [str(x) for x in ai["bear_thesis"][:4]]
+        if ai.get("synthesis"):
+            base["debate"]["synthesis"] = str(ai["synthesis"])
+    return base
+
+
+async def run_dexter_research(
+    symbol: str,
+    question: str,
+    stock_ctx: dict[str, Any],
+    sec_ctx: dict[str, Any] | None = None,
+    arg_ctx: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    q_clean = (question or "").strip() or f"¿Está barata o cara {symbol} y cuáles son los principales riesgos y catalizadores?"
+    quote = stock_ctx.get("quote") or {}
+    fund = stock_ctx.get("fundamentals") or {}
+    tech = stock_ctx.get("technicals") or {}
+    news = stock_ctx.get("news") or []
+
+    name = quote.get("name") or symbol
+    price = _f(quote.get("price"))
+    currency = quote.get("currency") or "USD"
+    pe = fund.get("pe_ratio") or fund.get("trailing_pe")
+    fpe = fund.get("forward_pe")
+    mcap = fund.get("market_cap") or quote.get("market_cap")
+    target = _f(fund.get("target_mean_price"))
+    upside = ((target - price) / price) * 100.0 if (target > 0 and price > 0) else None
+    hi52 = _f(quote.get("fifty_two_week_high") or fund.get("fifty_two_week_high"))
+    dd52 = ((price - hi52) / hi52) * 100.0 if (price > 0 and hi52 > 0) else None
+    rsi = tech.get("rsi_14")
+
+    # Step-by-step transparent Dexter research plan & verification trace
+    steps: list[dict[str, Any]] = [
+        {
+            "step": 1,
+            "phase": "PLAN",
+            "tool": "dexter.task_planner",
+            "status": "OK",
+            "finding": f"Descomponer consulta sobre {symbol} en 4 ejes: cotización/tendencia, múltiplos fundamentales, filings SEC EDGAR y contexto macro/noticias.",
+        },
+        {
+            "step": 2,
+            "phase": "GATHER",
+            "tool": "market.quote_and_technicals",
+            "status": "OK",
+            "finding": f"{symbol} opera en {currency} {_fmt_num(price, 2)} (Cap: {_fmt_compact_usd(mcap)}, RSI14: {_fmt_num(rsi, 1)}, dist. máx 52s: {_fmt_num(dd52, 1, '%')}).",
+        },
+        {
+            "step": 3,
+            "phase": "GATHER",
+            "tool": "fundamentals.valuation_check",
+            "status": "OK",
+            "finding": f"P/E trailing {_fmt_num(pe, 1)}x · Forward P/E {_fmt_num(fpe, 1)}x · Target consenso {currency} {_fmt_num(target, 2)} ({_fmt_num(upside, 1, '%')}).",
+        },
+    ]
+
+    xbrl_note = "Sin emisor directo en SEC EDGAR (activo local/no-US)."
+    if sec_ctx and sec_ctx.get("found"):
+        revs = (sec_ctx.get("xbrl_financials") or {}).get("revenue") or []
+        nis = (sec_ctx.get("xbrl_financials") or {}).get("net_income") or []
+        ins = sec_ctx.get("insider_summary") or {}
+        if revs:
+            last_rev = revs[-1]
+            prev_rev = revs[-2] if len(revs) >= 2 else None
+            yoy = ((last_rev["val"] - prev_rev["val"]) / prev_rev["val"]) * 100.0 if (prev_rev and prev_rev["val"] > 0) else None
+            xbrl_note = (
+                f"SEC 10-K FY{last_rev['fy']}: Ingresos auditados {_fmt_compact_usd(last_rev['val'])}"
+                + (f" ({yoy:+.1f}% YoY)" if yoy is not None else "")
+                + (f", Resultado Neto {_fmt_compact_usd(nis[-1]['val'])}" if nis else "")
+                + f". Form 4 insiders: {ins.get('buy_count', 0)} compras / {ins.get('sell_count', 0)} ventas."
+            )
+        else:
+            xbrl_note = f"CIK {sec_ctx.get('cik')} verificado en SEC EDGAR con {len(sec_ctx.get('filings') or [])} presentaciones recientes."
+
+    steps.append(
+        {
+            "step": 4,
+            "phase": "VERIFY",
+            "tool": "sec_edgar.xbrl_and_form4",
+            "status": "OK" if (sec_ctx and sec_ctx.get("found")) else "INFO",
+            "finding": xbrl_note,
+        }
+    )
+
+    macro_summary = ""
+    if arg_ctx and arg_ctx.get("summary"):
+        s = arg_ctx["summary"]
+        mep = s.get("mep_venta")
+        ccl = s.get("ccl_venta")
+        rp = (s.get("riesgo_pais") or {}).get("valor")
+        macro_summary = f"Contexto ARG: Dólar MEP ARS {_fmt_num(mep, 0)} · CCL ARS {_fmt_num(ccl, 0)} · Riesgo País {_fmt_num(rp, 0)} bps."
+        steps.append(
+            {
+                "step": 5,
+                "phase": "VERIFY",
+                "tool": "argentina_macro.dolar_and_riesgo",
+                "status": "OK",
+                "finding": macro_summary,
+            }
+        )
+
+    # Structured data verification matrix
+    verified_metrics = [
+        {"metric": "Precio Actual", "value": f"{currency} {_fmt_num(price, 2)}", "source": "Market Live"},
+        {"metric": "Capitalización", "value": _fmt_compact_usd(mcap), "source": "Market Live"},
+        {"metric": "P/E Trailing / Forward", "value": f"{_fmt_num(pe, 1)}x / {_fmt_num(fpe, 1)}x", "source": "Fundamentals"},
+        {"metric": "Target Consenso (12M)", "value": f"{currency} {_fmt_num(target, 2)} ({_fmt_num(upside, 1, '%')})" if target > 0 else "N/D", "source": "Wall Street"},
+        {"metric": "RSI(14) / Dist. Máx 52s", "value": f"{_fmt_num(rsi, 1)} / {_fmt_num(dd52, 1, '%')}", "source": "Technicals"},
+        {"metric": "Filings SEC EDGAR", "value": f"CIK {sec_ctx['cik']}" if (sec_ctx and sec_ctx.get("found")) else "No aplica (No-US)", "source": "SEC EDGAR"},
+    ]
+
+    # Synthesize executive answer
+    valuation_view = (
+        "valuación comprimida frente a su historial" if (pe is not None and _f(pe) < 16)
+        else ("valuación exigente que requiere sostener crecimiento" if (pe is not None and _f(pe) > 32) else "valuación en línea con múltiplos de mercado")
+    )
+    answer_paragraphs = [
+        f"Respecto a tu consulta sobre **{symbol} ({name})** — *\"{q_clean}\"* — el cruce de datos en vivo muestra {valuation_view}, con un precio actual de **{currency} {_fmt_num(price, 2)}** y capitalización de **{_fmt_compact_usd(mcap)}**.",
+        (
+            f"El consenso de analistas ubica el valor objetivo a 12 meses en **{currency} {_fmt_num(target, 2)}** ({_fmt_num(upside, 1, '%')} respecto al precio actual), mientras que técnicamente el RSI(14) se encuentra en **{_fmt_num(rsi, 1)}** y el papel cotiza **{_fmt_num(dd52, 1, '%')}** desde su máximo de 52 semanas."
+            if target > 0
+            else f"A nivel técnico, el RSI(14) marca **{_fmt_num(rsi, 1)}** y la acción opera **{_fmt_num(dd52, 1, '%')}** respecto de su máximo anual."
+        ),
+        f"**Verificación SEC & Datos:** {xbrl_note}" + (f" {macro_summary}" if macro_summary else ""),
+    ]
+
+    if news:
+        answer_paragraphs.append(f"**Catalizador reciente en prensa:** \"{news[0].get('title', '')}\" ({news[0].get('publisher', 'Mercado')}).")
+
+    engine_name = "Dexter Autonomous Research Engine (Verificación Multi-Fuente)"
+    final_answer = "\n\n".join(answer_paragraphs)
+
+    if os.environ.get("GEMINI_API_KEY"):
+        prompt = (
+            f"Sos Dexter, un agente de investigación financiera profunda. Respondé en español claro y directo (3 párrafos cortos, con cifras verificadas) la consulta del usuario.\n"
+            f"CONSULTA: {q_clean}\n"
+            f"ACTIVO: {symbol} ({name})\n"
+            f"DATOS VERIFICADOS: {json.dumps({'metrics': verified_metrics, 'xbrl': xbrl_note, 'macro': macro_summary, 'top_news': [n.get('title') for n in news[:4]]}, ensure_ascii=False)}\n"
+            f"Devolvé JSON estricto con clave 'answer' (string) y 'validation_check' (string breve)."
+        )
+        ai = await _call_gemini_json(prompt)
+        if isinstance(ai, dict) and ai.get("answer"):
+            final_answer = str(ai["answer"])
+            engine_name = f"Dexter Research + Gemini ({GEMINI_MODEL_ID})"
+            if ai.get("validation_check"):
+                steps.append(
+                    {
+                        "step": len(steps) + 1,
+                        "phase": "SYNTHESIZE",
+                        "tool": f"gemini.{GEMINI_MODEL_ID}",
+                        "status": "OK",
+                        "finding": str(ai["validation_check"]),
+                    }
+                )
+
+    return {
+        "symbol": symbol,
+        "name": name,
+        "question": q_clean,
+        "engine": engine_name,
+        "generated_at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "steps": steps,
+        "verified_metrics": verified_metrics,
+        "answer": final_answer,
+    }

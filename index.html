@@ -7,8 +7,8 @@
     <meta name="description" content="Demo local de análisis de cartera con datos sintéticos.">
     <title>HACKIOL · Visualizador de cartera</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="stylesheet" href="styles.css?v=5">
-    <script src="app.js?v=5" defer></script>
+    <link rel="stylesheet" href="styles.css?v=6">
+    <script src="app.js?v=6" defer></script>
   </head>
   <body>
     <!--
@@ -61,6 +61,10 @@
           <a class="nav-link" href="#montecarlo">
             <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 16.5h14M4 14l3-4 3 2 5-7"/><path d="M12 5h3v3"/></svg>
             <span>Monte Carlo</span>
+          </a>
+          <a class="nav-link" href="#quantstats">
+            <svg aria-hidden="true" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M7 4v12M13 4v12M3 10h14"/></svg>
+            <span>QuantStats · Salud</span>
           </a>
           <a class="nav-link" href="#asistente">
             <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3.5 4.5h13v9h-7l-4 3v-3h-2z"/><path d="M7 8h6M7 10.5h4"/></svg>
@@ -581,6 +585,79 @@
                 </svg>
                 <div class="mc-percentiles" id="mc-percentiles" aria-live="polite"></div>
                 <p class="mc-disclaimer">Cálculo local con retornos aleatorios y supuestos elegidos por ti. No es pronóstico, garantía ni recomendación financiera.</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="work-section" id="quantstats" aria-labelledby="quantstats-title">
+            <div class="section-heading">
+              <div>
+                <h2 id="quantstats-title">Tear Sheet QuantStats &amp; Salud de Cartera (Ghostfolio)</h2>
+                <p>Métricas institucionales reales sobre tus tenencias (Sharpe, Sortino, Drawdown, mapa de calor mensual) y auditoría de cobertura USD/ARS.</p>
+              </div>
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <select id="qs-benchmark" aria-label="Elegir benchmark" class="qs-select">
+                  <option value="^GSPC" selected>vs S&amp;P 500</option>
+                  <option value="^MERV">vs S&amp;P Merval</option>
+                  <option value="QQQ">vs Nasdaq 100</option>
+                  <option value="EEM">vs Emergentes (EEM)</option>
+                </select>
+                <select id="qs-period" aria-label="Elegir horizonte" class="qs-select">
+                  <option value="6mo">6 Meses</option>
+                  <option value="1y" selected>1 Año</option>
+                  <option value="2y">2 Años</option>
+                </select>
+                <button type="button" class="export-button" id="btn-refresh-quantstats">↻ Calcular Tear Sheet</button>
+              </div>
+            </div>
+
+            <div class="qs-layout">
+              <div class="panel qs-health-panel">
+                <div class="panel-heading">
+                  <div>
+                    <h3>Auditoría de Salud · Estilo Ghostfolio</h3>
+                    <p>Diversificación, cobertura cambiaria USD/CCL y eficiencia riesgo-retorno</p>
+                  </div>
+                  <div class="qs-score-pill" id="qs-health-grade">—</div>
+                </div>
+                <div id="qs-health-body" class="skel-scope">
+                  <p style="font-size:13px; color:var(--slate-600);">Calculando auditoría de cartera...</p>
+                </div>
+              </div>
+
+              <div class="panel qs-metrics-panel">
+                <div class="panel-heading">
+                  <div>
+                    <h3>Métricas Institucionales · QuantStats</h3>
+                    <p id="qs-metrics-sub">Cálculo histórico real sobre activos de tu cartera</p>
+                  </div>
+                </div>
+                <div id="qs-kpi-grid" class="qs-kpi-grid">
+                  <p style="font-size:13px; color:var(--slate-600);">Cargando Tear Sheet...</p>
+                </div>
+                <div class="qs-chart-wrap">
+                  <div class="qs-chart-head">
+                    <strong>Retorno Acumulado vs Benchmark y Drawdown</strong>
+                    <span class="qs-chart-legend">
+                      <i style="background:#2855d9;"></i> Cartera
+                      <i style="background:#94a3b8;"></i> Benchmark
+                      <i style="background:#dc2626;"></i> Drawdown
+                    </span>
+                  </div>
+                  <svg id="qs-equity-svg" class="qs-svg" viewBox="0 0 720 210" role="img" aria-label="Curva de retorno acumulado y drawdown"></svg>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel" style="margin-block-start:14px;">
+              <div class="panel-heading">
+                <div>
+                  <h3>Mapa de Calor de Retornos Mensuales (%)</h3>
+                  <p>Estacionalidad histórica mensual y acumulado anual (YTD)</p>
+                </div>
+              </div>
+              <div id="qs-heatmap-box" class="qs-heatmap-wrap">
+                <p style="font-size:13px; color:var(--slate-600);">Generando matriz mensual...</p>
               </div>
             </div>
           </section>

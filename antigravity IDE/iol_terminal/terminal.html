@@ -2299,6 +2299,247 @@
       opacity: 0.35;
       transition: opacity 0.15s ease;
     }
+
+    /* NEW VIEWS: ARGENTINA & BYMA, WORLDMONITOR, TRADINGAGENTS/DEXTER, SEC EDGAR */
+    .arg-view, .world-view {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .arg-view[hidden], .world-view[hidden] {
+      display: none;
+    }
+
+    .dolar-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+    }
+
+    .dolar-card {
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .dolar-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-1);
+    }
+
+    .dolar-card-prices {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+    }
+
+    .dolar-card-prices small {
+      display: block;
+      font-size: 9px;
+      color: var(--text-2);
+      text-transform: uppercase;
+    }
+
+    .arg-macro-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 960px) {
+      .arg-macro-grid { grid-template-columns: 1fr; }
+    }
+
+    .ipc-bars {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 4px;
+      align-items: end;
+      height: 110px;
+      padding-top: 10px;
+    }
+
+    .ipc-bar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      height: 100%;
+      justify-content: flex-end;
+      font-size: 9px;
+      color: var(--text-2);
+    }
+
+    .ipc-bar-fill {
+      width: 100%;
+      min-height: 4px;
+      background: linear-gradient(180deg, var(--accent), rgba(255, 160, 0, 0.35));
+      border-radius: 2px 2px 0 0;
+    }
+
+    .implied-fx-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-block-end: 10px;
+    }
+
+    .implied-fx-pill {
+      background: rgba(0, 212, 255, 0.08);
+      border: 1px solid rgba(0, 212, 255, 0.3);
+      padding: 5px 9px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+    }
+
+    /* WORLDMONITOR */
+    .wm-macro-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 8px;
+    }
+
+    .wm-asset-card {
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text-0);
+      font-family: inherit;
+      transition: border-color 0.12s ease;
+    }
+
+    .wm-asset-card:hover { border-color: var(--cyan); }
+
+    .wm-main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 1050px) {
+      .wm-main-grid { grid-template-columns: 1fr; }
+    }
+
+    .wm-map-svg {
+      width: 100%;
+      height: auto;
+      background: radial-gradient(circle at 50% 45%, #0c1626 0%, #050911 100%);
+      border: 1px solid var(--border);
+      display: block;
+    }
+
+    .wm-hotspot-node { cursor: pointer; }
+    .wm-hotspot-node:hover circle { filter: brightness(1.25); }
+
+    .wm-badge {
+      display: inline-block;
+      padding: 1px 6px;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      border-radius: 2px;
+    }
+    .wm-badge.CRITICAL { background: rgba(255, 77, 77, 0.2); color: #ff6b6b; border: 1px solid rgba(255, 77, 77, 0.5); }
+    .wm-badge.ELEVATED { background: rgba(255, 160, 0, 0.2); color: #ffb74d; border: 1px solid rgba(255, 160, 0, 0.5); }
+    .wm-badge.MONITOR { background: rgba(0, 212, 255, 0.14); color: #4dd0e1; border: 1px solid rgba(0, 212, 255, 0.4); }
+
+    /* TRADINGAGENTS & DEXTER */
+    .ai-verdict-banner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      margin-block-end: 12px;
+    }
+
+    .ai-debate-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-block-end: 12px;
+    }
+
+    @media (max-width: 820px) {
+      .ai-debate-grid { grid-template-columns: 1fr; }
+    }
+
+    .ai-debate-col {
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      padding: 11px 13px;
+    }
+
+    .ai-debate-col.bull { border-top: 3px solid var(--up); }
+    .ai-debate-col.bear { border-top: 3px solid var(--down); }
+
+    .ai-debate-col ul {
+      margin: 8px 0 0 16px;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .ai-analysts-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 900px) {
+      .ai-analysts-grid { grid-template-columns: 1fr; }
+    }
+
+    .dexter-trace {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-block: 10px;
+    }
+
+    .dexter-step {
+      display: grid;
+      grid-template-columns: 74px 175px 1fr;
+      gap: 8px;
+      align-items: baseline;
+      padding: 6px 9px;
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+    }
+
+    @media (max-width: 720px) {
+      .dexter-step { grid-template-columns: 1fr; }
+    }
+
+    .dexter-answer {
+      background: rgba(0, 212, 255, 0.05);
+      border-inline-start: 3px solid var(--cyan);
+      padding: 11px 13px;
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: var(--text-0);
+      white-space: pre-line;
+    }
   </style>
 </head>
 <body>
@@ -2349,6 +2590,12 @@
         Catálogo Investing.com <span class="nav-count-badge" id="nav-inv-badge">45K+</span>
       </button>
       <button type="button" class="primary-tab" id="nav-view-smart-money" data-view="smart-money">Traders, Políticos, CEOs y Bancos</button>
+      <button type="button" class="primary-tab" id="nav-view-argentina" data-view="argentina">
+        Argentina &amp; BYMA <span class="nav-count-badge" style="color:var(--cyan); border-color:rgba(0,212,255,0.45); background:rgba(0,212,255,0.1);">BONOS / DÓLAR</span>
+      </button>
+      <button type="button" class="primary-tab" id="nav-view-world" data-view="world">
+        Radar Global <span class="nav-count-badge" style="color:#ffb74d; border-color:rgba(255,160,0,0.45); background:rgba(255,160,0,0.1);">WORLDMONITOR</span>
+      </button>
     </div>
   </nav>
 
@@ -2362,6 +2609,8 @@
           <button type="button" class="btn-map" id="btn-empty-open-inv">Catálogo Investing.com</button>
           <button type="button" class="btn-map" id="btn-empty-open-map" command="show-modal" commandfor="map-dialog">Abrir Mapa de Índices</button>
           <button type="button" class="btn-cart" id="btn-empty-open-sm">Traders, Políticos, CEOs y Bancos</button>
+          <button type="button" class="btn-map" id="btn-empty-open-arg">Argentina &amp; BYMA</button>
+          <button type="button" class="btn-secondary" id="btn-empty-open-world">Radar Global (WorldMonitor)</button>
         </div>
       </div>
 
@@ -2456,6 +2705,8 @@
       <button type="button" id="tab-corr" data-panel="panel-corr" aria-selected="false">Relaciones (+/-)</button>
       <button type="button" id="tab-inst" data-panel="panel-inst" aria-selected="false">Institucionales y Consenso</button>
       <button type="button" id="tab-fund" data-panel="panel-fund" aria-selected="false">Fundamentales</button>
+      <button type="button" id="tab-ai" data-panel="panel-ai" aria-selected="false">Debate IA &amp; Dexter</button>
+      <button type="button" id="tab-sec" data-panel="panel-sec" aria-selected="false">SEC EDGAR</button>
       <button type="button" id="tab-news" data-panel="panel-news" aria-selected="false">Noticias</button>
     </div>
 
@@ -2647,6 +2898,51 @@
               <div id="news-global-top-box" class="news-grid"></div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: DEBATE IA (TRADINGAGENTS) & DEXTER DEEP RESEARCH -->
+      <div role="tabpanel" id="panel-ai" aria-labelledby="tab-ai" hidden="until-found">
+        <div style="padding: 12px 14px; display:flex; flex-direction:column; gap:12px;">
+          <div class="terminal-box">
+            <div class="box-header">
+              <h2>Comité Multi-Agente · TradingAgents (Debate Bull vs. Bear + Riesgo)</h2>
+              <button type="button" class="btn-secondary" id="btn-refresh-ta-debate" style="padding:2px 9px; font-size:10.5px;">Re-ejecutar Comité</button>
+            </div>
+            <div class="box-body" id="trading-agents-box">
+              <p style="color:var(--cyan); font-size:12px;">Seleccioná esta pestaña con un activo abierto para iniciar el debate multi-agente...</p>
+            </div>
+          </div>
+
+          <div class="terminal-box">
+            <div class="box-header">
+              <h2>Dexter · Investigación Financiera Profunda Autónoma</h2>
+              <span style="color:var(--cyan); font-size:10.5px;">PLAN → GATHER → VERIFY → SYNTHESIZE</span>
+            </div>
+            <div class="box-body">
+              <form id="dexter-form" style="display:flex; gap:8px; flex-wrap:wrap; margin-block-end:8px;">
+                <label for="dexter-question-input" class="visually-hidden">Pregunta financiera para Dexter</label>
+                <input id="dexter-question-input" class="stock-search-input" style="flex:1; min-inline-size:240px; padding:7px 10px; font-size:12px;" type="text" placeholder="Preguntale a Dexter sobre esta acción (ej. ¿Está barata o cara? ¿Qué compran los CEOs en SEC?)" />
+                <button type="submit" class="btn-search" id="btn-run-dexter">Investigar con Dexter</button>
+              </form>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-block-end:10px;">
+                <button type="button" class="tf-btn dexter-preset" data-q="¿Está barata o cara respecto a sus múltiplos y precio objetivo de consenso?">Valuación y target</button>
+                <button type="button" class="tf-btn dexter-preset" data-q="¿Qué riesgos ocultos y señales técnicas muestra hoy?">Riesgos y técnico</button>
+                <button type="button" class="tf-btn dexter-preset" data-q="¿Qué muestran los balances auditados SEC 10-K y las operaciones Form 4 de ejecutivos?">Auditar SEC y CEOs</button>
+                <button type="button" class="tf-btn dexter-preset" data-q="¿Conviene entrar escalonado desde Argentina evaluando dólar MEP/CCL y riesgo país?">Perspectiva inversor ARG</button>
+              </div>
+              <div id="dexter-output-box">
+                <p style="color:var(--text-2); font-size:12px;">Elegí una consulta rápida o escribí tu pregunta para que Dexter verifique cotización, fundamentales, filings SEC EDGAR y macro en vivo.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 6: SEC EDGAR (EDGARTOOLS / FORM 4 / XBRL) -->
+      <div role="tabpanel" id="panel-sec" aria-labelledby="tab-sec" hidden="until-found">
+        <div style="padding: 12px 14px; display:flex; flex-direction:column; gap:12px;" id="sec-edgar-box">
+          <p style="color:var(--cyan); font-size:12px;">Cargando presentaciones oficiales SEC EDGAR (10-K, 10-Q, Form 4, XBRL)...</p>
         </div>
       </div>
     </div>
@@ -2950,6 +3246,122 @@
         </div>
       </div>
     </section>
+
+    <!-- ARGENTINA MACRO (DolarAPI + ArgentinaDatos) & BYMA OPEN DATA -->
+    <section id="argentina-byma-view" class="arg-view" aria-label="Mercado Argentino, Dólar y BYMA Open Data" hidden>
+      <div class="terminal-box">
+        <div class="box-header">
+          <h2>Dólares en Vivo y Brechas · DolarAPI.com</h2>
+          <button type="button" class="btn-secondary" id="btn-arg-refresh" style="padding:2px 9px; font-size:10.5px;">Actualizar en vivo</button>
+        </div>
+        <div class="box-body">
+          <div id="arg-dolar-strip" class="dolar-strip">
+            <p style="color:var(--cyan); font-size:12px;">Consultando DolarAPI y ArgentinaDatos...</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="arg-macro-grid">
+        <div class="terminal-box">
+          <div class="box-header">
+            <h2>Riesgo País (EMBI) e Inflación Mensual (IPC) · ArgentinaDatos</h2>
+            <span id="arg-macro-badge" style="color:var(--accent); font-size:10.5px;">SERIES OFICIALES</span>
+          </div>
+          <div class="box-body" id="arg-riesgo-ipc-box">
+            <p style="color:var(--cyan); font-size:12px;">Cargando Riesgo País e Inflación...</p>
+          </div>
+        </div>
+
+        <div class="terminal-box">
+          <div class="box-header">
+            <h2>Tasas en Pesos · Plazos Fijos (BCRA) y FCIs Money Market</h2>
+            <div class="tf-group" role="group" aria-label="Elegir tabla de tasas">
+              <button type="button" class="tf-btn arg-rate-tab" data-rate-tab="pf" aria-pressed="true">Plazos Fijos</button>
+              <button type="button" class="tf-btn arg-rate-tab" data-rate-tab="fci" aria-pressed="false">FCIs Money Market</button>
+            </div>
+          </div>
+          <div class="box-body" id="arg-rates-table-box">
+            <p style="color:var(--cyan); font-size:12px;">Cargando tasas de bancos y FCIs...</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="terminal-box">
+        <div class="box-header">
+          <h2>BYMA Open Data en Vivo · Bonos Soberanos, Letras, CEDEARs y Opciones</h2>
+          <span id="byma-count-badge" style="color:var(--cyan); font-size:10.5px;">open.bymadata.com.ar</span>
+        </div>
+        <div class="box-body">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-block-end:10px;">
+            <div class="pill-group" id="byma-panel-pills" role="group" aria-label="Paneles BYMA">
+              <button type="button" class="tf-btn byma-pill" data-panel="public-bonds" aria-pressed="true">Bonos Soberanos</button>
+              <button type="button" class="tf-btn byma-pill" data-panel="lebacs" aria-pressed="false">Letras / LECAPs</button>
+              <button type="button" class="tf-btn byma-pill" data-panel="leading-equity" aria-pressed="false">Panel Líder (Merval)</button>
+              <button type="button" class="tf-btn byma-pill" data-panel="cedears" aria-pressed="false">CEDEARs BYMA</button>
+              <button type="button" class="tf-btn byma-pill" data-panel="options" aria-pressed="false">Opciones</button>
+              <button type="button" class="tf-btn byma-pill" data-panel="cauciones" aria-pressed="false">Cauciones</button>
+            </div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <label for="byma-search-input" class="visually-hidden">Filtrar ticker BYMA</label>
+              <input id="byma-search-input" class="stock-search-input" style="inline-size:190px; padding:5px 8px; font-size:11.5px;" type="search" placeholder="Filtrar (ej. AL30, GD30, GGAL)..." />
+              <button type="button" class="btn-secondary" id="btn-byma-refresh">Refrescar</button>
+            </div>
+          </div>
+
+          <div id="byma-implied-fx" class="implied-fx-strip"></div>
+          <div id="byma-table-box" class="table-wrapper" style="max-block-size:440px;">
+            <p style="color:var(--cyan); font-size:12px;">Conectando con BYMA Open Data...</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WORLDMONITOR: GLOBAL MACRO & GEOPOLITICAL SITUATION RADAR -->
+    <section id="world-monitor-view" class="world-view" aria-label="Radar Global Macro y Geopolítico WorldMonitor" hidden>
+      <div class="terminal-box">
+        <div class="box-header">
+          <h2>WorldMonitor · Radar Global de Riesgo, Energía y Geopolítica</h2>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span id="wm-regime-badge" class="wm-badge ELEVATED">EVALUANDO RÉGIMEN...</span>
+            <button type="button" class="btn-secondary" id="btn-wm-refresh" style="padding:2px 9px; font-size:10.5px;">Actualizar Radar</button>
+          </div>
+        </div>
+        <div class="box-body">
+          <div id="wm-macro-grid" class="wm-macro-grid">
+            <p style="color:var(--cyan); font-size:12px;">Escaneando commodities, tasas, VIX y mercados globales...</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="wm-main-grid">
+        <div class="terminal-box">
+          <div class="box-header">
+            <h2>Mapa de Hotspots Geopolíticos y Chokepoints Marítimos</h2>
+            <span style="color:var(--text-2); font-size:10.5px;">Clic en un foco para ver impacto y activos sensibles</span>
+          </div>
+          <div class="box-body">
+            <svg id="wm-world-svg" class="wm-map-svg" viewBox="0 0 1000 470" role="img" aria-label="Mapa mundial de focos de riesgo geopolítico"></svg>
+            <div id="wm-hotspot-detail" style="margin-block-start:10px; padding:10px 12px; background:var(--bg-0); border:1px solid var(--border); font-size:12px;">
+              Seleccioná un punto del mapa para inspeccionar el riesgo y los tickers expuestos.
+            </div>
+          </div>
+        </div>
+
+        <div class="terminal-box">
+          <div class="box-header">
+            <h2>Feed de Inteligencia Geopolítica y Macro</h2>
+            <div class="tf-group" role="group" aria-label="Filtrar severidad">
+              <button type="button" class="tf-btn wm-sev-btn" data-wm-sev="ALL" aria-pressed="true">Todas</button>
+              <button type="button" class="tf-btn wm-sev-btn" data-wm-sev="CRITICAL" aria-pressed="false">Críticas</button>
+              <button type="button" class="tf-btn wm-sev-btn" data-wm-sev="ELEVATED" aria-pressed="false">Elevadas</button>
+            </div>
+          </div>
+          <div class="box-body" id="wm-headlines-box" style="max-block-size:520px; overflow:auto; display:flex; flex-direction:column; gap:8px;">
+            <p style="color:var(--cyan); font-size:12px;">Recopilando señales globales...</p>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- CART & PORTFOLIO COMPOSITION SIMULATOR MODAL -->
@@ -3198,7 +3610,17 @@
       return activate;
     }
 
-    const selectTab = initTabGroup('main-tablist');
+    let lastAiLoadedSym = null;
+    let lastSecLoadedSym = null;
+
+    const selectTab = initTabGroup('main-tablist', (tabId) => {
+      if (!currentQuote) return;
+      if (tabId === 'tab-ai' && lastAiLoadedSym !== currentQuote.symbol) {
+        loadTradingAgentsDebate(currentQuote.symbol);
+      } else if (tabId === 'tab-sec' && lastSecLoadedSym !== currentQuote.symbol) {
+        loadSecEdgarFilings(currentQuote.symbol);
+      }
+    });
     const selectSmTab = initTabGroup('sm-tablist', (tabId) => {
       activeSmTab = tabId;
       if (activePrimaryView === 'smart-money') ensureSmTabLoaded(tabId, false);
@@ -3210,22 +3632,18 @@
       const sugBtn = document.getElementById('nav-view-suggestions');
       const invBtn = document.getElementById('nav-view-investing');
       const smBtn = document.getElementById('nav-view-smart-money');
+      const argBtn = document.getElementById('nav-view-argentina');
+      const wmBtn = document.getElementById('nav-view-world');
       const emptyEl = document.getElementById('empty-view');
       const stockEl = document.getElementById('stock-workspace');
       const sugEl = document.getElementById('iol-suggestions-view');
       const invEl = document.getElementById('investing-catalog-view');
       const smEl = document.getElementById('smart-money-view');
+      const argEl = document.getElementById('argentina-byma-view');
+      const wmEl = document.getElementById('world-monitor-view');
 
-      stockBtn.removeAttribute('aria-current');
-      sugBtn.removeAttribute('aria-current');
-      invBtn.removeAttribute('aria-current');
-      smBtn.removeAttribute('aria-current');
-
-      emptyEl.hidden = true;
-      stockEl.hidden = true;
-      sugEl.hidden = true;
-      invEl.hidden = true;
-      smEl.hidden = true;
+      [stockBtn, sugBtn, invBtn, smBtn, argBtn, wmBtn].forEach((b) => b && b.removeAttribute('aria-current'));
+      [emptyEl, stockEl, sugEl, invEl, smEl, argEl, wmEl].forEach((el) => { if (el) el.hidden = true; });
       const skelEl = document.getElementById('stock-loading-skeleton');
       if (skelEl) skelEl.hidden = true;
 
@@ -3241,6 +3659,14 @@
         invBtn.setAttribute('aria-current', 'page');
         invEl.hidden = false;
         ensureInvestingCatalogLoaded();
+      } else if (viewName === 'argentina') {
+        argBtn.setAttribute('aria-current', 'page');
+        argEl.hidden = false;
+        ensureArgentinaBymaLoaded(false);
+      } else if (viewName === 'world') {
+        wmBtn.setAttribute('aria-current', 'page');
+        wmEl.hidden = false;
+        ensureWorldMonitorLoaded(false);
       } else {
         stockBtn.setAttribute('aria-current', 'page');
         emptyEl.hidden = Boolean(currentQuote);
@@ -3360,6 +3786,10 @@
       sugEl.hidden = true;
       invEl.hidden = true;
       smEl.hidden = true;
+      const argViewEl = document.getElementById('argentina-byma-view');
+      const wmViewEl = document.getElementById('world-monitor-view');
+      if (argViewEl) argViewEl.hidden = true;
+      if (wmViewEl) wmViewEl.hidden = true;
       skelEl.hidden = false;
 
       try {
@@ -3383,6 +3813,9 @@
 
         skelEl.hidden = true;
         currentQuote = q;
+        lastAiLoadedSym = null;
+        lastSecLoadedSym = null;
+        document.getElementById('dexter-output-box').innerHTML = '<p style="color:var(--text-2); font-size:12px;">Elegí una consulta rápida o escribí tu pregunta para investigar ' + esc(q.symbol) + '.</p>';
         activePeriod = '1A';
         setPeriodButtonsState('1A');
         switchPrimaryView('stock');
@@ -6117,9 +6550,561 @@
     document.getElementById('nav-view-suggestions').addEventListener('click', () => switchPrimaryView('suggestions'));
     document.getElementById('nav-view-investing').addEventListener('click', () => switchPrimaryView('investing'));
     document.getElementById('nav-view-smart-money').addEventListener('click', () => switchPrimaryView('smart-money'));
+    document.getElementById('nav-view-argentina').addEventListener('click', () => switchPrimaryView('argentina'));
+    document.getElementById('nav-view-world').addEventListener('click', () => switchPrimaryView('world'));
     document.getElementById('btn-empty-open-sug').addEventListener('click', () => switchPrimaryView('suggestions'));
     document.getElementById('btn-empty-open-inv').addEventListener('click', () => switchPrimaryView('investing'));
     document.getElementById('btn-empty-open-sm').addEventListener('click', () => switchPrimaryView('smart-money'));
+    document.getElementById('btn-empty-open-arg').addEventListener('click', () => switchPrimaryView('argentina'));
+    document.getElementById('btn-empty-open-world').addEventListener('click', () => switchPrimaryView('world'));
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // ARGENTINA MACRO (DolarAPI + ArgentinaDatos) & BYMA OPEN DATA
+    // ═══════════════════════════════════════════════════════════════════════
+    let argMacroData = null;
+    let argRateTab = 'pf';
+    let bymaPanel = 'public-bonds';
+
+    async function ensureArgentinaBymaLoaded(force = false) {
+      if (!argMacroData || force) await loadArgentinaMacro(force);
+      await loadBymaPanel(bymaPanel, force);
+    }
+
+    async function loadArgentinaMacro(force = false) {
+      const strip = document.getElementById('arg-dolar-strip');
+      strip.innerHTML = '<p style="color:var(--cyan); font-size:12px;">Consultando DolarAPI y ArgentinaDatos en vivo...</p>';
+      try {
+        const res = await fetch(`/api/argentina/macro${force ? '?refresh=1' : ''}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error');
+        argMacroData = data;
+        renderArgentinaMacro();
+      } catch (e) {
+        strip.innerHTML = `<p class="down">No se pudo cargar macro Argentina: ${esc(e.message)}</p>`;
+      }
+    }
+
+    function renderArgentinaMacro() {
+      const d = argMacroData;
+      if (!d) return;
+      const strip = document.getElementById('arg-dolar-strip');
+      strip.innerHTML = (d.dolares || []).map((x) => {
+        const brecha = Number(x.brecha_oficial_pct || 0);
+        const brechaHtml = x.casa !== 'oficial'
+          ? `<span class="${brecha > 10 ? 'down' : 'up'}" style="font-size:10px;">Brecha ${brecha >= 0 ? '+' : ''}${fmtNum(brecha, 1)}%</span>`
+          : `<span style="color:var(--text-2); font-size:10px;">Base</span>`;
+        return `
+          <div class="dolar-card">
+            <div class="dolar-card-top"><span>${esc(x.nombre)}</span>${brechaHtml}</div>
+            <div class="dolar-card-prices">
+              <div><small>Compra</small><strong>$${fmtNum(x.compra, 0)}</strong></div>
+              <div style="text-align:right;"><small>Venta</small><strong class="cyan">$${fmtNum(x.venta, 0)}</strong></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const s = d.summary || {};
+      const rp = s.riesgo_pais || {};
+      const rpHist = d.riesgo_pais_hist || [];
+      let sparkSvg = '';
+      if (rpHist.length >= 2) {
+        const vals = rpHist.map((p) => Number(p.valor || 0));
+        const mn = Math.min(...vals), mx = Math.max(...vals);
+        const pts = vals.map((v, i) => {
+          const px = (i / (vals.length - 1)) * 280;
+          const py = 54 - ((v - mn) / Math.max(mx - mn, 1)) * 46;
+          return `${px.toFixed(1)},${py.toFixed(1)}`;
+        }).join(' ');
+        sparkSvg = `<svg viewBox="0 0 280 60" style="width:100%; height:60px; background:var(--bg-0); border:1px solid var(--border);"><polyline fill="none" stroke="#ff9800" stroke-width="2" points="${pts}"/></svg>`;
+      }
+
+      const ipc12 = (d.inflacion_mensual || []).slice(-12);
+      const maxIpc = Math.max(...ipc12.map((m) => Number(m.valor || 0)), 1);
+      const ipcBars = ipc12.map((m) => {
+        const hPct = Math.max(8, Math.round((Number(m.valor || 0) / maxIpc) * 85));
+        return `
+          <div class="ipc-bar-col" title="${esc(m.fecha)}: ${fmtNum(m.valor, 1)}%">
+            <span style="color:var(--text-0); font-weight:700;">${fmtNum(m.valor, 1)}</span>
+            <div class="ipc-bar-fill" style="height:${hPct}%;"></div>
+            <span>${esc(m.fecha.slice(5))}</span>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('arg-riesgo-ipc-box').innerHTML = `
+        <div class="metric-grid" style="margin-block-end:10px;">
+          <div class="metric-cell"><span>Riesgo País (EMBI)</span><strong class="amber">${fmtNum(rp.valor, 0)} bps</strong></div>
+          <div class="metric-cell"><span>Var. Riesgo País</span><strong class="${(rp.delta_bps || 0) <= 0 ? 'up' : 'down'}">${(rp.delta_bps || 0) >= 0 ? '+' : ''}${fmtNum(rp.delta_bps, 0)} bps</strong></div>
+          <div class="metric-cell"><span>Último IPC Mensual</span><strong class="cyan">${s.ultimo_ipc_mensual ? `${fmtNum(s.ultimo_ipc_mensual.valor, 1)}% (${esc(s.ultimo_ipc_mensual.fecha)})` : '—'}</strong></div>
+          <div class="metric-cell"><span>Inflación Interanual</span><strong>${s.ipc_interanual ? `${fmtNum(s.ipc_interanual.valor, 1)}%` : `${fmtNum(s.ipc_12m_acum_pct, 1)}%`}</strong></div>
+        </div>
+        ${sparkSvg}
+        <div style="margin-block-start:10px; font-size:10.5px; color:var(--text-2); text-transform:uppercase;">IPC Mensual · Últimos 12 meses (%)</div>
+        <div class="ipc-bars">${ipcBars}</div>
+      `;
+      renderArgRatesTable();
+    }
+
+    function renderArgRatesTable() {
+      const box = document.getElementById('arg-rates-table-box');
+      if (!argMacroData) return;
+      if (argRateTab === 'pf') {
+        const rows = (argMacroData.plazos_fijos || []).slice(0, 14);
+        box.innerHTML = `<div class="table-wrapper" style="max-block-size:290px;"><table><thead><tr><th>Banco / Entidad</th><th>TNA Clientes</th><th>TNA No Clientes</th><th>TEM</th><th>TEA Est.</th></tr></thead><tbody>${
+          rows.map((r) => `
+            <tr>
+              <td><strong>${esc(r.entidad)}</strong></td>
+              <td class="up"><strong>${fmtNum(r.tna_clientes, 2)}%</strong></td>
+              <td>${fmtNum(r.tna_no_clientes, 2)}%</td>
+              <td class="cyan">${fmtNum(r.tem, 2)}%</td>
+              <td>${fmtNum(r.tea_estimada, 2)}%</td>
+            </tr>
+          `).join('')
+        }</tbody></table></div>`;
+      } else {
+        const rows = (argMacroData.fci_money_market || []).slice(0, 18);
+        box.innerHTML = `<div class="table-wrapper" style="max-block-size:290px;"><table><thead><tr><th>Fondo Money Market</th><th>TNA Est.</th><th>TEM</th><th>VCP</th><th>Fecha</th></tr></thead><tbody>${
+          rows.map((r) => `
+            <tr>
+              <td><strong>${esc(r.fondo)}</strong></td>
+              <td class="up"><strong>${fmtNum(r.tna_est, 2)}%</strong></td>
+              <td class="cyan">${fmtNum(r.tem_est, 2)}%</td>
+              <td>${fmtNum(r.vcp, 4)}</td>
+              <td style="color:var(--text-2);">${esc(r.fecha)}</td>
+            </tr>
+          `).join('')
+        }</tbody></table></div>`;
+      }
+    }
+
+    async function loadBymaPanel(panel, force = false) {
+      bymaPanel = panel;
+      document.querySelectorAll('.byma-pill').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.panel === panel)));
+      const q = document.getElementById('byma-search-input')?.value?.trim() || '';
+      const box = document.getElementById('byma-table-box');
+      box.innerHTML = '<p style="color:var(--cyan); font-size:12px;">Consultando BYMA Open Data en vivo...</p>';
+      try {
+        const res = await fetch(`/api/byma/panel?panel=${encodeURIComponent(panel)}&limit=100&search=${encodeURIComponent(q)}${force ? '&refresh=1' : ''}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error BYMA');
+        document.getElementById('byma-count-badge').textContent = `${data.panel_label} · ${data.total_count} instrumentos`;
+        const fxBox = document.getElementById('byma-implied-fx');
+        if (data.implied_fx && data.implied_fx.length) {
+          fxBox.innerHTML = data.implied_fx.map((x) => `
+            <div class="implied-fx-pill">
+              <strong class="amber">${esc(x.bono)}</strong>
+              ${x.mep_implicito ? ` · MEP impl.: <strong class="cyan">$${fmtNum(x.mep_implicito, 1)}</strong>` : ''}
+              ${x.ccl_implicito ? ` · CCL impl.: <strong class="up">$${fmtNum(x.ccl_implicito, 1)}</strong>` : ''}
+            </div>
+          `).join('');
+        } else {
+          fxBox.innerHTML = '';
+        }
+        const items = data.items || [];
+        if (!items.length) {
+          box.innerHTML = '<p style="color:var(--text-2); font-size:12px;">Sin operaciones activas en este panel ahora (o sin coincidencias para el filtro).</p>';
+          return;
+        }
+        box.innerHTML = `<table><thead><tr><th>Ticker</th><th>Mon.</th><th>Último</th><th>Var %</th><th>Compra (Bid)</th><th>Venta (Ask)</th><th>Spread</th><th>Monto Operado</th><th>Vto / Plazo</th></tr></thead><tbody>${
+          items.map((it) => {
+            const cls = it.change_pct > 0 ? 'up' : (it.change_pct < 0 ? 'down' : '');
+            const openSym = (panel === 'leading-equity' || panel === 'cedears') ? `${it.symbol}.BA` : it.symbol;
+            return `
+              <tr>
+                <td><button type="button" class="link-sym" data-open-sym="${esc(openSym)}">${esc(it.symbol)}</button></td>
+                <td>${esc(it.currency)}</td>
+                <td><strong>${fmtNum(it.last, it.last < 10 ? 3 : 2)}</strong></td>
+                <td class="${cls}"><strong>${it.change_pct > 0 ? '+' : ''}${fmtNum(it.change_pct, 2)}%</strong></td>
+                <td>${it.bid ? fmtNum(it.bid, 2) : '—'}</td>
+                <td>${it.ask ? fmtNum(it.ask, 2) : '—'}</td>
+                <td style="color:var(--text-2);">${it.spread_pct ? `${fmtNum(it.spread_pct, 2)}%` : '—'}</td>
+                <td class="cyan">${fmtCompact(it.volume_amount)}</td>
+                <td style="color:var(--text-2);">${esc(it.maturity || it.settlement)}</td>
+              </tr>
+            `;
+          }).join('')
+        }</tbody></table>`;
+      } catch (e) {
+        box.innerHTML = `<p class="down">Error consultando BYMA: ${esc(e.message)}</p>`;
+      }
+    }
+
+    document.getElementById('btn-arg-refresh').addEventListener('click', () => ensureArgentinaBymaLoaded(true));
+    document.getElementById('btn-byma-refresh').addEventListener('click', () => loadBymaPanel(bymaPanel, true));
+    document.querySelectorAll('.arg-rate-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        argRateTab = btn.dataset.rateTab;
+        document.querySelectorAll('.arg-rate-tab').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        renderArgRatesTable();
+      });
+    });
+    document.getElementById('byma-panel-pills').addEventListener('click', (e) => {
+      const btn = e.target.closest('.byma-pill[data-panel]');
+      if (btn) loadBymaPanel(btn.dataset.panel, false);
+    });
+    let _bymaSearchTimer = null;
+    document.getElementById('byma-search-input').addEventListener('input', () => {
+      clearTimeout(_bymaSearchTimer);
+      _bymaSearchTimer = setTimeout(() => loadBymaPanel(bymaPanel, false), 220);
+    });
+    document.getElementById('argentina-byma-view').addEventListener('click', (e) => {
+      const target = e.target.closest('[data-open-sym]');
+      if (target) loadLiveStock(target.dataset.openSym);
+    });
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // WORLDMONITOR: GLOBAL MACRO & GEOPOLITICAL RADAR
+    // ═══════════════════════════════════════════════════════════════════════
+    let wmData = null;
+    let wmSevFilter = 'ALL';
+    let wmSelectedHotspotId = 'hormuz';
+
+    async function ensureWorldMonitorLoaded(force = false) {
+      if (wmData && !force) return;
+      document.getElementById('wm-macro-grid').innerHTML = '<p style="color:var(--cyan); font-size:12px;">Escaneando mercados globales, energía y noticias geopolíticas...</p>';
+      try {
+        const res = await fetch(`/api/world/monitor${force ? '?refresh=1' : ''}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error WorldMonitor');
+        wmData = data;
+        renderWorldMonitor();
+      } catch (e) {
+        document.getElementById('wm-macro-grid').innerHTML = `<p class="down">Error cargando WorldMonitor: ${esc(e.message)}</p>`;
+      }
+    }
+
+    function renderWorldMonitor() {
+      const d = wmData;
+      if (!d) return;
+      const badge = document.getElementById('wm-regime-badge');
+      const risk = Number(d.global_risk_index || 50);
+      badge.textContent = `ÍNDICE TENSIÓN ${risk}/100 · ${d.regime}`;
+      badge.className = `wm-badge ${risk >= 68 ? 'CRITICAL' : (risk >= 42 ? 'ELEVATED' : 'MONITOR')}`;
+
+      document.getElementById('wm-macro-grid').innerHTML = (d.macro_assets || []).map((a) => {
+        const cls = a.change_pct > 0 ? 'up' : (a.change_pct < 0 ? 'down' : '');
+        return `
+          <button type="button" class="wm-asset-card" data-open-sym="${esc(a.symbol)}">
+            <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--text-2);">
+              <span>${esc(a.cat)}</span><span>${esc(a.symbol)}</span>
+            </div>
+            <div style="font-size:12px; font-weight:700; margin-block:2px;">${esc(a.label)}</div>
+            <div style="display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:12.5px;">
+              <strong>${a.price != null ? fmtNum(a.price, 2) : '—'}</strong>
+              <span class="${cls}"><strong>${a.change_pct > 0 ? '+' : ''}${fmtNum(a.change_pct, 2)}%</strong></span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      // Stylized geopolitical world map SVG with live scored hotspots
+      const hotspots = d.hotspots || [];
+      const svg = document.getElementById('wm-world-svg');
+      const continents = `
+        <g fill="#121e33" stroke="#24385c" stroke-width="1.2" opacity="0.92">
+          <!-- North America -->
+          <path d="M85,95 L180,75 L275,90 L315,155 L280,215 L245,255 L220,240 L185,205 L125,180 Z"/>
+          <!-- South America -->
+          <path d="M265,275 L335,285 L370,335 L345,420 L310,450 L290,410 L275,345 Z"/>
+          <!-- Europe -->
+          <path d="M450,90 L575,85 L605,130 L565,175 L485,175 L455,140 Z"/>
+          <!-- Africa -->
+          <path d="M455,190 L565,190 L605,255 L575,370 L520,400 L485,345 L445,260 Z"/>
+          <!-- Middle East / Asia -->
+          <path d="M585,115 L790,95 L885,155 L865,245 L795,295 L725,290 L670,255 L605,235 L585,180 Z"/>
+          <!-- Australia -->
+          <path d="M790,340 L890,335 L910,405 L825,420 L785,385 Z"/>
+        </g>
+        <g stroke="#1b2c4a" stroke-dasharray="3,4" stroke-width="0.8">
+          <line x1="0" y1="235" x2="1000" y2="235"/>
+          <line x1="500" y1="0" x2="500" y2="470"/>
+        </g>
+      `;
+      const nodesSvg = hotspots.map((hs) => {
+        const col = hs.level === 'CRITICAL' ? '#ff4d4d' : (hs.level === 'ELEVATED' ? '#ffa726' : '#00d4ff');
+        const active = hs.id === wmSelectedHotspotId;
+        return `
+          <g class="wm-hotspot-node" data-wm-hs="${esc(hs.id)}" tabindex="0" role="button" aria-label="${esc(hs.name)} (${hs.score}/100)">
+            <circle cx="${hs.x}" cy="${hs.y}" r="${active ? 22 : 15}" fill="${col}" opacity="${active ? 0.28 : 0.16}"/>
+            <circle cx="${hs.x}" cy="${hs.y}" r="${active ? 8.5 : 6.5}" fill="${col}" stroke="#ffffff" stroke-width="${active ? 2 : 1}"/>
+            <text x="${hs.x + 11}" y="${hs.y + 4}" fill="#e6edf7" font-size="11" font-weight="700" style="text-shadow:0 1px 3px #000;">${esc(hs.name.split('·')[0].split('&')[0].trim())} (${hs.score})</text>
+          </g>
+        `;
+      }).join('');
+      svg.innerHTML = continents + nodesSvg;
+
+      const selected = hotspots.find((h) => h.id === wmSelectedHotspotId) || hotspots[0];
+      if (selected) renderWmHotspotDetail(selected);
+      renderWmHeadlines();
+    }
+
+    function renderWmHotspotDetail(hs) {
+      const box = document.getElementById('wm-hotspot-detail');
+      const assetBtns = (hs.assets || []).map((a) => `<button type="button" class="tf-btn" data-open-sym="${esc(a)}">${esc(a)}</button>`).join('');
+      const sigs = (hs.top_signals || []).length
+        ? `<ul style="margin:6px 0 0 16px; padding:0; color:var(--text-1); font-size:11.5px;">${hs.top_signals.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`
+        : '<div style="color:var(--text-2); font-size:11px; margin-top:4px;">Sin alertas de ruptura recientes en los últimos titulares RSS.</div>';
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <div>
+            <strong class="amber" style="font-size:13px;">${esc(hs.name)}</strong>
+            <span style="color:var(--text-2); font-size:11px;"> · ${esc(hs.type)}</span>
+          </div>
+          <span class="wm-badge ${esc(hs.level)}">${esc(hs.level)} · ${hs.score}/100</span>
+        </div>
+        <p style="margin:6px 0; color:var(--text-0); line-height:1.45;">${esc(hs.impact)}</p>
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-block:6px;">
+          <span style="font-size:10.5px; color:var(--text-2); text-transform:uppercase;">Activos sensibles:</span>
+          ${assetBtns}
+        </div>
+        ${sigs}
+      `;
+    }
+
+    function renderWmHeadlines() {
+      const box = document.getElementById('wm-headlines-box');
+      if (!wmData) return;
+      const list = (wmData.headlines || []).filter((h) => wmSevFilter === 'ALL' || h.severity === wmSevFilter);
+      if (!list.length) {
+        box.innerHTML = '<p style="color:var(--text-2); font-size:12px;">Sin alertas con este filtro.</p>';
+        return;
+      }
+      box.innerHTML = list.map((h) => `
+        <article style="padding:8px 10px; background:var(--bg-0); border:1px solid var(--border); display:flex; flex-direction:column; gap:4px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+            <span class="wm-badge ${esc(h.severity)}">${esc(h.severity)}</span>
+            <span style="font-size:10px; color:var(--text-2);">${esc(h.region)} · ${esc(h.source)}</span>
+          </div>
+          <a href="${esc(h.link)}" target="_blank" rel="noopener noreferrer" style="color:var(--text-0); font-size:12px; font-weight:600; text-decoration:none; line-height:1.35;">${esc(h.title)}</a>
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            ${(h.tags || []).map((t) => `<span style="font-size:9.5px; padding:1px 5px; background:#142034; color:var(--cyan);">${esc(t)}</span>`).join('')}
+          </div>
+        </article>
+      `).join('');
+    }
+
+    document.getElementById('btn-wm-refresh').addEventListener('click', () => ensureWorldMonitorLoaded(true));
+    document.querySelectorAll('.wm-sev-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        wmSevFilter = btn.dataset.wmSev;
+        document.querySelectorAll('.wm-sev-btn').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        renderWmHeadlines();
+      });
+    });
+    document.getElementById('world-monitor-view').addEventListener('click', (e) => {
+      const hsNode = e.target.closest('[data-wm-hs]');
+      if (hsNode && wmData) {
+        wmSelectedHotspotId = hsNode.dataset.wmHs;
+        renderWorldMonitor();
+        return;
+      }
+      const openSym = e.target.closest('[data-open-sym]');
+      if (openSym) loadLiveStock(openSym.dataset.openSym);
+    });
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // TRADINGAGENTS (BULL VS BEAR DEBATE), DEXTER RESEARCH & SEC EDGAR
+    // ═══════════════════════════════════════════════════════════════════════
+    async function loadTradingAgentsDebate(symbol) {
+      const box = document.getElementById('trading-agents-box');
+      box.innerHTML = `<p style="color:var(--cyan); font-size:12px;">Reuniendo comité TradingAgents (Fundamental, Técnico, Noticias, Bull vs. Bear y Riesgo) para ${esc(symbol)}...</p>`;
+      try {
+        const res = await fetch(`/api/ai/trading-agents/${encodeURIComponent(symbol)}`);
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || 'Error');
+        lastAiLoadedSym = symbol;
+        const toneCls = d.verdict_tone === 'up' ? 'up' : (d.verdict_tone === 'down' ? 'down' : 'amber');
+        const rp = d.risk_plan || {};
+        box.innerHTML = `
+          <div class="ai-verdict-banner">
+            <div>
+              <div style="font-size:10px; color:var(--text-2); text-transform:uppercase;">Veredicto del Gestor de Riesgo · ${esc(d.engine)}</div>
+              <div style="display:flex; align-items:baseline; gap:10px; margin-top:3px;">
+                <strong class="${toneCls}" style="font-size:20px;">${esc(d.verdict)}</strong>
+                <span style="color:var(--text-1); font-size:12px;">Convicción: <strong class="cyan">${d.conviction_pct}%</strong></span>
+              </div>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(3, auto); gap:14px; font-size:11.5px;">
+              <div><small style="display:block; color:var(--text-2); font-size:9.5px;">POSICIÓN SUGERIDA</small><strong>${esc(rp.position_size)}</strong></div>
+              <div><small style="display:block; color:var(--text-2); font-size:9.5px;">STOP-LOSS REF.</small><strong class="down">${esc(rp.stop_loss_ref)}</strong></div>
+              <div><small style="display:block; color:var(--text-2); font-size:9.5px;">OBJETIVO REF.</small><strong class="up">${esc(rp.target_ref)}</strong></div>
+            </div>
+          </div>
+
+          <div class="ai-debate-grid">
+            <div class="ai-debate-col bull">
+              <strong class="up" style="font-size:12.5px;">▲ TESIS ALCISTA (Investigador BULL)</strong>
+              <ul>${(d.debate?.bull_thesis || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+            </div>
+            <div class="ai-debate-col bear">
+              <strong class="down" style="font-size:12.5px;">▼ TESIS BAJISTA (Investigador BEAR)</strong>
+              <ul>${(d.debate?.bear_thesis || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+            </div>
+          </div>
+
+          <div class="ai-analysts-grid">
+            ${(d.analysts || []).map((an) => {
+              const bCls = an.bias === 'ALCISTA' ? 'up' : (an.bias === 'BAJISTA' ? 'down' : 'amber');
+              return `
+                <div style="background:var(--bg-0); border:1px solid var(--border); padding:10px;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <strong style="font-size:11.5px; color:var(--text-0);">${esc(an.role)}</strong>
+                    <span class="${bCls}" style="font-size:10px; font-weight:800;">${esc(an.bias)}</span>
+                  </div>
+                  <ul style="margin:0 0 0 14px; padding:0; font-size:11.5px; color:var(--text-1); display:flex; flex-direction:column; gap:4px;">
+                    ${(an.points || []).map((p) => `<li>${esc(p)}</li>`).join('')}
+                  </ul>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } catch (e) {
+        box.innerHTML = `<p class="down">Error ejecutando TradingAgents: ${esc(e.message)}</p>`;
+      }
+    }
+
+    async function runDexterQuery(questionText) {
+      if (!currentQuote) return;
+      const out = document.getElementById('dexter-output-box');
+      out.innerHTML = `<p style="color:var(--cyan); font-size:12px;">Dexter planificando investigación y verificando datos en vivo + SEC EDGAR para ${esc(currentQuote.symbol)}...</p>`;
+      try {
+        const res = await fetch('/api/ai/dexter', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ symbol: currentQuote.symbol, question: questionText || '' }),
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || 'Error Dexter');
+        const stepsHtml = (d.steps || []).map((st) => `
+          <div class="dexter-step">
+            <span class="cyan" style="font-weight:800;">${st.step}. ${esc(st.phase)}</span>
+            <span style="color:var(--text-2); font-family:var(--font-mono); font-size:10.5px;">${esc(st.tool)}</span>
+            <span>${esc(st.finding)}</span>
+          </div>
+        `).join('');
+        const metricsHtml = (d.verified_metrics || []).map((m) => `
+          <div class="metric-cell"><span>${esc(m.metric)} (${esc(m.source)})</span><strong>${esc(m.value)}</strong></div>
+        `).join('');
+        out.innerHTML = `
+          <div style="font-size:10.5px; color:var(--text-2); margin-bottom:6px;">${esc(d.engine)}</div>
+          <div class="dexter-answer">${esc(d.answer)}</div>
+          <div style="margin-block-start:10px; font-size:10.5px; color:var(--text-2); text-transform:uppercase;">Traza de Verificación Autónoma (Dexter)</div>
+          <div class="dexter-trace">${stepsHtml}</div>
+          <div class="metric-grid">${metricsHtml}</div>
+        `;
+      } catch (e) {
+        out.innerHTML = `<p class="down">Error en Dexter: ${esc(e.message)}</p>`;
+      }
+    }
+
+    document.getElementById('btn-refresh-ta-debate').addEventListener('click', () => {
+      if (currentQuote) loadTradingAgentsDebate(currentQuote.symbol);
+    });
+    document.getElementById('dexter-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      runDexterQuery(document.getElementById('dexter-question-input').value);
+    });
+    document.querySelectorAll('.dexter-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById('dexter-question-input').value = btn.dataset.q;
+        runDexterQuery(btn.dataset.q);
+      });
+    });
+
+    async function loadSecEdgarFilings(symbol) {
+      const box = document.getElementById('sec-edgar-box');
+      box.innerHTML = `<p style="color:var(--cyan); font-size:12px;">Consultando API oficial SEC EDGAR (10-K, Form 4 Insiders, XBRL) para ${esc(symbol)}...</p>`;
+      try {
+        const res = await fetch(`/api/sec/filings/${encodeURIComponent(symbol)}`);
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || 'Error SEC');
+        lastSecLoadedSym = symbol;
+        if (!d.found) {
+          box.innerHTML = `<div class="terminal-box"><div class="box-body"><p style="color:var(--text-1); font-size:12.5px;">${esc(d.message)}</p></div></div>`;
+          return;
+        }
+        const xbrl = d.xbrl_financials || {};
+        const renderXbrlRow = (label, arr, isEps = false) => {
+          if (!arr || !arr.length) return '';
+          return `<tr><td><strong>${esc(label)}</strong></td>${arr.map((x) => `<td>${isEps ? `$${fmtNum(x.val, 2)}` : fmtCompact(x.val)}<br><small style="color:var(--text-2);">FY${x.fy}</small></td>`).join('')}</tr>`;
+        };
+        const xbrlRows = [
+          renderXbrlRow('Ingresos (Revenue)', xbrl.revenue),
+          renderXbrlRow('Utilidad Neta', xbrl.net_income),
+          renderXbrlRow('Flujo de Caja Operativo', xbrl.operating_cash_flow),
+          renderXbrlRow('Caja y Equivalentes', xbrl.cash),
+          renderXbrlRow('EPS Diluido (USD)', xbrl.eps_diluted, true),
+        ].filter(Boolean).join('');
+
+        const ins = d.insider_trades || [];
+        const isum = d.insider_summary || {};
+        const insHtml = ins.length
+          ? `<div class="table-wrapper" style="max-block-size:280px;"><table><thead><tr><th>Fecha</th><th>Ejecutivo / Insider</th><th>Cargo</th><th>Acción</th><th>Acciones</th><th>Precio</th><th>Monto USD</th><th>SEC</th></tr></thead><tbody>${
+              ins.map((t) => `
+                <tr>
+                  <td>${esc(t.date)}</td>
+                  <td><strong>${esc(t.insider)}</strong></td>
+                  <td style="color:var(--text-2);">${esc(t.role)}</td>
+                  <td class="${t.code === 'P' ? 'up' : (t.code === 'S' ? 'down' : 'cyan')}"><strong>${esc(t.action)}</strong></td>
+                  <td>${fmtNum(t.shares, 0)}</td>
+                  <td>${t.price_usd ? `$${fmtNum(t.price_usd, 2)}` : '—'}</td>
+                  <td><strong>${t.value_usd ? fmtCompact(t.value_usd) : '—'}</strong></td>
+                  <td><a href="${esc(t.url)}" target="_blank" rel="noopener noreferrer" class="cyan">XML</a></td>
+                </tr>
+              `).join('')
+            }</tbody></table></div>`
+          : '<p style="color:var(--text-2); font-size:12px;">Sin transacciones Form 4 no-derivadas parseadas recientemente.</p>';
+
+        const filingsHtml = `<div class="table-wrapper" style="max-block-size:300px;"><table><thead><tr><th>Formulario</th><th>Fecha Presentación</th><th>Período</th><th>Descripción</th><th>Documento</th></tr></thead><tbody>${
+          (d.filings || []).map((f) => `
+            <tr>
+              <td><strong class="amber">${esc(f.form)}</strong></td>
+              <td>${esc(f.filing_date)}</td>
+              <td style="color:var(--text-2);">${esc(f.report_date || '—')}</td>
+              <td>${esc(f.description)}</td>
+              <td>${f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer" class="cyan">Abrir SEC ↗</a>` : '—'}</td>
+            </tr>
+          `).join('')
+        }</tbody></table></div>`;
+
+        box.innerHTML = `
+          <div class="terminal-box">
+            <div class="box-header">
+              <h2>${esc(d.name)} · CIK ${esc(d.cik)} (${esc(d.sic_description || 'SEC Issuer')})</h2>
+              <a href="${esc(d.sec_url)}" target="_blank" rel="noopener noreferrer" class="btn-secondary" style="text-decoration:none;">Ver en SEC.gov ↗</a>
+            </div>
+            <div class="box-body">
+              <div class="metric-grid">
+                <div class="metric-cell"><span>Bolsa SEC</span><strong>${esc((d.exchanges || []).join(', ') || 'US')}</strong></div>
+                <div class="metric-cell"><span>Form 4 Compras Insiders</span><strong class="up">${isum.buy_count || 0} (${fmtCompact(isum.buy_value_usd)})</strong></div>
+                <div class="metric-cell"><span>Form 4 Ventas Insiders</span><strong class="down">${isum.sell_count || 0} (${fmtCompact(isum.sell_value_usd)})</strong></div>
+                <div class="metric-cell"><span>Filings Recientes</span><strong class="cyan">${(d.filings || []).length}</strong></div>
+              </div>
+            </div>
+          </div>
+
+          ${xbrlRows ? `
+          <div class="terminal-box">
+            <div class="box-header"><h2>Estados Financieros Auditados SEC XBRL (10-K / 20-F)</h2></div>
+            <div class="box-body"><div class="table-wrapper"><table><tbody>${xbrlRows}</tbody></table></div></div>
+          </div>` : ''}
+
+          <div class="terminal-box">
+            <div class="box-header"><h2>Operaciones Oficiales de CEOs e Insiders (Form 4 XML)</h2></div>
+            <div class="box-body">${insHtml}</div>
+          </div>
+
+          <div class="terminal-box">
+            <div class="box-header"><h2>Presentaciones Oficiales SEC EDGAR (10-K, 10-Q, 8-K, DEF 14A)</h2></div>
+            <div class="box-body">${filingsHtml}</div>
+          </div>
+        `;
+      } catch (e) {
+        box.innerHTML = `<p class="down">Error consultando SEC EDGAR: ${esc(e.message)}</p>`;
+      }
+    }
 
     document.querySelectorAll('.sm-pol-type-btn').forEach((btn) => {
       btn.addEventListener('click', () => {

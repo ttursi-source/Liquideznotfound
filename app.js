@@ -1591,6 +1591,152 @@ document.querySelector("#digest-filters").addEventListener("click", (event) => {
   renderPortfolioDigest();
 });
 
+// ═══════════════════════════════════════════════════════════════════════════
+// QUANTSTATS INSTITUTIONAL TEAR SHEET & GHOSTFOLIO HEALTH AUDIT
+// ═══════════════════════════════════════════════════════════════════════════
+async function loadQuantStatsTearSheet() {
+  const kpiBox = document.querySelector("#qs-kpi-grid");
+  const healthBox = document.querySelector("#qs-health-body");
+  const hmBox = document.querySelector("#qs-heatmap-box");
+  const svgEl = document.querySelector("#qs-equity-svg");
+  if (!kpiBox || !healthBox) return;
+
+  const benchmark = document.querySelector("#qs-benchmark")?.value || "^GSPC";
+  const period = document.querySelector("#qs-period")?.value || "1y";
+
+  kpiBox.innerHTML = Array.from({ length: 8 }, () =>
+    '<div class="qs-kpi skel-scope"><span class="skel-bar h-sm" style="inline-size:65%;"></span><span class="skel-bar h-lg" style="inline-size:52%; margin-top:6px;"></span></div>'
+  ).join("");
+  healthBox.innerHTML = '<div class="skel-scope" style="display:flex; flex-direction:column; gap:10px;"><span class="skel-bar h-lg" style="inline-size:70%;"></span><span class="skel-bar" style="inline-size:100%;"></span><span class="skel-bar" style="inline-size:88%;"></span></div>';
+
+  const holdings = (assets || [])
+    .filter((a) => Number(a.value) > 0)
+    .map((a) => ({
+      symbol: String(a.name || a.symbol || "").trim(),
+      value: Number(a.value) || 0,
+      asset_class: String(a.category || "Acciones"),
+      currency: String(a.currency || (a.category === "CEDEARs" || a.category === "Cripto" ? "USD" : "ARS")),
+    }));
+
+  try {
+    const res = await fetch("/api/portfolio/quantstats", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ holdings, benchmark, period }),
+    });
+    const d = await res.json();
+    if (!res.ok || d.error) {
+      kpiBox.innerHTML = `<p style="color:#b91c1c; font-size:13px;">${escHtml(d.error || "No se pudo calcular QuantStats.")}</p>`;
+      return;
+    }
+
+    const m = d.metrics || {};
+    const h = d.ghostfolio_health || {};
+    const exp = h.exposure || {};
+    document.querySelector("#qs-health-grade").textContent = `${h.score ?? "—"} / 100 · Nota ${h.grade || "—"}`;
+    document.querySelector("#qs-metrics-sub").textContent = `Benchmark: ${d.benchmark_label} · Período: ${d.period.toUpperCase()} · Activos: ${(d.tickers_analyzed || []).slice(0, 8).join(", ")}`;
+
+    const fmtS = (v, suf = "%") => `${Number(v) > 0 ? "+" : ""}${Number(v || 0).toFixed(2).replace(".", ",")}${suf}`;
+    const clsVal = (v) => (Number(v) >= 0 ? "color:#15803d;" : "color:#b91c1c;");
+
+    healthBox.innerHTML = `
+      <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--slate-700); font-weight:600;">
+        <span>Cobertura USD / CCL / Cripto: <strong style="color:#1e40af;">${Number(exp.usd_hard_pct || 0).toFixed(1)}%</strong></span>
+        <span>Exposición ARS: <strong>${Number(exp.ars_local_pct || 0).toFixed(1)}%</strong></span>
+      </div>
+      <div class="qs-fx-bar" role="img" aria-label="Distribución moneda dura vs ARS">
+        <div style="width:${Math.max(0, Math.min(100, Number(exp.usd_hard_pct || 0)))}%; background:#2855d9;"></div>
+        <div style="width:${Math.max(0, Math.min(100, Number(exp.ars_local_pct || 0)))}%; background:#94a3b8;"></div>
+      </div>
+      <div class="qs-check-list">
+        ${(h.checks || []).map((c) => `
+          <div class="qs-check-item">
+            <div class="qs-check-top">
+              <span>${escHtml(c.pillar)} (${c.points}/${c.max_points})</span>
+              <span class="qs-pill-status ${escHtml(c.status)}">${escHtml(c.status)}</span>
+            </div>
+            <div style="font-size:12px; color:var(--slate-600); line-height:1.4;">${escHtml(c.detail)}</div>
+          </div>
+        `).join("")}
+      </div>
+    `;
+
+    kpiBox.innerHTML = `
+      <div class="qs-kpi"><span>Retorno Cartera</span><strong style="${clsVal(m.total_return_pct)}">${fmtS(m.total_return_pct)}</strong></div>
+      <div class="qs-kpi"><span>Retorno ${escHtml(d.benchmark_label)}</span><strong style="${clsVal(m.benchmark_return_pct)}">${fmtS(m.benchmark_return_pct)}</strong></div>
+      <div class="qs-kpi"><span>Ratio Sharpe</span><strong style="${clsVal(m.sharpe)}">${Number(m.sharpe || 0).toFixed(2).replace(".", ",")}</strong></div>
+      <div class="qs-kpi"><span>Ratio Sortino</span><strong style="${clsVal(m.sortino)}">${Number(m.sortino || 0).toFixed(2).replace(".", ",")}</strong></div>
+      <div class="qs-kpi"><span>Max Drawdown</span><strong style="color:#b91c1c;">${fmtS(m.max_drawdown_pct)}</strong></div>
+      <div class="qs-kpi"><span>Volatilidad Anual</span><strong>${Number(m.annual_volatility_pct || 0).toFixed(2).replace(".", ",")}%</strong></div>
+      <div class="qs-kpi"><span>VaR 95% (1 Día)</span><strong style="color:#b91c1c;">${fmtS(m.var_95_pct)}</strong></div>
+      <div class="qs-kpi"><span>Beta / Alpha Anual</span><strong>${Number(m.beta || 0).toFixed(2)} / ${fmtS(m.alpha_annual_pct)}</strong></div>
+    `;
+
+    // Equity & Drawdown SVG chart
+    const curve = d.equity_curve || [];
+    if (svgEl && curve.length >= 2) {
+      const W = 720, H = 210, pL = 48, pR = 14, pT = 16, pB = 26;
+      const plotW = W - pL - pR, plotH = H - pT - pB;
+      const vals = curve.flatMap((c) => [c.portfolio_pct, c.benchmark_pct, c.drawdown_pct]);
+      const minV = Math.min(...vals, -5), maxV = Math.max(...vals, 5);
+      const toX = (i) => pL + (i / (curve.length - 1)) * plotW;
+      const toY = (v) => pT + plotH * (1 - (v - minV) / Math.max(maxV - minV, 1));
+      const y0 = toY(0);
+
+      const pLine = curve.map((c, i) => `${toX(i).toFixed(1)},${toY(c.portfolio_pct).toFixed(1)}`).join(" ");
+      const bLine = curve.map((c, i) => `${toX(i).toFixed(1)},${toY(c.benchmark_pct).toFixed(1)}`).join(" ");
+      const ddPoly = `${toX(0).toFixed(1)},${y0.toFixed(1)} ` + curve.map((c, i) => `${toX(i).toFixed(1)},${toY(c.drawdown_pct).toFixed(1)}`).join(" ") + ` ${toX(curve.length - 1).toFixed(1)},${y0.toFixed(1)}`;
+
+      let grid = "";
+      for (let s = 0; s <= 4; s++) {
+        const gv = minV + (s / 4) * (maxV - minV);
+        const gy = toY(gv);
+        grid += `<line x1="${pL}" y1="${gy}" x2="${W - pR}" y2="${gy}" stroke="#e2e8f0" stroke-dasharray="3,3"/>`;
+        grid += `<text x="${pL - 6}" y="${gy + 4}" fill="#64748b" font-size="10" text-anchor="end">${gv.toFixed(0)}%</text>`;
+      }
+      svgEl.innerHTML = `
+        ${grid}
+        <line x1="${pL}" y1="${y0}" x2="${W - pR}" y2="${y0}" stroke="#94a3b8" stroke-width="1"/>
+        <polygon points="${ddPoly}" fill="rgba(220, 38, 38, 0.14)"/>
+        <polyline fill="none" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="4,3" points="${bLine}"/>
+        <polyline fill="none" stroke="#2855d9" stroke-width="2.3" points="${pLine}"/>
+        <text x="${pL}" y="${H - 6}" fill="#64748b" font-size="10">${escHtml(curve[0].date)}</text>
+        <text x="${W - pR}" y="${H - 6}" fill="#64748b" font-size="10" text-anchor="end">${escHtml(curve[curve.length - 1].date)}</text>
+      `;
+    }
+
+    // Monthly Returns Heatmap
+    const hm = d.monthly_heatmap || [];
+    const mNames = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+    const cellStyle = (v) => {
+      if (v === null || v === undefined) return "background:#f1f5f9; color:#94a3b8;";
+      if (v >= 5) return "background:#16a34a; color:#ffffff;";
+      if (v >= 2) return "background:#86efac; color:#14532d;";
+      if (v > 0) return "background:#dcfce7; color:#166534;";
+      if (v <= -5) return "background:#dc2626; color:#ffffff;";
+      if (v <= -2) return "background:#fca5a5; color:#7f1d1d;";
+      return "background:#fee2e2; color:#991b1b;";
+    };
+    hmBox.innerHTML = hm.length
+      ? `<table class="qs-heatmap-table"><thead><tr><th>Año</th>${mNames.map((n) => `<th>${n}</th>`).join("")}<th>YTD</th></tr></thead><tbody>${
+          hm.map((row) => `
+            <tr>
+              <td style="background:#f8fafc; color:#0f172a;">${row.year}</td>
+              ${row.months.map((v) => `<td style="${cellStyle(v)}">${v == null ? "—" : `${v > 0 ? "+" : ""}${v.toFixed(1)}%`}</td>`).join("")}
+              <td style="${cellStyle(row.ytd_pct)}">${row.ytd_pct > 0 ? "+" : ""}${row.ytd_pct.toFixed(1)}%</td>
+            </tr>
+          `).join("")
+        }</tbody></table>`
+      : '<p style="font-size:13px; color:var(--slate-600);">Sin datos mensuales suficientes.</p>';
+  } catch (err) {
+    kpiBox.innerHTML = `<p style="color:#b91c1c; font-size:13px;">Error de red calculando QuantStats.</p>`;
+  }
+}
+
+document.querySelector("#btn-refresh-quantstats")?.addEventListener("click", loadQuantStatsTearSheet);
+document.querySelector("#qs-benchmark")?.addEventListener("change", loadQuantStatsTearSheet);
+document.querySelector("#qs-period")?.addEventListener("change", loadQuantStatsTearSheet);
+
 // Boot sequence: load local crypto holdings, check if backend already has an active IOL session, fetch crypto quotes & news digest
 loadCryptoFromStorage();
 (async function bootLiveClara() {
@@ -1617,6 +1763,7 @@ loadCryptoFromStorage();
       if (st.connected) {
         await refreshIolPortfolio();
         await loadIolOperations();
+        loadQuantStatsTearSheet();
         if (mcpJustConnected) setTradeMode("real");
         return;
       }
@@ -1624,4 +1771,5 @@ loadCryptoFromStorage();
   } catch {}
   syncIolHeaderUi();
   loadPortfolioNewsDigest();
+  loadQuantStatsTearSheet();
 })();

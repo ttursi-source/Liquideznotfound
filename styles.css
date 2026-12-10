@@ -1324,3 +1324,179 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
     animation: none;
   }
 }
+
+/* QuantStats Tear Sheet & Ghostfolio Health (Vista Clara) */
+.qs-select {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  color: var(--slate-900);
+  font-weight: 600;
+}
+
+.qs-layout {
+  display: grid;
+  grid-template-columns: minmax(290px, 0.92fr) minmax(0, 1.38fr);
+  gap: 14px;
+}
+
+@media (max-width: 980px) {
+  .qs-layout { grid-template-columns: 1fr; }
+}
+
+.qs-score-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  background: #e8f0fe;
+  color: #1e40af;
+  font-variant-numeric: tabular-nums;
+}
+
+.qs-fx-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--slate-100);
+  margin-block: 8px 6px;
+}
+
+.qs-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-block-start: 12px;
+}
+
+.qs-check-item {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 11px;
+  background: #f8fafc;
+}
+
+.qs-check-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--slate-900);
+  margin-bottom: 3px;
+}
+
+.qs-pill-status {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.qs-pill-status.OPTIMO { background: #dcfce7; color: #166534; }
+.qs-pill-status.ACEPTABLE { background: #fef3c7; color: #92400e; }
+.qs-pill-status.ALERTA { background: #fee2e2; color: #991b1b; }
+
+.qs-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .qs-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.qs-kpi {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 10px;
+  background: #f8fafc;
+}
+
+.qs-kpi span {
+  display: block;
+  font-size: 11px;
+  color: var(--slate-500);
+}
+
+.qs-kpi strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--slate-950);
+}
+
+.qs-chart-wrap {
+  margin-block-start: 14px;
+}
+
+.qs-chart-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--slate-700);
+  margin-bottom: 6px;
+}
+
+.qs-chart-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--slate-600);
+}
+
+.qs-chart-legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  margin-right: 3px;
+}
+
+.qs-svg {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #ffffff;
+  display: block;
+}
+
+.qs-heatmap-wrap {
+  overflow-x: auto;
+}
+
+.qs-heatmap-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 3px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.qs-heatmap-table th {
+  text-align: center;
+  color: var(--slate-600);
+  font-weight: 700;
+  padding: 5px 4px;
+}
+
+.qs-heatmap-table td {
+  text-align: center;
+  padding: 6px 4px;
+  border-radius: 6px;
+  font-weight: 700;
+}
