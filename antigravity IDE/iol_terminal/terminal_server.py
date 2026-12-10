@@ -137,10 +137,35 @@ INDEX_UNIVERSES: Dict[str, Dict[str, Any]] = {
         "region": "EE.UU.",
         "benchmark": "^GSPC",
         "symbols": [
-            "NVDA", "AAPL", "MSFT", "AMZN", "GOOGL", "META", "BRK-B", "TSLA",
-            "AVGO", "LLY", "JPM", "V", "XOM", "UNH", "MA", "COST", "HD", "PG",
-            "WMT", "JNJ", "NFLX", "BAC", "CRM", "ABBV", "CVX", "KO", "ORCL",
-            "AMD", "MRK", "PEP", "CSCO", "MCD", "IBM", "CAT", "GE", "NEE",
+            # Technology
+            "AAPL", "MSFT", "NVDA", "AVGO", "ORCL", "PLTR", "CRM", "AMD", "CSCO", "IBM",
+            "ACN", "INTU", "NOW", "QCOM", "TXN", "AMAT", "ADBE", "MU", "PANW", "CRWD",
+            "LRCX", "KLAC", "ADI", "ANET", "INTC", "APH", "DELL", "FTNT", "SNPS", "CDNS",
+            "MSI", "MRVL", "STX", "WDC", "ADP",
+            # Communication Services
+            "GOOGL", "META", "NFLX", "DIS", "TMUS", "VZ", "T", "CMCSA",
+            # Consumer Cyclical
+            "AMZN", "TSLA", "HD", "MCD", "LOW", "BKNG", "TJX", "UBER", "NKE", "SBUX",
+            "ABNB", "MAR", "HLT",
+            # Healthcare
+            "LLY", "UNH", "JNJ", "ABBV", "MRK", "TMO", "ABT", "AMGN", "ISRG", "PFE",
+            "DHR", "SYK", "BSX", "VRTX", "GILD", "BMY", "MDT", "CI", "CVS", "HCA", "REGN",
+            # Financial Services
+            "BRK-B", "JPM", "V", "MA", "BAC", "WFC", "GS", "MS", "BLK", "BX",
+            "SCHW", "AXP", "C", "SPGI", "CME", "CB", "PGR", "COF", "ICE", "PNC", "USB", "BK",
+            # Consumer Defensive
+            "WMT", "COST", "PG", "KO", "PEP", "PM", "MO", "MDLZ", "CL",
+            # Energy
+            "XOM", "CVX", "COP", "EOG", "SLB", "MPC", "OXY",
+            # Industrials
+            "GE", "RTX", "CAT", "HON", "UNP", "BA", "LMT", "DE", "ETN", "GEV",
+            "EMR", "PH", "WM", "UPS", "GD", "ITW",
+            # Basic Materials
+            "LIN", "SHW", "FCX", "NEM", "APD", "ECL",
+            # Real Estate
+            "WELL", "PLD", "AMT", "EQIX", "SPG",
+            # Utilities
+            "NEE", "SO", "DUK", "CEG", "AEP", "D",
         ],
     },
     "nasdaq100": {
@@ -207,6 +232,67 @@ CORR_DIVERSE_POOL: List[str] = [
     "LLY", "NEE", "NEM", "AEM", "YPF", "MELI", "VALE", "BABA", "VZ", "TLT",
     "GLD", "UUP", "VIXY", "SH", "SQQQ",
 ]
+
+# Instant GICS sector lookup across all 6 market-map indices (avoids 100+ extra quoteSummary calls)
+SYMBOL_SECTOR_MAP: Dict[str, str] = {
+    # Technology
+    **{s: "Technology" for s in (
+        "AAPL", "MSFT", "NVDA", "AVGO", "ORCL", "PLTR", "CRM", "AMD", "CSCO", "IBM",
+        "ACN", "INTU", "NOW", "QCOM", "TXN", "AMAT", "ADBE", "MU", "PANW", "CRWD",
+        "LRCX", "KLAC", "ADI", "ANET", "INTC", "APH", "DELL", "FTNT", "SNPS", "CDNS",
+        "MSI", "MRVL", "STX", "WDC", "ADP", "ARM", "TSM", "ASML", "SAP", "SHOP",
+        "SONY", "GLOB",
+    )},
+    # Communication Services
+    **{s: "Communication Services" for s in (
+        "GOOGL", "META", "NFLX", "DIS", "TMUS", "VZ", "T", "CMCSA", "SPOT", "TEO", "AMX",
+    )},
+    # Consumer Cyclical
+    **{s: "Consumer Cyclical" for s in (
+        "AMZN", "TSLA", "HD", "MCD", "LOW", "BKNG", "TJX", "UBER", "NKE", "SBUX",
+        "ABNB", "MAR", "HLT", "MELI", "DESP", "BABA", "PDD", "TM",
+    )},
+    # Healthcare
+    **{s: "Healthcare" for s in (
+        "LLY", "UNH", "JNJ", "ABBV", "MRK", "TMO", "ABT", "AMGN", "ISRG", "PFE",
+        "DHR", "SYK", "BSX", "VRTX", "GILD", "BMY", "MDT", "CI", "CVS", "HCA",
+        "REGN", "NVO", "AZN", "NVS", "SNY",
+    )},
+    # Financial Services
+    **{s: "Financial Services" for s in (
+        "BRK-B", "JPM", "V", "MA", "BAC", "WFC", "GS", "MS", "BLK", "BX",
+        "SCHW", "AXP", "C", "SPGI", "CME", "CB", "PGR", "COF", "ICE", "PNC",
+        "USB", "BK", "TRV", "GGAL", "BMA", "BBAR", "SUPV", "BYMA.BA", "ITUB",
+        "NU", "BBD", "BSAC", "BCH", "CIB", "PAGS", "HSBC", "SAN", "RY",
+    )},
+    # Consumer Defensive
+    **{s: "Consumer Defensive" for s in (
+        "WMT", "COST", "PG", "KO", "PEP", "PM", "MO", "MDLZ", "CL", "ABEV", "FMX", "UL", "CRESY",
+    )},
+    # Energy
+    **{s: "Energy" for s in (
+        "XOM", "CVX", "COP", "EOG", "SLB", "MPC", "OXY", "YPF", "VIST", "TGS",
+        "PBR", "EC", "SHEL", "TTE", "BP",
+    )},
+    # Industrials
+    **{s: "Industrials" for s in (
+        "GE", "RTX", "CAT", "HON", "UNP", "BA", "LMT", "DE", "ETN", "GEV",
+        "EMR", "PH", "WM", "UPS", "GD", "ITW", "MMM", "COME.BA", "PAC", "ASR", "CPA",
+    )},
+    # Basic Materials
+    **{s: "Basic Materials" for s in (
+        "LIN", "SHW", "FCX", "NEM", "APD", "ECL", "LOMA", "TX", "ALUA.BA",
+        "VALE", "GGB", "SQM", "RIO", "BHP",
+    )},
+    # Real Estate
+    **{s: "Real Estate" for s in (
+        "WELL", "PLD", "AMT", "EQIX", "SPG", "IRS",
+    )},
+    # Utilities
+    **{s: "Utilities" for s in (
+        "NEE", "SO", "DUK", "CEG", "AEP", "D", "PAM", "CEPU", "EDN", "TRAN.BA", "EBR", "SBS",
+    )},
+}
 
 
 class YahooLiveClient:
@@ -2699,6 +2785,7 @@ async def get_market_map(
                     "pe": qm["pe"],
                     "index_id": idx_id,
                     "index_label": idx_label,
+                    "sector": SYMBOL_SECTOR_MAP.get(qm["symbol"], "Other"),
                 }
             )
         stocks_raw.sort(key=lambda x: x["market_cap_usd"], reverse=True)
@@ -2783,12 +2870,34 @@ async def get_market_map(
         {**st, "metric_change": st.get(metric_field, 0.0)} for st in base["stocks_raw"]
     ]
 
+    # Market-cap-weighted sector summary for the 2-level Finviz/Koyfin-style sector treemap
+    sec_buckets: Dict[str, Dict[str, Any]] = {}
+    for st in stocks_out:
+        sec = st.get("sector") or "Other"
+        b = sec_buckets.setdefault(sec, {"sector": sec, "total_mcap_usd": 0.0, "weighted_chg": 0.0, "count": 0})
+        w = max(float(st.get("market_cap_usd") or 0.0), 1e8)
+        b["total_mcap_usd"] += w
+        b["weighted_chg"] += w * float(st.get("metric_change") or 0.0)
+        b["count"] += 1
+
+    sectors_out = [
+        {
+            "sector": b["sector"],
+            "total_mcap_usd": round(b["total_mcap_usd"], 0),
+            "metric_change": round(b["weighted_chg"] / b["total_mcap_usd"], 2) if b["total_mcap_usd"] > 0 else 0.0,
+            "count": b["count"],
+        }
+        for b in sec_buckets.values()
+    ]
+    sectors_out.sort(key=lambda x: x["total_mcap_usd"], reverse=True)
+
     return JSONResponse(
         {
             "available_indices": available_indices,
             "selected_indices": selected_indices,
             "metric": metric_code,
             "total_stocks": len(stocks_out),
+            "sectors": sectors_out,
             "stocks": stocks_out,
             "correlations": base["correlations"],
         }

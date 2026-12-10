@@ -1118,8 +1118,8 @@
     }
 
     dialog.map-dialog {
-      max-inline-size: 1220px;
-      width: 96%;
+      max-inline-size: 1400px;
+      width: 97%;
     }
 
     .map-controls-bar {
@@ -1154,7 +1154,7 @@
     .color-legend {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       font-size: 10.5px;
       color: var(--text-1);
       flex-wrap: wrap;
@@ -1164,70 +1164,176 @@
       display: inline-block;
       padding: 1px 6px;
       font-size: 10px;
-      font-weight: 700;
-      color: #f3f6fc;
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-weight: 600;
+      color: #f3f5f8;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 2px;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
     .treemap-canvas {
       position: relative;
       width: 100%;
-      height: 510px;
-      background: #05070b;
-      border: 1px solid var(--border);
+      height: clamp(540px, 68vh, 680px);
+      background: #15171b;
+      border: 1px solid #262a33;
+      border-radius: 4px;
       overflow: hidden;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .treemap-sector {
+      position: absolute;
+      overflow: hidden;
+      box-sizing: border-box;
+    }
+
+    .treemap-sector-head {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 2px 3px 1px;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 12px;
+      line-height: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    .treemap-sector-head .sec-name {
+      font-weight: 700;
+      color: #f1f3f7;
+      letter-spacing: -0.01em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .treemap-sector-head .sec-chg {
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .treemap-sector-head .sec-chg.up { color: #7bc667; }
+    .treemap-sector-head .sec-chg.down { color: #d97c8f; }
+    .treemap-sector-head .sec-chg.flat { color: #9aa2b1; }
+
+    .treemap-sector-body {
+      position: absolute;
+      top: 22px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #15171b;
     }
 
     .treemap-tile {
       position: absolute;
-      border: 1px solid #06080c;
-      color: #f3f6fc;
-      font-family: var(--font-mono);
-      padding: 2px 3px;
+      box-sizing: border-box;
+      border: 1px solid #15171b;
+      color: #f3f5f8;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-variant-numeric: tabular-nums;
+      padding: 5px 6px;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
+      align-items: flex-start;
+      justify-content: flex-start;
+      text-align: left;
       overflow: hidden;
       cursor: pointer;
-      transition: filter 0.12s ease;
-      gap: 1px;
+      transition: filter 0.1s ease, border-color 0.1s ease;
+      gap: 2px;
+      border-radius: 0;
     }
 
-    .treemap-tile:hover {
-      filter: brightness(1.18);
-      border-color: #ffffff;
-      z-index: 4;
+    .treemap-tile:hover,
+    .treemap-tile:focus-visible {
+      filter: brightness(1.16);
+      border-color: #f4f6fa;
+      outline: none;
+      z-index: 6;
     }
 
     .treemap-tile strong {
-      font-size: 11px;
-      font-weight: 800;
-      line-height: 1.1;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+      font-weight: 600;
+      line-height: 1.08;
+      letter-spacing: -0.01em;
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
       white-space: nowrap;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: clip;
     }
 
     .treemap-tile span {
-      font-size: 10px;
-      font-weight: 700;
-      line-height: 1.1;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+      font-weight: 400;
+      opacity: 0.94;
+      line-height: 1.08;
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.22);
       white-space: nowrap;
     }
 
-    .treemap-tile small {
-      font-size: 9px;
-      opacity: 0.92;
-      line-height: 1.05;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
-      white-space: nowrap;
+    .treemap-tile.is-vertical {
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 2px 1px;
     }
 
-    .treemap-tile.is-compact strong { font-size: 9.5px; }
-    .treemap-tile.is-compact span { font-size: 8.5px; }
-    .treemap-tile.is-tiny strong { font-size: 8px; }
+    .treemap-tile.is-vertical strong {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      letter-spacing: 0.01em;
+    }
+
+    .treemap-tile.is-blank {
+      padding: 0;
+    }
+
+    .treemap-skel-grid {
+      display: grid;
+      grid-template-columns: 1.45fr 1.25fr 1.15fr 0.85fr;
+      grid-template-rows: 1.35fr 1fr;
+      gap: 10px;
+      width: 100%;
+      height: 100%;
+      padding: 10px;
+      box-sizing: border-box;
+    }
+
+    .treemap-skel-sector {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-height: 0;
+    }
+
+    .treemap-skel-head {
+      height: 14px;
+      width: 58%;
+      border-radius: 3px;
+    }
+
+    .treemap-skel-tiles {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      grid-template-rows: 1.2fr 1fr;
+      gap: 2px;
+    }
+
+    .treemap-skel-tiles > div {
+      border-radius: 1px;
+    }
 
     .corr-svg {
       width: 100%;
@@ -2913,7 +3019,7 @@
           <button type="button" class="tf-btn idx-pill" data-idx="sp500" aria-pressed="true">S&amp;P 500</button>
           <button type="button" class="tf-btn idx-pill" data-idx="nasdaq100" aria-pressed="false">Nasdaq 100</button>
           <button type="button" class="tf-btn idx-pill" data-idx="dow30" aria-pressed="false">Dow Jones 30</button>
-          <button type="button" class="tf-btn idx-pill" data-idx="merval" aria-pressed="true">S&amp;P Merval (ARG)</button>
+          <button type="button" class="tf-btn idx-pill" data-idx="merval" aria-pressed="false">S&amp;P Merval (ARG)</button>
           <button type="button" class="tf-btn idx-pill" data-idx="latam" aria-pressed="false">LatAm &amp; Brasil</button>
           <button type="button" class="tf-btn idx-pill" data-idx="global" aria-pressed="false">Europa &amp; Asia</button>
           <button type="button" class="tf-btn" id="btn-map-all-indices" aria-pressed="false">Todos</button>
@@ -2941,11 +3047,13 @@
     <div class="hover-readout" id="map-hover-readout">
       <span>Cargando mapa en vivo...</span>
       <div class="color-legend">
-        <span class="swatch" style="background:#9e1c24;">≤ -3%</span>
-        <span class="swatch" style="background:#782228;">-1,5%</span>
-        <span class="swatch" style="background:#232c3d;">0%</span>
-        <span class="swatch" style="background:#176037;">+1,5%</span>
-        <span class="swatch" style="background:#127d3f;">≥ +3%</span>
+        <span class="swatch" style="background:#c8647b;">≤ -4%</span>
+        <span class="swatch" style="background:#a05163;">-2%</span>
+        <span class="swatch" style="background:#653945;">-1%</span>
+        <span class="swatch" style="background:#2e323b;">0%</span>
+        <span class="swatch" style="background:#406630;">+1%</span>
+        <span class="swatch" style="background:#4b7a35;">+2%</span>
+        <span class="swatch" style="background:#5f9e41;">≥ +3,5%</span>
       </div>
     </div>
 
@@ -3028,7 +3136,7 @@
     let activeCorrPeriod = '6M';
     let activeCorrFilter = 'ALL';
     const ALL_INDEX_IDS = ['sp500', 'nasdaq100', 'dow30', 'merval', 'latam', 'global'];
-    let selectedMapIndices = ['sp500', 'merval'];
+    let selectedMapIndices = ['sp500'];
     let activeMapMode = 'treemap';
     let activeMapMetric = '1D';
     let activeNetFilter = 'ALL';
@@ -4530,41 +4638,120 @@
     }
 
     function treemapTileBg(pct) {
-      if (pct >= 3.0) return '#127d3f';
-      if (pct >= 1.2) return '#176037';
-      if (pct > 0.15) return '#15452b';
-      if (pct >= -0.15) return '#232c3d';
-      if (pct > -1.2) return '#522329';
-      if (pct > -3.0) return '#782228';
-      return '#9e1c24';
+      if (pct >= 3.5) return '#5f9e41';
+      if (pct >= 1.5) return '#4b7a35';
+      if (pct >= 0.6) return '#406630';
+      if (pct > 0.05) return '#354f2b';
+      if (pct >= -0.05) return '#2e323b';
+      if (pct > -0.75) return '#4e3038';
+      if (pct > -2.0) return '#653945';
+      if (pct > -4.0) return '#a05163';
+      return '#c8647b';
     }
 
-    function layoutBinaryTreemap(items, x, y, w, h, out) {
-      if (!items.length || w <= 0 || h <= 0) return;
-      if (items.length === 1) {
-        out.push({ stock: items[0].stock, x, y, w, h });
-        return;
+    function fmtMapPct(pct, includeSpace = true) {
+      const val = Number(pct || 0);
+      const sign = val > 0 ? '+' : '';
+      const num = val.toFixed(2).replace('.', ',');
+      return `${sign}${num}${includeSpace ? ' %' : '%'}`;
+    }
+
+    function layoutSquarified(items, x, y, w, h) {
+      const valid = items
+        .filter((it) => it && Number(it.weight) > 0)
+        .sort((a, b) => b.weight - a.weight);
+      const out = [];
+      if (!valid.length || w <= 0 || h <= 0) return out;
+
+      const totalWeight = valid.reduce((acc, it) => acc + it.weight, 0);
+      if (totalWeight <= 0) return out;
+
+      const scale = (w * h) / totalWeight;
+      const scaled = valid.map((it) => ({ ...it, area: it.weight * scale }));
+
+      const worstRatio = (row, side) => {
+        if (!row.length || side <= 0) return Infinity;
+        let sum = 0;
+        let maxA = 0;
+        let minA = Infinity;
+        for (let i = 0; i < row.length; i++) {
+          const a = row[i].area;
+          sum += a;
+          if (a > maxA) maxA = a;
+          if (a < minA) minA = a;
+        }
+        if (sum <= 0 || minA <= 0) return Infinity;
+        const s2 = side * side;
+        const sum2 = sum * sum;
+        return Math.max((s2 * maxA) / sum2, sum2 / (s2 * minA));
+      };
+
+      let rx = x, ry = y, rw = w, rh = h;
+      let idx = 0;
+
+      while (idx < scaled.length && rw > 0 && rh > 0) {
+        const vertical = rw >= rh;
+        const side = vertical ? rh : rw;
+        const row = [scaled[idx]];
+        let best = worstRatio(row, side);
+        idx++;
+
+        while (idx < scaled.length) {
+          const candidate = row.concat(scaled[idx]);
+          const nextRatio = worstRatio(candidate, side);
+          if (nextRatio <= best) {
+            row.push(scaled[idx]);
+            best = nextRatio;
+            idx++;
+          } else {
+            break;
+          }
+        }
+
+        const isFinalStrip = idx >= scaled.length;
+        const rowArea = row.reduce((acc, it) => acc + it.area, 0);
+        const thickness = side > 0 ? rowArea / side : 0;
+
+        if (vertical) {
+          const colW = isFinalStrip ? rw : Math.min(rw, thickness);
+          let cy = ry;
+          for (let i = 0; i < row.length; i++) {
+            const isLast = i === row.length - 1;
+            const ch = isLast ? Math.max(0, ry + rh - cy) : (colW > 0 ? row[i].area / colW : 0);
+            out.push({ item: row[i], x: rx, y: cy, w: colW, h: ch });
+            cy += ch;
+          }
+          rx += colW;
+          rw = Math.max(0, rw - colW);
+        } else {
+          const rowH = isFinalStrip ? rh : Math.min(rh, thickness);
+          let cx = rx;
+          for (let i = 0; i < row.length; i++) {
+            const isLast = i === row.length - 1;
+            const cw = isLast ? Math.max(0, rx + rw - cx) : (rowH > 0 ? row[i].area / rowH : 0);
+            out.push({ item: row[i], x: cx, y: ry, w: cw, h: rowH });
+            cx += cw;
+          }
+          ry += rowH;
+          rh = Math.max(0, rh - rowH);
+        }
       }
-      const total = items.reduce((acc, it) => acc + it.weight, 0);
-      if (total <= 0) return;
-      const half = total / 2;
-      let acc = 0;
-      let split = 1;
-      for (let i = 0; i < items.length - 1; i++) {
-        acc += items[i].weight;
-        split = i + 1;
-        if (acc >= half) break;
-      }
-      const leftRatio = Math.max(0.05, Math.min(0.95, acc / total));
-      if (w >= h) {
-        const wLeft = w * leftRatio;
-        layoutBinaryTreemap(items.slice(0, split), x, y, wLeft, h, out);
-        layoutBinaryTreemap(items.slice(split), x + wLeft, y, w - wLeft, h, out);
-      } else {
-        const hTop = h * leftRatio;
-        layoutBinaryTreemap(items.slice(0, split), x, y, w, hTop, out);
-        layoutBinaryTreemap(items.slice(split), x, y + hTop, w, h - hTop, out);
-      }
+      return out;
+    }
+
+    function renderTreemapSkeleton(canvas) {
+      const blocks = Array.from({ length: 8 }, () => `
+        <div class="treemap-skel-sector">
+          <div class="skel treemap-skel-head"></div>
+          <div class="treemap-skel-tiles">
+            <div class="skel"></div>
+            <div class="skel"></div>
+            <div class="skel"></div>
+            <div class="skel"></div>
+          </div>
+        </div>
+      `).join('');
+      canvas.innerHTML = `<div class="treemap-skel-grid" role="status" aria-label="Cargando mapa sectorial en vivo">${blocks}</div>`;
     }
 
     function renderMarketMap() {
@@ -4579,15 +4766,18 @@
 
       const legendHtml = `
         <div class="color-legend">
-          <span class="swatch" style="background:#9e1c24;">≤ -3%</span>
-          <span class="swatch" style="background:#782228;">-1,5%</span>
-          <span class="swatch" style="background:#232c3d;">0%</span>
-          <span class="swatch" style="background:#176037;">+1,5%</span>
-          <span class="swatch" style="background:#127d3f;">≥ +3%</span>
+          <span class="swatch" style="background:#c8647b;">≤ -4%</span>
+          <span class="swatch" style="background:#a05163;">-2%</span>
+          <span class="swatch" style="background:#653945;">-1%</span>
+          <span class="swatch" style="background:#2e323b;">0%</span>
+          <span class="swatch" style="background:#406630;">+1%</span>
+          <span class="swatch" style="background:#4b7a35;">+2%</span>
+          <span class="swatch" style="background:#5f9e41;">≥ +3,5%</span>
         </div>
       `;
 
-      const defaultSummary = `<span><strong>${data.total_stocks} acciones en vivo</strong> (${esc(idxLabels)}) · Variación <strong>${esc(activeMapMetric)}</strong> · Clic en cualquier acción para analizarla</span>`;
+      const sectorCount = (data.sectors || []).length;
+      const defaultSummary = `<span><strong>${data.total_stocks} acciones en vivo</strong>${sectorCount ? ` · ${sectorCount} sectores` : ''} (${esc(idxLabels)}) · Variación <strong>${esc(activeMapMetric)}</strong> · Clic en cualquier acción para analizarla</span>`;
       const setMapReadout = (htmlStr) => {
         readout.innerHTML = `${htmlStr}${legendHtml}`;
       };
@@ -4595,53 +4785,160 @@
 
       if (activeMapMode === 'treemap') {
         const canvas = document.getElementById('map-treemap-canvas');
-        const W = 1200, H = 510;
-        const weighted = (data.stocks || []).map((st) => ({
-          stock: st,
-          weight: Math.pow(Math.max(st.market_cap_usd || 1e9, 5e8), 0.44),
-        }));
-        const rects = [];
-        layoutBinaryTreemap(weighted, 0, 0, W, H, rects);
+        const W = Math.max(960, Math.round(canvas.clientWidth || 1320));
+        const H = Math.max(540, Math.round(canvas.clientHeight || 620));
+        const outerPad = 8;
+        const sectorGap = 9;
+        const headerH = 22;
 
-        canvas.innerHTML = rects.map((r, i) => {
-          const st = r.stock;
-          const pct = Number(st.metric_change || 0);
-          const sign = pct > 0 ? '+' : '';
-          const leftPct = ((r.x / W) * 100).toFixed(3);
-          const topPct = ((r.y / H) * 100).toFixed(3);
-          const wPct = ((r.w / W) * 100).toFixed(3);
-          const hPct = ((r.h / H) * 100).toFixed(3);
-          const isTiny = r.w < 46 || r.h < 28;
-          const isCompact = !isTiny && (r.w < 78 || r.h < 46);
-          const cls = isTiny ? 'treemap-tile is-tiny' : (isCompact ? 'treemap-tile is-compact' : 'treemap-tile');
+        // Group stocks by GICS sector and attach weighted sector metric_change
+        const sectorMetaMap = new Map((data.sectors || []).map((s) => [s.sector, s]));
+        const bySector = new Map();
+        for (const st of (data.stocks || [])) {
+          const sec = st.sector || 'Other';
+          if (!bySector.has(sec)) bySector.set(sec, []);
+          bySector.get(sec).push(st);
+        }
+
+        const sectorNodes = [];
+        for (const [sector, stocks] of bySector.entries()) {
+          const meta = sectorMetaMap.get(sector);
+          const rawMcap = meta
+            ? Number(meta.total_mcap_usd || 0)
+            : stocks.reduce((acc, s) => acc + Math.max(Number(s.market_cap_usd || 0), 1e9), 0);
+          let secChg = 0;
+          if (meta && typeof meta.metric_change === 'number') {
+            secChg = meta.metric_change;
+          } else {
+            let wSum = 0, cSum = 0;
+            for (const s of stocks) {
+              const mc = Math.max(Number(s.market_cap_usd || 0), 1e9);
+              wSum += mc;
+              cSum += mc * Number(s.metric_change || 0);
+            }
+            secChg = wSum > 0 ? cSum / wSum : 0;
+          }
+          sectorNodes.push({
+            sector,
+            stocks,
+            metric_change: secChg,
+            total_mcap_usd: rawMcap,
+            weight: Math.pow(Math.max(rawMcap, 5e9), 0.78),
+          });
+        }
+
+        const sectorRects = layoutSquarified(
+          sectorNodes,
+          outerPad,
+          outerPad,
+          W - outerPad * 2,
+          H - outerPad * 2
+        );
+
+        const stockLookup = [];
+        const sectorHtml = sectorRects.map((sr) => {
+          const sec = sr.item;
+          const halfGap = sectorGap / 2;
+          const sx = sr.x + halfGap;
+          const sy = sr.y + halfGap;
+          const sw = Math.max(0, sr.w - sectorGap);
+          const sh = Math.max(0, sr.h - sectorGap);
+          if (sw < 18 || sh < 28) return '';
+
+          const bodyH = Math.max(4, sh - headerH);
+          const weightedStocks = sec.stocks.map((st) => ({
+            stock: st,
+            weight: Math.pow(Math.max(Number(st.market_cap_usd || 0), 5e8), 0.65),
+          }));
+          const tileRects = layoutSquarified(weightedStocks, 0, 0, sw, bodyH);
+
+          const secChg = Number(sec.metric_change || 0);
+          const secCls = secChg > 0.005 ? 'up' : (secChg < -0.005 ? 'down' : 'flat');
+          const secTitle = sw < 125 ? sec.sector.replace('Consumer ', 'Cons. ').replace('Communication ', 'Comm. ').replace('Financial ', 'Fin. ').replace('Basic ', '') : sec.sector;
+
+          const tilesHtml = tileRects.map((tr) => {
+            const st = tr.item.stock;
+            const tileIdx = stockLookup.length;
+            stockLookup.push(st);
+            const pct = Number(st.metric_change || 0);
+            const tw = tr.w;
+            const th = tr.h;
+
+            const leftPct = ((tr.x / sw) * 100).toFixed(4);
+            const topPct = ((tr.y / bodyH) * 100).toFixed(4);
+            const wPct = ((tw / sw) * 100).toFixed(4);
+            const hPct = ((th / bodyH) * 100).toFixed(4);
+
+            const isVertical = th > tw * 1.45 && tw >= 15 && tw < 42 && th >= 30;
+            const isBlank = !isVertical && (tw < 22 || th < 14);
+
+            let cls = 'treemap-tile';
+            let innerHtml = '';
+            let padStyle = '';
+
+            if (isBlank) {
+              cls += ' is-blank';
+            } else if (isVertical) {
+              cls += ' is-vertical';
+              const vSize = Math.max(8, Math.min(11.5, tw * 0.56, th / Math.max(st.symbol.length * 0.72, 3.2)));
+              innerHtml = `<strong style="font-size:${vSize.toFixed(1)}px;">${esc(st.symbol)}</strong>`;
+            } else {
+              const showPct = tw >= 40 && th >= 30;
+              const symLen = Math.max(st.symbol.length, 3);
+              const maxSymByW = (tw - 8) / (symLen * 0.66);
+              const maxSymByH = showPct ? (th - 10) * 0.42 : (th - 4) * 0.72;
+              const symSize = Math.max(8.5, Math.min(18.5, maxSymByW, maxSymByH));
+              const pctSize = Math.max(8.5, Math.min(14.5, symSize * 0.84, (tw - 8) / 5.4));
+              const padY = th >= 52 ? 5 : (th >= 28 ? 3 : 1);
+              const padX = tw >= 60 ? 6 : (tw >= 36 ? 4 : 2);
+              padStyle = `padding:${padY}px ${padX}px;`;
+              const pctStr = fmtMapPct(pct, tw >= 64);
+              innerHtml = `
+                <strong style="font-size:${symSize.toFixed(1)}px;">${esc(st.symbol)}</strong>
+                ${showPct ? `<span style="font-size:${pctSize.toFixed(1)}px;">${esc(pctStr)}</span>` : ''}
+              `;
+            }
+
+            return `
+              <button
+                type="button"
+                class="${cls}"
+                data-open-sym="${esc(st.symbol)}"
+                data-tile-idx="${tileIdx}"
+                aria-label="Abrir ${esc(st.symbol)} (${esc(st.name)}, ${esc(sec.sector)}), ${esc(fmtMapPct(pct))}"
+                style="left:${leftPct}%; top:${topPct}%; width:${wPct}%; height:${hPct}%; background:${treemapTileBg(pct)}; ${padStyle}"
+              >${innerHtml}</button>
+            `;
+          }).join('');
+
+          const sLeft = ((sx / W) * 100).toFixed(4);
+          const sTop = ((sy / H) * 100).toFixed(4);
+          const sW = ((sw / W) * 100).toFixed(4);
+          const sH = ((sh / H) * 100).toFixed(4);
+
           return `
-            <button
-              type="button"
-              class="${cls}"
-              data-open-sym="${esc(st.symbol)}"
-              data-tile-idx="${i}"
-              aria-label="Abrir ${esc(st.symbol)} ${esc(st.name)}, ${sign}${fmtNum(pct, 2)}%"
-              style="left:${leftPct}%; top:${topPct}%; width:${wPct}%; height:${hPct}%; background:${treemapTileBg(pct)};"
-            >
-              <strong>${esc(st.symbol)}</strong>
-              ${!isTiny ? `<span>${sign}${fmtNum(pct, 2)}%</span>` : ''}
-              ${!isTiny && !isCompact ? `<small>${esc(st.currency)} ${fmtNum(st.price, st.price < 20 ? 2 : 0)}</small>` : ''}
-            </button>
+            <section class="treemap-sector" aria-label="${esc(sec.sector)} ${esc(fmtMapPct(secChg))}" style="left:${sLeft}%; top:${sTop}%; width:${sW}%; height:${sH}%;">
+              <div class="treemap-sector-head" title="${esc(sec.sector)} ${esc(fmtMapPct(secChg))}">
+                <span class="sec-name">${esc(secTitle)}</span>
+                <span class="sec-chg ${secCls}">${esc(fmtMapPct(secChg))}</span>
+              </div>
+              <div class="treemap-sector-body">${tilesHtml}</div>
+            </section>
           `;
         }).join('');
 
+        canvas.innerHTML = sectorHtml || '<p style="color:var(--text-2); padding:20px;">Sin acciones disponibles para los índices elegidos.</p>';
+
         canvas.querySelectorAll('.treemap-tile').forEach((tile) => {
-          const st = rects[Number(tile.dataset.tileIdx)]?.stock;
+          const st = stockLookup[Number(tile.dataset.tileIdx)];
           if (!st) return;
           const showInfo = () => {
-            const c1d = st.change_1d >= 0 ? '+' : '';
-            const c1y = st.change_1y >= 0 ? '+' : '';
             setMapReadout(`
               <span>
-                <strong class="amber">${esc(st.symbol)}</strong> ${esc(st.name)} · <span class="cyan">${esc(st.index_label)}</span>
+                <strong class="amber">${esc(st.symbol)}</strong> ${esc(st.name)} · <span class="cyan">${esc(st.sector || 'Other')}</span> · ${esc(st.index_label)}
                 · ${esc(st.currency)} <strong>${fmtNum(st.price, 2)}</strong>
-                · 1D: <strong class="${st.change_1d >= 0 ? 'up' : 'down'}">${c1d}${fmtNum(st.change_1d, 2)}%</strong>
-                · 1A: <strong class="${st.change_1y >= 0 ? 'up' : 'down'}">${c1y}${fmtNum(st.change_1y, 2)}%</strong>
+                · 1D: <strong class="${st.change_1d >= 0 ? 'up' : 'down'}">${esc(fmtMapPct(st.change_1d, false))}</strong>
+                · 1A: <strong class="${st.change_1y >= 0 ? 'up' : 'down'}">${esc(fmtMapPct(st.change_1y, false))}</strong>
                 · Cap: USD ${fmtCompact(st.market_cap_usd)}
               </span>
             `);
@@ -4803,6 +5100,8 @@
       syncMapControlStates();
       const readout = document.getElementById('map-hover-readout');
       readout.querySelector('span').textContent = `Cargando acciones en vivo (${selectedMapIndices.join(', ')})...`;
+      const canvas = document.getElementById('map-treemap-canvas');
+      if (canvas && activeMapMode === 'treemap') renderTreemapSkeleton(canvas);
       try {
         const res = await fetch(`/api/market/map?indices=${encodeURIComponent(selectedMapIndices.join(','))}&metric=${encodeURIComponent(activeMapMetric)}`);
         const data = await res.json();
@@ -4816,6 +5115,13 @@
         readout.querySelector('span').innerHTML = '<strong class="down">Error de red al consultar cotizaciones del índice.</strong>';
       }
     }
+
+    let _mapResizeTimer = null;
+    window.addEventListener('resize', () => {
+      if (!mapDialog.open || activeMapMode !== 'treemap' || !currentMarketMapData) return;
+      clearTimeout(_mapResizeTimer);
+      _mapResizeTimer = setTimeout(() => renderMarketMap(), 120);
+    });
 
     function openMarketMap() {
       if (!mapDialog.open) mapDialog.showModal();
