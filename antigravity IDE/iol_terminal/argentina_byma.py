@@ -370,3 +370,324 @@ async def get_byma_panel(
         "items": filtered[: max(1, min(limit, 250))],
         "source": "BYMA Open Data (open.bymadata.com.ar)",
     }
+
+
+# Official BYMA CEDEAR conversion ratios (CEDEARs per 1 underlying US share)
+CEDEAR_RATIOS: dict[str, tuple[str, float]] = {
+    "AAPL": ("AAPL", 20.0),
+    "MSFT": ("MSFT", 30.0),
+    "NVDA": ("NVDA", 24.0),
+    "GOOGL": ("GOOGL", 58.0),
+    "AMZN": ("AMZN", 144.0),
+    "META": ("META", 24.0),
+    "TSLA": ("TSLA", 15.0),
+    "MELI": ("MELI", 120.0),
+    "KO": ("KO", 5.0),
+    "SPY": ("SPY", 20.0),
+    "QQQ": ("QQQ", 20.0),
+    "DIA": ("DIA", 20.0),
+    "EWZ": ("EWZ", 2.0),
+    "AMD": ("AMD", 10.0),
+    "NFLX": ("NFLX", 48.0),
+    "DIS": ("DIS", 12.0),
+    "V": ("V", 18.0),
+    "MA": ("MA", 33.0),
+    "JPM": ("JPM", 15.0),
+    "BAC": ("BAC", 4.0),
+    "WMT": ("WMT", 18.0),
+    "JNJ": ("JNJ", 15.0),
+    "XOM": ("XOM", 10.0),
+    "CVX": ("CVX", 16.0),
+    "PFE": ("PFE", 4.0),
+    "INTC": ("INTC", 5.0),
+    "BABA": ("BABA", 9.0),
+    "NU": ("NU", 2.0),
+    "VALE": ("VALE", 2.0),
+    "PBR": ("PBR", 1.0),
+    "GLOB": ("GLOB", 18.0),
+    "VIST": ("VIST", 3.0),
+    "COIN": ("COIN", 27.0),
+    "PLTR": ("PLTR", 3.0),
+    "ORCL": ("ORCL", 3.0),
+    "AVGO": ("AVGO", 39.0),
+    "BRKB": ("BRK-B", 22.0),
+    "PEP": ("PEP", 18.0),
+    "MCD": ("MCD", 24.0),
+    "NKE": ("NKE", 12.0),
+    "SBUX": ("SBUX", 12.0),
+    "UBER": ("UBER", 2.0),
+    "SHOP": ("SHOP", 107.0),
+    "SPOT": ("SPOT", 28.0),
+    "TSM": ("TSM", 9.0),
+    "QCOM": ("QCOM", 11.0),
+    "IBM": ("IBM", 15.0),
+    "CSCO": ("CSCO", 5.0),
+    "PG": ("PG", 15.0),
+    "UNH": ("UNH", 33.0),
+    "LLY": ("LLY", 56.0),
+    "ABBV": ("ABBV", 10.0),
+    "COST": ("COST", 48.0),
+    "HD": ("HD", 32.0),
+    "GOLD": ("GOLD", 2.0),
+    "GLD": ("GLD", 50.0),
+}
+
+_ARB_CACHE: dict[str, Any] = {"ts": 0.0, "data": None}
+_BONDS_CACHE: dict[str, Any] = {"ts": 0.0, "data": None}
+
+YF_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    )
+}
+
+
+async def _fetch_us_price(client: httpx.AsyncClient, yf_sym: str) -> tuple[str, float, float]:
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{yf_sym}?range=2d&interval=1d"
+    try:
+        r = await client.get(url, headers=YF_HEADERS)
+        if r.status_code != 200:
+            return yf_sym, 0.0, 0.0
+        meta = (r.json().get("chart", {}).get("result") or [{}])[0].get("meta", {})
+        px = _safe_float(meta.get("regularMarketPrice"))
+        prev = _safe_float(meta.get("chartPreviousClose") or meta.get("previousClose"))
+        chg = ((px - prev) / prev) * 100.0 if (px > 0 and prev > 0) else 0.0
+        return yf_sym, px, chg
+    except Exception:
+        return yf_sym, 0.0, 0.0
+
+
+async def get_cedear_arbitrage(force_refresh: bool = False) -> dict[str, Any]:
+    now = time.time()
+    if not force_refresh and _ARB_CACHE["data"] and (now - _ARB_CACHE["ts"] < 90):
+        return _ARB_CACHE["data"]
+
+    byma_res, macro_res = await asyncio.gather(
+        get_byma_panel("cedears", limit=250, force_refresh=force_refresh),
+        get_argentina_macro(force_refresh=False),
+    )
+
+    byma_items = byma_res.get("items") or []
+    # Match ARS CEDEAR species (exclude D/C USD suffixes)
+    ars_map: dict[str, dict[str, Any]] = {}
+    for it in byma_items:
+        sym = it["symbol"].upper()
+        if sym in CEDEAR_RATIOS and it["currency"] == "ARS" and it["last"] > 0:
+            ars_map[sym] = it
+
+    # Take up to 40 most-liquid matched CEDEARs
+    active_syms = sorted(ars_map.keys(), key=lambda s: ars_map[s]["volume_amount"], reverse=True)[:40]
+
+    async with httpx.AsyncClient(timeout=12.0, follow_redirects=True) as client:
+        us_results = await asyncio.gather(
+            *[_fetch_us_price(client, CEDEAR_RATIOS[s][0]) for s in active_syms]
+        )
+
+    us_map = {yf_s: (px, chg) for yf_s, px, chg in us_results if px > 0}
+    ref_ccl = _safe_float((macro_res.get("summary") or {}).get("ccl_venta"), 0.0)
+
+    raw_rows: list[dict[str, Any]] = []
+    for sym in active_syms:
+        yf_sym, ratio = CEDEAR_RATIOS[sym]
+        if yf_sym not in us_map:
+            continue
+        us_px, us_chg = us_map[yf_sym]
+        b_it = ars_map[sym]
+        ars_px = b_it["last"]
+        ccl_impl = (ars_px * ratio) / us_px
+        # Guard against stale ratio / corporate split outlier
+        if ref_ccl > 0 and not (ref_ccl * 0.72 <= ccl_impl <= ref_ccl * 1.32):
+            continue
+        raw_rows.append(
+            {
+                "symbol": sym,
+                "us_symbol": yf_sym,
+                "ratio": ratio,
+                "ars_price": round(ars_px, 2),
+                "us_price_usd": round(us_px, 2),
+                "ars_change_pct": b_it["change_pct"],
+                "us_change_pct": round(us_chg, 2),
+                "ccl_implicito": round(ccl_impl, 2),
+                "volume_ars": b_it["volume_amount"],
+                "spread_pct": b_it["spread_pct"],
+            }
+        )
+
+    if not raw_rows:
+        return {
+            "median_ccl": ref_ccl,
+            "ref_ccl_dolarapi": ref_ccl,
+            "count": 0,
+            "items": [],
+            "source": "BYMA Open Data + Yahoo Finance",
+        }
+
+    ccls_sorted = sorted(r["ccl_implicito"] for r in raw_rows)
+    mid = len(ccls_sorted) // 2
+    median_ccl = ccls_sorted[mid] if len(ccls_sorted) % 2 == 1 else (ccls_sorted[mid - 1] + ccls_sorted[mid]) / 2.0
+
+    for r in raw_rows:
+        dev = ((r["ccl_implicito"] - median_ccl) / median_ccl) * 100.0
+        r["desvio_pct"] = round(dev, 2)
+        if dev <= -0.75:
+            r["estado"] = "BARATO"
+        elif dev >= 0.75:
+            r["estado"] = "CARO"
+        else:
+            r["estado"] = "EN LÍNEA"
+
+    # Sort cheapest implied CCL first (best arbitrage opportunities on top!)
+    raw_rows.sort(key=lambda x: x["desvio_pct"])
+
+    result = {
+        "median_ccl": round(median_ccl, 2),
+        "ref_ccl_dolarapi": round(ref_ccl, 2),
+        "cheapest": raw_rows[0],
+        "most_expensive": raw_rows[-1],
+        "count": len(raw_rows),
+        "items": raw_rows,
+        "source": "BYMA Open Data (CEDEARs ARS) + Yahoo Finance (Subyacente USD)",
+    }
+    _ARB_CACHE["ts"] = now
+    _ARB_CACHE["data"] = result
+    return result
+
+
+# Argentine Sovereign Dollar Bonds (Step-up restructured 2020 schedules)
+# Each entry: law, maturity_year, residual_vn (per 100 original VN as of late 2026), coupon_annual_pct, amort_per_sem_pct, next_pay_date
+SOVEREIGN_BONDS_SPEC: dict[str, dict[str, Any]] = {
+    "AL29": {"law": "Ley ARG", "maturity": "2029-07-09", "residual_vn": 60.0, "coupon_pct": 1.00, "amort_sem_vn": 10.0, "next_pay": "2027-01-09"},
+    "GD29": {"law": "Ley NY",  "maturity": "2029-07-09", "residual_vn": 60.0, "coupon_pct": 1.00, "amort_sem_vn": 10.0, "next_pay": "2027-01-09"},
+    "AL30": {"law": "Ley ARG", "maturity": "2030-07-09", "residual_vn": 64.0, "coupon_pct": 0.75, "amort_sem_vn": 8.0,  "next_pay": "2027-01-09"},
+    "GD30": {"law": "Ley NY",  "maturity": "2030-07-09", "residual_vn": 64.0, "coupon_pct": 0.75, "amort_sem_vn": 8.0,  "next_pay": "2027-01-09"},
+    "AL35": {"law": "Ley ARG", "maturity": "2035-07-09", "residual_vn": 100.0, "coupon_pct": 4.125, "amort_sem_vn": 0.0, "next_pay": "2027-01-09"},
+    "GD35": {"law": "Ley NY",  "maturity": "2035-07-09", "residual_vn": 100.0, "coupon_pct": 4.125, "amort_sem_vn": 0.0, "next_pay": "2027-01-09"},
+    "AE38": {"law": "Ley ARG", "maturity": "2038-01-09", "residual_vn": 100.0, "coupon_pct": 5.00, "amort_sem_vn": 0.0, "next_pay": "2027-01-09"},
+    "GD38": {"law": "Ley NY",  "maturity": "2038-01-09", "residual_vn": 100.0, "coupon_pct": 5.00, "amort_sem_vn": 0.0, "next_pay": "2027-01-09"},
+    "AL41": {"law": "Ley ARG", "maturity": "2041-07-09", "residual_vn": 100.0, "coupon_pct": 3.50, "amort_sem_vn": 0.0, "next_pay": "2027-01-09"},
+    "GD41": {"law": "Ley NY",  "maturity": "2041-07-09", "residual_vn": 100.0, "coupon_pct": 3.50, "amort_sem_vn": 0.0, "next_pay": "2027-01-09"},
+}
+
+
+def _solve_bond_ytm_pct(price_usd_per_100: float, spec: dict[str, Any]) -> tuple[float, float, float]:
+    """
+    Solve approximate annualized TIR (YTM %) via bisection on semi-annual cash flows
+    per 100 original VN, returning (tir_pct, parity_pct, next_payment_usd_per_100).
+    """
+    if price_usd_per_100 <= 1.0:
+        return 0.0, 0.0, 0.0
+    now_dt = datetime.utcnow()
+    mat_dt = datetime.strptime(spec["maturity"], "%Y-%m-%d")
+    years_left = max(0.25, (mat_dt - now_dt).days / 365.25)
+    n_sem = max(1, int(round(years_left * 2)))
+    vn = float(spec["residual_vn"])
+    cpn_rate = float(spec["coupon_pct"]) / 100.0
+    amort_sem = float(spec["amort_sem_vn"])
+
+    # Build remaining semi-annual cash flows
+    flows: list[tuple[float, float]] = []
+    rem_vn = vn
+    for k in range(1, n_sem + 1):
+        t_yr = k * 0.5
+        interest = rem_vn * (cpn_rate / 2.0)
+        if k == n_sem:
+            principal = rem_vn
+        elif amort_sem > 0:
+            principal = min(rem_vn, amort_sem)
+        else:
+            # Bullet/back-loaded amortization approximation in final 5 years
+            principal = (vn / 10.0) if (n_sem - k < 10) else 0.0
+            principal = min(rem_vn, principal)
+        rem_vn = max(0.0, rem_vn - principal)
+        flows.append((t_yr, interest + principal))
+
+    next_pay_usd = flows[0][1] if flows else 0.0
+    parity_pct = (price_usd_per_100 / vn) * 100.0 if vn > 0 else 0.0
+
+    # Bisection for annual yield r in [-0.15, 0.85]
+    lo, hi = -0.15, 0.85
+    for _ in range(42):
+        mid = (lo + hi) / 2.0
+        pv = sum(cf / ((1.0 + mid) ** t) for t, cf in flows)
+        if pv > price_usd_per_100:
+            lo = mid
+        else:
+            hi = mid
+    tir_pct = ((lo + hi) / 2.0) * 100.0
+    return round(tir_pct, 2), round(parity_pct, 2), round(next_pay_usd, 2)
+
+
+async def get_sovereign_bonds_analytics(force_refresh: bool = False) -> dict[str, Any]:
+    now = time.time()
+    if not force_refresh and _BONDS_CACHE["data"] and (now - _BONDS_CACHE["ts"] < 90):
+        return _BONDS_CACHE["data"]
+
+    panel_res = await get_byma_panel("public-bonds", limit=250, force_refresh=force_refresh)
+    by_sym = {it["symbol"].upper(): it for it in (panel_res.get("items") or []) if it["last"] > 0}
+
+    # Estimate reference MEP from AL30/GD30 if a bond only traded in ARS today
+    ref_mep = 0.0
+    for fx in panel_res.get("implied_fx") or []:
+        if fx.get("mep_implicito"):
+            ref_mep = float(fx["mep_implicito"])
+            break
+
+    bonds_out: list[dict[str, Any]] = []
+    for sym, spec in SOVEREIGN_BONDS_SPEC.items():
+        ars_it = by_sym.get(sym)
+        usd_it = by_sym.get(f"{sym}D")
+        ccl_it = by_sym.get(f"{sym}C")
+        if not ars_it and not usd_it:
+            continue
+
+        # BYMA quotes sovereign bonds per 100 VN (e.g. AL30 ~ 105,000 ARS, AL30D ~ 64.5 USD or 6450 cents? Normalize!)
+        ars_px = ars_it["last"] if ars_it else 0.0
+        usd_px = usd_it["last"] if usd_it else 0.0
+        # Normalize USD price per 100 VN (BYMA sometimes quotes per 100 VN as ~64.0 or ~6400)
+        if usd_px > 250:
+            usd_px = usd_px / 100.0
+        if usd_px <= 0 and ars_px > 0 and ref_mep > 0:
+            # ars_px per 100 VN / ref_mep = usd per 100 VN
+            usd_px = (ars_px / 100.0) / ref_mep * 100.0 if ars_px > 5000 else ars_px / ref_mep
+
+        # Normalize ARS price per 100 VN for implied MEP
+        mep_impl = None
+        if ars_px > 0 and usd_px > 0:
+            raw_ratio = ars_px / usd_px
+            mep_impl = round(raw_ratio / 100.0, 2) if raw_ratio > 20000 else round(raw_ratio, 2)
+
+        tir_pct, parity_pct, next_pay_usd = _solve_bond_ytm_pct(usd_px, spec)
+        current_yield = round((spec["residual_vn"] * (spec["coupon_pct"] / 100.0) / usd_px) * 100.0, 2) if usd_px > 0 else 0.0
+
+        bonds_out.append(
+            {
+                "symbol": sym,
+                "law": spec["law"],
+                "maturity": spec["maturity"],
+                "residual_vn": spec["residual_vn"],
+                "coupon_pct": spec["coupon_pct"],
+                "price_ars": round(ars_px, 2) if ars_px else None,
+                "price_usd": round(usd_px, 2) if usd_px else None,
+                "change_pct": (usd_it["change_pct"] if usd_it else ars_it["change_pct"]) if (usd_it or ars_it) else 0.0,
+                "parity_pct": parity_pct,
+                "tir_pct": tir_pct,
+                "current_yield_pct": current_yield,
+                "next_pay_date": spec["next_pay"],
+                "next_pay_usd": next_pay_usd,
+                "mep_implicito": mep_impl,
+                "volume_ars": ars_it["volume_amount"] if ars_it else 0.0,
+            }
+        )
+
+    bonds_out.sort(key=lambda x: x["tir_pct"], reverse=True)
+    result = {
+        "count": len(bonds_out),
+        "ref_mep": round(ref_mep, 2) if ref_mep else None,
+        "bonds": bonds_out,
+        "source": "BYMA Open Data + Flujo Descontado Soberanos ARG",
+    }
+    _BONDS_CACHE["ts"] = now
+    _BONDS_CACHE["data"] = result
+    return result
+

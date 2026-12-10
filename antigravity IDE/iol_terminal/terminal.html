@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>IOL Terminal</title>
+  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js" defer></script>
   <style>
     @property --fade-start {
       syntax: "<length>";
@@ -2540,6 +2541,135 @@
       color: var(--text-0);
       white-space: pre-line;
     }
+
+    /* WATCHLIST, COMPARATOR, CALENDAR, ALERTS & COMMAND PALETTE (CTRL+K) */
+    .tools-view {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .tools-view[hidden] { display: none; }
+
+    .wl-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 8px;
+    }
+
+    .wl-card {
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .wl-card:hover { border-color: var(--accent); }
+
+    .cmp-svg {
+      width: 100%;
+      height: auto;
+      background: #070a10;
+      border: 1px solid var(--border);
+      display: block;
+    }
+
+    .btn-cmd {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      color: var(--text-1);
+      padding: 5px 9px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-cmd:hover { border-color: var(--accent); color: var(--text-0); }
+    .btn-cmd kbd {
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      padding: 1px 4px;
+      font-size: 10px;
+      color: var(--accent);
+    }
+
+    .alert-toast {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      z-index: 999;
+      background: #121c2e;
+      border: 1px solid var(--accent);
+      color: var(--text-0);
+      padding: 10px 14px;
+      max-inline-size: 360px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      font-size: 12px;
+    }
+
+    dialog.cmd-dialog {
+      max-inline-size: 620px;
+      width: 94%;
+      padding: 0;
+      background: var(--bg-1);
+      border: 1px solid var(--accent);
+      color: var(--text-0);
+    }
+
+    .cmd-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-0);
+    }
+
+    .cmd-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text-0);
+      font-size: 14px;
+      font-family: var(--font-mono);
+      outline: none;
+    }
+
+    .cmd-results {
+      list-style: none;
+      margin: 0;
+      padding: 6px;
+      max-block-size: 360px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .cmd-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      font-size: 12px;
+      background: transparent;
+      color: var(--text-0);
+      width: 100%;
+      text-align: left;
+      font-family: inherit;
+    }
+
+    .cmd-item:hover,
+    .cmd-item.is-active {
+      background: var(--bg-2);
+      border-color: var(--accent);
+    }
   </style>
 </head>
 <body>
@@ -2572,6 +2702,12 @@
     </search>
 
     <div class="header-actions">
+      <button type="button" class="btn-cmd" id="btn-open-cmd" title="Paleta de comandos (Ctrl+K)">
+        <span>Ir a...</span><kbd>Ctrl+K</kbd>
+      </button>
+      <button type="button" class="btn-cmd" id="btn-open-alerts" title="Alertas de precio, RSI y Dólar MEP">
+        <span>🔔</span><span id="alerts-count-badge">0</span>
+      </button>
       <button type="button" class="btn-map" id="btn-open-map" command="show-modal" commandfor="map-dialog">Mapa de Índices</button>
       <button type="button" class="btn-cart" id="btn-open-cart" command="show-modal" commandfor="cart-dialog">
         Carrito (<span id="cart-count">0</span>)
@@ -2595,6 +2731,9 @@
       </button>
       <button type="button" class="primary-tab" id="nav-view-world" data-view="world">
         Radar Global <span class="nav-count-badge" style="color:#ffb74d; border-color:rgba(255,160,0,0.45); background:rgba(255,160,0,0.1);">WORLDMONITOR</span>
+      </button>
+      <button type="button" class="primary-tab" id="nav-view-tools" data-view="tools">
+        Watchlist · Comparador · Alertas
       </button>
     </div>
   </nav>
@@ -2693,6 +2832,7 @@
       <div class="stock-id-group" id="stock-id-group"></div>
       <div class="stock-price-group" id="stock-price-group"></div>
       <form id="add-cart-form" class="add-cart-form">
+        <button type="button" class="btn-secondary" id="btn-toggle-watchlist" title="Guardar o quitar de tu Watchlist">☆ Watchlist</button>
         <label for="add-cart-qty" class="visually-hidden">Cantidad para el carrito</label>
         <input id="add-cart-qty" class="qty-input" name="qty" type="number" min="0.01" step="any" value="1" required />
         <button type="submit" class="btn-search">+ Al Carrito</button>
@@ -2716,7 +2856,20 @@
         <div class="panel-inner">
           <div class="terminal-box">
             <div class="box-header">
-              <h2>Evolución por Período</h2>
+              <h2>Evolución por Período · TradingView Charts</h2>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                <div class="tf-group" role="group" aria-label="Tipo de gráfico">
+                  <button type="button" class="tf-btn chart-style-btn" data-chart-style="candles" aria-pressed="true">Velas</button>
+                  <button type="button" class="tf-btn chart-style-btn" data-chart-style="area" aria-pressed="false">Área</button>
+                </div>
+                <div class="tf-group" role="group" aria-label="Indicadores técnicos en gráfico">
+                  <button type="button" class="tf-btn chart-ind-btn" data-ind="vol" aria-pressed="true">Vol</button>
+                  <button type="button" class="tf-btn chart-ind-btn" data-ind="ema20" aria-pressed="true">EMA20</button>
+                  <button type="button" class="tf-btn chart-ind-btn" data-ind="sma50" aria-pressed="true">SMA50</button>
+                  <button type="button" class="tf-btn chart-ind-btn" data-ind="sma200" aria-pressed="false">SMA200</button>
+                  <button type="button" class="tf-btn chart-ind-btn" data-ind="bb" aria-pressed="false">Bollinger</button>
+                </div>
+              </div>
             </div>
             <div class="box-body">
               <div class="period-toolbar">
@@ -2742,6 +2895,7 @@
               </div>
 
               <div class="hover-readout" id="chart-hover-readout"></div>
+              <div id="stock-lw-chart" style="width:100%; height:360px; background:#070a10; border:1px solid var(--border); position:relative;" hidden></div>
               <svg id="stock-chart-svg" class="chart-svg" viewBox="0 0 680 300"></svg>
             </div>
           </div>
@@ -3314,6 +3468,37 @@
           </div>
         </div>
       </div>
+
+      <div class="arg-macro-grid">
+        <div class="terminal-box">
+          <div class="box-header">
+            <h2>Arbitraje CCL de CEDEARs · BYMA vs Wall Street</h2>
+            <div class="tf-group" role="group" aria-label="Filtrar arbitraje CEDEARs">
+              <button type="button" class="tf-btn arb-filter-btn" data-arb-filter="ALL" aria-pressed="true">Todos</button>
+              <button type="button" class="tf-btn arb-filter-btn" data-arb-filter="BARATO" aria-pressed="false">Solo Baratos</button>
+              <button type="button" class="tf-btn arb-filter-btn" data-arb-filter="CARO" aria-pressed="false">Solo Caros</button>
+            </div>
+          </div>
+          <div class="box-body">
+            <div id="cedear-arb-summary" class="implied-fx-strip"></div>
+            <div id="cedear-arb-table-box" class="table-wrapper" style="max-block-size:380px;">
+              <p style="color:var(--cyan); font-size:12px;">Calculando CCL implícito por ratio de CEDEAR...</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="terminal-box">
+          <div class="box-header">
+            <h2>Calculadora de Bonos Soberanos · Paridad, TIR y Cupones</h2>
+            <span style="color:var(--accent); font-size:10.5px;">LEY ARG &amp; LEY NY</span>
+          </div>
+          <div class="box-body">
+            <div id="bonds-tir-table-box" class="table-wrapper" style="max-block-size:420px;">
+              <p style="color:var(--cyan); font-size:12px;">Calculando paridad y TIR sobre precios BYMA...</p>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- WORLDMONITOR: GLOBAL MACRO & GEOPOLITICAL SITUATION RADAR -->
@@ -3362,7 +3547,107 @@
         </div>
       </div>
     </section>
+
+    <!-- WATCHLIST, MULTI-TICKER COMPARATOR, EARNINGS CALENDAR & PRICE/MEP ALERTS -->
+    <section id="tools-view" class="tools-view" aria-label="Watchlist, Comparador de Acciones, Calendario y Alertas" hidden>
+      <!-- 1. WATCHLIST -->
+      <div class="terminal-box">
+        <div class="box-header">
+          <h2>Mi Watchlist en Vivo</h2>
+          <form id="wl-add-form" style="display:flex; gap:6px; align-items:center;">
+            <label for="wl-add-input" class="visually-hidden">Agregar ticker a watchlist</label>
+            <input id="wl-add-input" class="stock-search-input" style="inline-size:150px; padding:4px 8px; font-size:11.5px;" type="text" placeholder="Ej. TSLA, PAM, BTC-USD" />
+            <button type="submit" class="btn-search" style="padding:4px 9px; font-size:11px;">+ Agregar</button>
+            <button type="button" class="btn-secondary" id="btn-wl-refresh" style="padding:4px 9px; font-size:11px;">↻ Actualizar</button>
+          </form>
+        </div>
+        <div class="box-body">
+          <div id="wl-cards-grid" class="wl-strip">
+            <p style="color:var(--cyan); font-size:12px;">Cargando cotizaciones de tu Watchlist...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. COMPARADOR MULTI-TICKER (BASE 100) -->
+      <div class="terminal-box">
+        <div class="box-header">
+          <h2>Comparador de Acciones Lado a Lado (Base 100)</h2>
+          <div class="tf-group" role="group" aria-label="Período del comparador">
+            <button type="button" class="tf-btn cmp-tf-btn" data-cmp-tf="1M" aria-pressed="false">1M</button>
+            <button type="button" class="tf-btn cmp-tf-btn" data-cmp-tf="3M" aria-pressed="false">3M</button>
+            <button type="button" class="tf-btn cmp-tf-btn" data-cmp-tf="6M" aria-pressed="false">6M</button>
+            <button type="button" class="tf-btn cmp-tf-btn" data-cmp-tf="1A" aria-pressed="true">1A</button>
+            <button type="button" class="tf-btn cmp-tf-btn" data-cmp-tf="5A" aria-pressed="false">5A</button>
+          </div>
+        </div>
+        <div class="box-body">
+          <form id="cmp-form" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-block-end:8px;">
+            <label for="cmp-symbols-input" class="visually-hidden">Tickers a comparar</label>
+            <input id="cmp-symbols-input" class="stock-search-input" style="flex:1; min-inline-size:220px; padding:6px 10px; font-size:12px;" type="text" value="YPF,VIST,PAM" placeholder="2 a 5 tickers separados por coma (ej. YPF, VIST, PAM)" />
+            <button type="submit" class="btn-search">Comparar</button>
+            <button type="button" class="tf-btn cmp-preset" data-syms="YPF,VIST,PAM">Energía ARG</button>
+            <button type="button" class="tf-btn cmp-preset" data-syms="GGAL,BMA,BBAR">Bancos ARG</button>
+            <button type="button" class="tf-btn cmp-preset" data-syms="NVDA,AMD,AVGO">Semis IA</button>
+            <button type="button" class="tf-btn cmp-preset" data-syms="AAPL,MSFT,GOOGL,META">Big Tech</button>
+          </form>
+          <div id="cmp-legend" style="display:flex; gap:12px; flex-wrap:wrap; margin-block-end:6px; font-size:11.5px;"></div>
+          <svg id="cmp-chart-svg" class="cmp-svg" viewBox="0 0 860 260" role="img" aria-label="Comparativa de rendimiento base 100"></svg>
+          <div id="cmp-table-box" class="table-wrapper" style="margin-block-start:10px;">
+            <p style="color:var(--text-2); font-size:12px;">Hacé clic en Comparar para contrastar múltiplos, retornos, RSI y drawdown.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. CALENDARIO DE BALANCES / DIVIDENDOS & ALERTAS -->
+      <div class="arg-macro-grid">
+        <div class="terminal-box">
+          <div class="box-header">
+            <h2>Calendario de Balances (Earnings), Dividendos y Cupones ARG</h2>
+            <button type="button" class="btn-secondary" id="btn-cal-refresh" style="padding:2px 9px; font-size:10.5px;">Actualizar</button>
+          </div>
+          <div class="box-body" id="calendar-events-box">
+            <p style="color:var(--cyan); font-size:12px;">Consultando fechas de balances y dividendos de tu Watchlist...</p>
+          </div>
+        </div>
+
+        <div class="terminal-box">
+          <div class="box-header">
+            <h2>Centro de Alertas (Precio · RSI · Dólar MEP)</h2>
+            <button type="button" class="btn-secondary" id="btn-alerts-check" style="padding:2px 9px; font-size:10.5px;">Evaluar Ahora</button>
+          </div>
+          <div class="box-body">
+            <form id="alert-create-form" style="display:grid; grid-template-columns:1fr 90px 70px 100px auto; gap:6px; margin-block-end:10px; align-items:center;">
+              <input id="alert-sym-input" class="stock-search-input" style="padding:5px 7px; font-size:11.5px;" type="text" placeholder="Ticker o DOLAR_MEP" required />
+              <select id="alert-metric-select" class="date-input" style="padding:5px 6px; font-size:11.5px;">
+                <option value="price">Precio</option>
+                <option value="rsi">RSI (14)</option>
+                <option value="mep">Dólar MEP</option>
+              </select>
+              <select id="alert-op-select" class="date-input" style="padding:5px 6px; font-size:11.5px;">
+                <option value="lte">≤</option>
+                <option value="gte">≥</option>
+              </select>
+              <input id="alert-val-input" class="stock-search-input" style="padding:5px 7px; font-size:11.5px;" type="number" step="any" placeholder="Valor" required />
+              <button type="submit" class="btn-search" style="padding:5px 9px; font-size:11px;">Crear</button>
+            </form>
+            <div id="alerts-list-box"></div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <!-- BLOOMBERG-STYLE COMMAND PALETTE (CTRL+K) -->
+  <dialog id="cmd-palette-dialog" class="cmd-dialog" aria-label="Paleta rápida de comandos" closedby="any">
+    <div class="cmd-input-wrap">
+      <span class="amber" style="font-weight:800;">⌘K</span>
+      <input id="cmd-palette-input" class="cmd-input" type="search" placeholder="Escribí una acción (YPF, NVDA, MELI...) o un comando (Mapa, BYMA, Radar, Comparador)..." autocomplete="off" />
+      <form method="dialog"><button type="submit" class="btn-secondary" style="padding:3px 7px; font-size:10px;">ESC</button></form>
+    </div>
+    <ul id="cmd-palette-results" class="cmd-results" role="listbox"></ul>
+  </dialog>
+
+  <div id="alert-toast-box" class="alert-toast" hidden role="status"></div>
 
   <!-- CART & PORTFOLIO COMPOSITION SIMULATOR MODAL -->
   <dialog id="cart-dialog" aria-labelledby="cart-dialog-title" closedby="any">
@@ -3634,6 +3919,7 @@
       const smBtn = document.getElementById('nav-view-smart-money');
       const argBtn = document.getElementById('nav-view-argentina');
       const wmBtn = document.getElementById('nav-view-world');
+      const toolsBtn = document.getElementById('nav-view-tools');
       const emptyEl = document.getElementById('empty-view');
       const stockEl = document.getElementById('stock-workspace');
       const sugEl = document.getElementById('iol-suggestions-view');
@@ -3641,9 +3927,10 @@
       const smEl = document.getElementById('smart-money-view');
       const argEl = document.getElementById('argentina-byma-view');
       const wmEl = document.getElementById('world-monitor-view');
+      const toolsEl = document.getElementById('tools-view');
 
-      [stockBtn, sugBtn, invBtn, smBtn, argBtn, wmBtn].forEach((b) => b && b.removeAttribute('aria-current'));
-      [emptyEl, stockEl, sugEl, invEl, smEl, argEl, wmEl].forEach((el) => { if (el) el.hidden = true; });
+      [stockBtn, sugBtn, invBtn, smBtn, argBtn, wmBtn, toolsBtn].forEach((b) => b && b.removeAttribute('aria-current'));
+      [emptyEl, stockEl, sugEl, invEl, smEl, argEl, wmEl, toolsEl].forEach((el) => { if (el) el.hidden = true; });
       const skelEl = document.getElementById('stock-loading-skeleton');
       if (skelEl) skelEl.hidden = true;
 
@@ -3667,6 +3954,10 @@
         wmBtn.setAttribute('aria-current', 'page');
         wmEl.hidden = false;
         ensureWorldMonitorLoaded(false);
+      } else if (viewName === 'tools') {
+        toolsBtn.setAttribute('aria-current', 'page');
+        toolsEl.hidden = false;
+        ensureToolsViewLoaded();
       } else {
         stockBtn.setAttribute('aria-current', 'page');
         emptyEl.hidden = Boolean(currentQuote);
@@ -3788,8 +4079,10 @@
       smEl.hidden = true;
       const argViewEl = document.getElementById('argentina-byma-view');
       const wmViewEl = document.getElementById('world-monitor-view');
+      const toolsViewEl = document.getElementById('tools-view');
       if (argViewEl) argViewEl.hidden = true;
       if (wmViewEl) wmViewEl.hidden = true;
+      if (toolsViewEl) toolsViewEl.hidden = true;
       skelEl.hidden = false;
 
       try {
@@ -3822,6 +4115,7 @@
 
         if (q.history) currentHistory = q.history;
         renderStockView();
+        syncWatchlistStarBtn();
         renderInstitutionalAndConsensus(q);
         renderFundamentals(q);
         renderNews(q);
@@ -3933,7 +4227,240 @@
       renderSingleStockChart(q, h);
     }
 
+    let lwChartInstance = null;
+    let lwResizeObs = null;
+    let activeChartStyle = 'candles';
+    const activeChartInds = { vol: true, ema20: true, sma50: true, sma200: false, bb: false };
+
+    function _calcSMA(arr, period) {
+      const out = [];
+      let sum = 0;
+      for (let i = 0; i < arr.length; i++) {
+        sum += arr[i];
+        if (i >= period) sum -= arr[i - period];
+        out.push(i >= period - 1 ? sum / period : null);
+      }
+      return out;
+    }
+
+    function _calcEMA(arr, period) {
+      const out = [];
+      const k = 2 / (period + 1);
+      let prev = null;
+      for (let i = 0; i < arr.length; i++) {
+        if (i < period - 1) {
+          out.push(null);
+        } else if (i === period - 1) {
+          let s = 0;
+          for (let j = 0; j < period; j++) s += arr[j];
+          prev = s / period;
+          out.push(prev);
+        } else {
+          prev = arr[i] * k + prev * (1 - k);
+          out.push(prev);
+        }
+      }
+      return out;
+    }
+
+    function _calcBB(arr, period = 20, mult = 2) {
+      const upper = [], lower = [];
+      for (let i = 0; i < arr.length; i++) {
+        if (i < period - 1) {
+          upper.push(null); lower.push(null);
+          continue;
+        }
+        let sum = 0;
+        for (let j = i - period + 1; j <= i; j++) sum += arr[j];
+        const mean = sum / period;
+        let sq = 0;
+        for (let j = i - period + 1; j <= i; j++) sq += (arr[j] - mean) ** 2;
+        const sd = Math.sqrt(sq / period);
+        upper.push(mean + mult * sd);
+        lower.push(mean - mult * sd);
+      }
+      return { upper, lower };
+    }
+
+    function renderLightweightStockChart(q, h) {
+      const container = document.getElementById('stock-lw-chart');
+      const svg = document.getElementById('stock-chart-svg');
+      const readout = document.getElementById('chart-hover-readout');
+      if (!container || !window.LightweightCharts) {
+        if (container) container.hidden = true;
+        if (svg) svg.hidden = false;
+        return false;
+      }
+
+      const ser = h.series || {};
+      const dates = ser.dates || [];
+      const closes = ser.close || [];
+      const opens = ser.open || closes;
+      const highs = ser.high || closes;
+      const lows = ser.low || closes;
+      const vols = ser.volume || [];
+      const tsArr = ser.timestamps || [];
+      if (closes.length < 2) return false;
+
+      // Build strictly ascending deduplicated OHLCV points
+      const byTime = new Map();
+      const baseNow = Math.floor(Date.now() / 1000) - closes.length * 86400;
+      for (let i = 0; i < closes.length; i++) {
+        const t = tsArr[i] ? Number(tsArr[i]) : (baseNow + i * 86400);
+        if (!Number.isFinite(t) || !Number.isFinite(Number(closes[i]))) continue;
+        byTime.set(t, {
+          time: t,
+          dateLabel: dates[i] || '',
+          open: Number(opens[i] ?? closes[i]),
+          high: Number(highs[i] ?? closes[i]),
+          low: Number(lows[i] ?? closes[i]),
+          close: Number(closes[i]),
+          volume: Number(vols[i] ?? 0),
+        });
+      }
+      const pts = Array.from(byTime.values()).sort((a, b) => a.time - b.time);
+      if (pts.length < 2) return false;
+
+      container.hidden = false;
+      if (svg) svg.hidden = true;
+
+      if (lwResizeObs) { lwResizeObs.disconnect(); lwResizeObs = null; }
+      if (lwChartInstance) { lwChartInstance.remove(); lwChartInstance = null; }
+      container.innerHTML = '';
+
+      const chart = window.LightweightCharts.createChart(container, {
+        width: Math.max(320, container.clientWidth || 680),
+        height: 360,
+        layout: {
+          background: { type: 'solid', color: '#070a10' },
+          textColor: '#8d9cb8',
+          fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+          fontSize: 11,
+        },
+        grid: {
+          vertLines: { color: '#141d2e' },
+          horzLines: { color: '#141d2e' },
+        },
+        crosshair: {
+          mode: window.LightweightCharts.CrosshairMode.Normal,
+          vertLine: { color: '#ff9500', width: 1, style: 2, labelBackgroundColor: '#1a2233' },
+          horzLine: { color: '#ff9500', width: 1, style: 2, labelBackgroundColor: '#1a2233' },
+        },
+        rightPriceScale: { borderColor: '#263147', scaleMargins: { top: 0.08, bottom: activeChartInds.vol ? 0.24 : 0.08 } },
+        timeScale: { borderColor: '#263147', timeVisible: activePeriod === '1D' || activePeriod === '5D', secondsVisible: false },
+      });
+      lwChartInstance = chart;
+
+      const isUp = h.change_pct >= 0;
+      let mainSeries;
+      if (activeChartStyle === 'candles') {
+        mainSeries = chart.addCandlestickSeries({
+          upColor: '#00e676',
+          downColor: '#ff4d4d',
+          borderUpColor: '#00e676',
+          borderDownColor: '#ff4d4d',
+          wickUpColor: '#00e676',
+          wickDownColor: '#ff4d4d',
+        });
+        mainSeries.setData(pts.map((p) => ({ time: p.time, open: p.open, high: p.high, low: p.low, close: p.close })));
+      } else {
+        mainSeries = chart.addAreaSeries({
+          lineColor: isUp ? '#00e676' : '#ff4d4d',
+          topColor: isUp ? 'rgba(0, 230, 118, 0.28)' : 'rgba(255, 77, 77, 0.28)',
+          bottomColor: 'rgba(7, 10, 16, 0.02)',
+          lineWidth: 2,
+        });
+        mainSeries.setData(pts.map((p) => ({ time: p.time, value: p.close })));
+      }
+
+      if (activeChartInds.vol && pts.some((p) => p.volume > 0)) {
+        const volSeries = chart.addHistogramSeries({
+          priceFormat: { type: 'volume' },
+          priceScaleId: '',
+        });
+        volSeries.priceScale().applyOptions({ scaleMargins: { top: 0.80, bottom: 0 } });
+        volSeries.setData(pts.map((p) => ({
+          time: p.time,
+          value: p.volume,
+          color: p.close >= p.open ? 'rgba(0, 230, 118, 0.28)' : 'rgba(255, 77, 77, 0.28)',
+        })));
+      }
+
+      const closeVals = pts.map((p) => p.close);
+      const addOverlayLine = (vals, color, lineStyle = 0) => {
+        const data = [];
+        for (let i = 0; i < pts.length; i++) {
+          if (vals[i] !== null && Number.isFinite(vals[i])) data.push({ time: pts[i].time, value: Number(vals[i].toFixed(2)) });
+        }
+        if (data.length < 2) return;
+        const s = chart.addLineSeries({ color, lineWidth: 1.5, lineStyle, priceLineVisible: false, lastValueVisible: false });
+        s.setData(data);
+      };
+
+      if (activeChartInds.ema20) addOverlayLine(_calcEMA(closeVals, 20), '#00d4ff', 0);
+      if (activeChartInds.sma50) addOverlayLine(_calcSMA(closeVals, 50), '#ff9500', 0);
+      if (activeChartInds.sma200) addOverlayLine(_calcSMA(closeVals, 200), '#c084fc', 0);
+      if (activeChartInds.bb) {
+        const bb = _calcBB(closeVals, 20, 2);
+        addOverlayLine(bb.upper, 'rgba(148, 163, 184, 0.65)', 2);
+        addOverlayLine(bb.lower, 'rgba(148, 163, 184, 0.65)', 2);
+      }
+
+      chart.timeScale().fitContent();
+
+      const defaultReadout = `
+        <span><strong>${esc(q.symbol)}</strong> · ${esc(h.period_label)} (${esc(pts[0].dateLabel)} → ${esc(pts[pts.length - 1].dateLabel)})</span>
+        <span>${pts.length} velas · Vol: <strong class="cyan">${fmtCompact(h.volume)}</strong> · Rueda para zoom</span>
+      `;
+      readout.innerHTML = defaultReadout;
+
+      const ptsByTime = new Map(pts.map((p) => [p.time, p]));
+      chart.subscribeCrosshairMove((param) => {
+        if (!param || !param.time) {
+          readout.innerHTML = defaultReadout;
+          return;
+        }
+        const p = ptsByTime.get(param.time);
+        if (!p) return;
+        const dPct = h.start_price > 0 ? ((p.close / h.start_price) - 1) * 100 : 0;
+        const cls = dPct >= 0 ? 'up' : 'down';
+        readout.innerHTML = `
+          <span><strong>${esc(p.dateLabel)}</strong> · O: <strong>${fmtNum(p.open, 2)}</strong> · H: <strong class="up">${fmtNum(p.high, 2)}</strong> · L: <strong class="down">${fmtNum(p.low, 2)}</strong> · C: <strong class="cyan">${fmtNum(p.close, 2)}</strong></span>
+          <span>Vol: ${fmtCompact(p.volume)} · Período: <strong class="${cls}">${dPct >= 0 ? '+' : ''}${fmtNum(dPct, 2)}%</strong></span>
+        `;
+      });
+
+      if (typeof ResizeObserver !== 'undefined') {
+        lwResizeObs = new ResizeObserver((entries) => {
+          for (const entry of entries) {
+            const w = Math.floor(entry.contentRect.width);
+            if (w > 200 && lwChartInstance) lwChartInstance.applyOptions({ width: w });
+          }
+        });
+        lwResizeObs.observe(container);
+      }
+      return true;
+    }
+
+    document.querySelectorAll('.chart-style-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeChartStyle = btn.dataset.chartStyle;
+        document.querySelectorAll('.chart-style-btn').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        if (currentQuote && currentHistory) renderSingleStockChart(currentQuote, currentHistory);
+      });
+    });
+
+    document.querySelectorAll('.chart-ind-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.ind;
+        activeChartInds[key] = !activeChartInds[key];
+        btn.setAttribute('aria-pressed', String(activeChartInds[key]));
+        if (currentQuote && currentHistory) renderSingleStockChart(currentQuote, currentHistory);
+      });
+    });
+
     function renderSingleStockChart(q, h) {
+      if (renderLightweightStockChart(q, h)) return;
       const svg = document.getElementById('stock-chart-svg');
       const readout = document.getElementById('chart-hover-readout');
       const dates = h.series.dates;
@@ -6552,6 +7079,8 @@
     document.getElementById('nav-view-smart-money').addEventListener('click', () => switchPrimaryView('smart-money'));
     document.getElementById('nav-view-argentina').addEventListener('click', () => switchPrimaryView('argentina'));
     document.getElementById('nav-view-world').addEventListener('click', () => switchPrimaryView('world'));
+    document.getElementById('nav-view-tools').addEventListener('click', () => switchPrimaryView('tools'));
+    document.getElementById('btn-open-alerts').addEventListener('click', () => switchPrimaryView('tools'));
     document.getElementById('btn-empty-open-sug').addEventListener('click', () => switchPrimaryView('suggestions'));
     document.getElementById('btn-empty-open-inv').addEventListener('click', () => switchPrimaryView('investing'));
     document.getElementById('btn-empty-open-sm').addEventListener('click', () => switchPrimaryView('smart-money'));
@@ -6564,11 +7093,107 @@
     let argMacroData = null;
     let argRateTab = 'pf';
     let bymaPanel = 'public-bonds';
+    let cedearArbData = null;
+    let cedearArbFilter = 'ALL';
 
     async function ensureArgentinaBymaLoaded(force = false) {
-      if (!argMacroData || force) await loadArgentinaMacro(force);
-      await loadBymaPanel(bymaPanel, force);
+      await Promise.all([
+        (!argMacroData || force) ? loadArgentinaMacro(force) : Promise.resolve(),
+        loadBymaPanel(bymaPanel, force),
+        loadCedearArbitrage(force),
+        loadBondsAnalytics(force),
+      ]);
     }
+
+    async function loadCedearArbitrage(force = false) {
+      if (cedearArbData && !force) { renderCedearArbitrage(); return; }
+      const box = document.getElementById('cedear-arb-table-box');
+      if (box) box.innerHTML = '<p style="color:var(--cyan); font-size:12px;">Calculando CCL implícito en tiempo real (BYMA vs EE.UU.)...</p>';
+      try {
+        const res = await fetch(`/api/argentina/cedear-arbitrage${force ? '?refresh=1' : ''}`);
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || 'Error');
+        cedearArbData = d;
+        renderCedearArbitrage();
+      } catch (e) {
+        if (box) box.innerHTML = `<p class="down">Error cargando arbitraje: ${esc(e.message)}</p>`;
+      }
+    }
+
+    function renderCedearArbitrage() {
+      const d = cedearArbData;
+      const box = document.getElementById('cedear-arb-table-box');
+      const sum = document.getElementById('cedear-arb-summary');
+      if (!d || !box) return;
+      if (sum) {
+        sum.innerHTML = `
+          <div class="implied-fx-pill">Mediana CCL CEDEARs: <strong class="cyan">$${fmtNum(d.median_ccl, 1)}</strong></div>
+          ${d.cheapest ? `<div class="implied-fx-pill">Más barato: <strong class="up">${esc(d.cheapest.symbol)} ($${fmtNum(d.cheapest.ccl_implicito, 1)} · ${fmtNum(d.cheapest.desvio_pct, 2)}%)</strong></div>` : ''}
+          ${d.most_expensive ? `<div class="implied-fx-pill">Más caro: <strong class="down">${esc(d.most_expensive.symbol)} ($${fmtNum(d.most_expensive.ccl_implicito, 1)} · +${fmtNum(d.most_expensive.desvio_pct, 2)}%)</strong></div>` : ''}
+        `;
+      }
+      const list = (d.items || []).filter((x) => cedearArbFilter === 'ALL' || x.estado === cedearArbFilter);
+      if (!list.length) {
+        box.innerHTML = '<p style="color:var(--text-2); font-size:12px;">Sin CEDEARs en este filtro en este momento.</p>';
+        return;
+      }
+      box.innerHTML = `<table><thead><tr><th>CEDEAR</th><th>Ratio</th><th>ARS</th><th>USD</th><th>CCL Impl.</th><th>Desvío</th><th>Estado</th></tr></thead><tbody>${
+        list.map((r) => {
+          const cls = r.estado === 'BARATO' ? 'up' : (r.estado === 'CARO' ? 'down' : '');
+          return `
+            <tr>
+              <td><button type="button" class="link-sym" data-open-sym="${esc(r.us_symbol)}">${esc(r.symbol)}</button></td>
+              <td style="color:var(--text-2);">${r.ratio}:1</td>
+              <td>$${fmtNum(r.ars_price, 0)}</td>
+              <td>US$${fmtNum(r.us_price_usd, 2)}</td>
+              <td class="cyan"><strong>$${fmtNum(r.ccl_implicito, 1)}</strong></td>
+              <td class="${cls}"><strong>${r.desvio_pct > 0 ? '+' : ''}${fmtNum(r.desvio_pct, 2)}%</strong></td>
+              <td class="${cls}"><strong>${esc(r.estado)}</strong></td>
+            </tr>
+          `;
+        }).join('')
+      }</tbody></table>`;
+    }
+
+    async function loadBondsAnalytics(force = false) {
+      const box = document.getElementById('bonds-tir-table-box');
+      if (!box) return;
+      box.innerHTML = '<p style="color:var(--cyan); font-size:12px;">Calculando Paridad y TIR de soberanos argentinos...</p>';
+      try {
+        const res = await fetch(`/api/argentina/bonds-analytics${force ? '?refresh=1' : ''}`);
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || 'Error');
+        const list = d.bonds || [];
+        if (!list.length) {
+          box.innerHTML = '<p style="color:var(--text-2); font-size:12px;">Sin cotizaciones de bonos soberanos activas.</p>';
+          return;
+        }
+        box.innerHTML = `<table><thead><tr><th>Bono</th><th>Ley</th><th>USD</th><th>Paridad</th><th>TIR Anual</th><th>Cupón</th><th>Próx. Pago</th><th>MEP Impl.</th></tr></thead><tbody>${
+          list.map((b) => `
+            <tr>
+              <td><strong class="amber">${esc(b.symbol)}</strong><br><small style="color:var(--text-2);">Vto ${esc(b.maturity.slice(0, 4))}</small></td>
+              <td>${esc(b.law)}</td>
+              <td><strong>US$${fmtNum(b.price_usd, 2)}</strong></td>
+              <td class="cyan">${fmtNum(b.parity_pct, 1)}%</td>
+              <td class="up"><strong>${fmtNum(b.tir_pct, 2)}%</strong></td>
+              <td>${fmtNum(b.coupon_pct, 2)}%</td>
+              <td>US$${fmtNum(b.next_pay_usd, 2)}<br><small style="color:var(--text-2);">${esc(b.next_pay_date)}</small></td>
+              <td>${b.mep_implicito ? `$${fmtNum(b.mep_implicito, 0)}` : '—'}</td>
+            </tr>
+          `).join('')
+        }</tbody></table>`;
+      } catch (e) {
+        box.innerHTML = `<p class="down">Error cargando bonos: ${esc(e.message)}</p>`;
+      }
+    }
+
+    document.querySelectorAll('.arb-filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        cedearArbFilter = btn.dataset.arbFilter;
+        document.querySelectorAll('.arb-filter-btn').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        renderCedearArbitrage();
+      });
+    });
 
     async function loadArgentinaMacro(force = false) {
       const strip = document.getElementById('arg-dolar-strip');
@@ -7171,6 +7796,454 @@
     syncCartStorage();
     loadTopMarketNews();
     loadInvestingSummary();
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // WATCHLIST, MULTI-TICKER COMPARATOR, CALENDAR, ALERTS & CTRL+K PALETTE
+    // ═══════════════════════════════════════════════════════════════════════
+    const DEFAULT_WATCHLIST = ['AAPL', 'NVDA', 'MELI', 'YPF', 'GGAL', 'SPY'];
+    let watchlistSyms = JSON.parse(localStorage.getItem('iol_watchlist_v1') || 'null') || [...DEFAULT_WATCHLIST];
+    let userAlerts = JSON.parse(localStorage.getItem('iol_alerts_v1') || '[]');
+    let activeCmpPeriod = '1A';
+    let toolsBooted = false;
+
+    function saveWatchlist() {
+      localStorage.setItem('iol_watchlist_v1', JSON.stringify(watchlistSyms));
+      syncWatchlistStarBtn();
+    }
+
+    function syncWatchlistStarBtn() {
+      const btn = document.getElementById('btn-toggle-watchlist');
+      if (!btn || !currentQuote) return;
+      const inWl = watchlistSyms.includes(currentQuote.symbol.toUpperCase());
+      btn.textContent = inWl ? '★ En Watchlist' : '☆ Watchlist';
+      btn.style.borderColor = inWl ? 'var(--accent)' : '';
+      btn.style.color = inWl ? 'var(--accent)' : '';
+    }
+
+    document.getElementById('btn-toggle-watchlist')?.addEventListener('click', () => {
+      if (!currentQuote) return;
+      const s = currentQuote.symbol.toUpperCase();
+      if (watchlistSyms.includes(s)) watchlistSyms = watchlistSyms.filter((x) => x !== s);
+      else watchlistSyms = [s, ...watchlistSyms].slice(0, 24);
+      saveWatchlist();
+      if (toolsBooted) loadWatchlistLive();
+    });
+
+    async function ensureToolsViewLoaded() {
+      renderAlertsList();
+      if (!toolsBooted) {
+        toolsBooted = true;
+        await Promise.all([loadWatchlistLive(), runStockComparator(), loadCalendarEvents(), checkUserAlerts(false)]);
+      } else {
+        loadWatchlistLive();
+      }
+    }
+
+    async function loadWatchlistLive() {
+      const grid = document.getElementById('wl-cards-grid');
+      if (!grid) return;
+      if (!watchlistSyms.length) {
+        grid.innerHTML = '<p style="color:var(--text-2); font-size:12px;">Tu Watchlist está vacía. Agregá un ticker arriba o hacé clic en ☆ Watchlist en cualquier acción.</p>';
+        return;
+      }
+      grid.innerHTML = '<p style="color:var(--cyan); font-size:12px;">Actualizando cotizaciones en vivo de tu Watchlist...</p>';
+      try {
+        const res = await fetch(`/api/stocks/compare?symbols=${encodeURIComponent(watchlistSyms.slice(0, 5).join(','))}&period=1M`);
+        const extra = watchlistSyms.slice(5, 10);
+        const res2 = extra.length >= 2 ? await fetch(`/api/stocks/compare?symbols=${encodeURIComponent(extra.join(','))}&period=1M`) : null;
+        const d1 = res.ok ? await res.json() : { items: [] };
+        const d2 = (res2 && res2.ok) ? await res2.json() : { items: [] };
+        const mapBySym = new Map();
+        [...(d1.items || []), ...(d2.items || [])].forEach((it) => mapBySym.set(it.symbol.toUpperCase(), it));
+
+        grid.innerHTML = watchlistSyms.map((sym) => {
+          const it = mapBySym.get(sym.toUpperCase());
+          const chg = it ? Number(it.change_1d_pct || 0) : null;
+          const cls = chg !== null ? (chg >= 0 ? 'up' : 'down') : '';
+          return `
+            <div class="wl-card">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <button type="button" class="link-sym" data-open-sym="${esc(sym)}" style="font-size:13px;">${esc(sym)}</button>
+                <button type="button" class="btn-del" data-wl-remove="${esc(sym)}" style="padding:1px 5px; font-size:10px;" title="Quitar">✕</button>
+              </div>
+              <div style="font-size:10.5px; color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(it?.name || 'Watchlist')}</div>
+              <div style="display:flex; justify-content:space-between; align-items:baseline; font-family:var(--font-mono); font-size:12.5px;">
+                <strong>${it ? `${esc(it.currency)} ${fmtNum(it.price, 2)}` : 'Clic para ver'}</strong>
+                ${chg !== null ? `<span class="${cls}"><strong>${chg > 0 ? '+' : ''}${fmtNum(chg, 2)}%</strong></span>` : ''}
+              </div>
+              <div style="display:flex; gap:4px; margin-top:2px;">
+                <button type="button" class="tf-btn" data-open-sym="${esc(sym)}" style="flex:1; font-size:10px;">Analizar</button>
+                <button type="button" class="tf-btn" data-wl-cmp="${esc(sym)}" style="font-size:10px;">+ Comp.</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch {
+        grid.innerHTML = watchlistSyms.map((sym) => `
+          <div class="wl-card">
+            <button type="button" class="link-sym" data-open-sym="${esc(sym)}">${esc(sym)}</button>
+          </div>
+        `).join('');
+      }
+    }
+
+    document.getElementById('wl-add-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('wl-add-input');
+      const sym = inp.value.trim().toUpperCase();
+      if (!sym) return;
+      if (!watchlistSyms.includes(sym)) {
+        watchlistSyms = [sym, ...watchlistSyms].slice(0, 24);
+        saveWatchlist();
+      }
+      inp.value = '';
+      loadWatchlistLive();
+      loadCalendarEvents();
+    });
+    document.getElementById('btn-wl-refresh')?.addEventListener('click', loadWatchlistLive);
+
+    const CMP_COLORS = ['#00d4ff', '#ff9500', '#00e676', '#f472b6', '#a78bfa'];
+    async function runStockComparator() {
+      const symsVal = document.getElementById('cmp-symbols-input')?.value?.trim() || 'YPF,VIST,PAM';
+      const box = document.getElementById('cmp-table-box');
+      const svg = document.getElementById('cmp-chart-svg');
+      const leg = document.getElementById('cmp-legend');
+      if (!box) return;
+      box.innerHTML = '<p style="color:var(--cyan); font-size:12px;">Comparando series históricas y fundamentales en vivo...</p>';
+      try {
+        const res = await fetch(`/api/stocks/compare?symbols=${encodeURIComponent(symsVal)}&period=${encodeURIComponent(activeCmpPeriod)}`);
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || 'Error');
+        const items = d.items || [];
+        const dates = d.dates || [];
+        const norm = d.normalized_base100 || {};
+        const keys = Object.keys(norm);
+
+        if (leg) {
+          leg.innerHTML = keys.map((k, idx) => {
+            const arr = norm[k];
+            const last = arr[arr.length - 1] - 100;
+            return `<span style="display:inline-flex; align-items:center; gap:5px;"><i style="display:inline-block; width:10px; height:10px; background:${CMP_COLORS[idx % CMP_COLORS.length]};"></i><strong>${esc(k)}</strong> <span class="${last >= 0 ? 'up' : 'down'}">(${last >= 0 ? '+' : ''}${fmtNum(last, 1)}%)</span></span>`;
+          }).join('');
+        }
+
+        if (svg && dates.length >= 2 && keys.length >= 1) {
+          const W = 860, H = 260, pL = 52, pR = 16, pT = 18, pB = 26;
+          const plotW = W - pL - pR, plotH = H - pT - pB;
+          const allV = keys.flatMap((k) => norm[k]);
+          const minV = Math.min(...allV, 95), maxV = Math.max(...allV, 105);
+          const toX = (i) => pL + (i / (dates.length - 1)) * plotW;
+          const toY = (v) => pT + plotH * (1 - (v - minV) / Math.max(maxV - minV, 1));
+          let grid = '';
+          for (let s = 0; s <= 4; s++) {
+            const gv = minV + (s / 4) * (maxV - minV);
+            const gy = toY(gv);
+            grid += `<line x1="${pL}" y1="${gy}" x2="${W - pR}" y2="${gy}" stroke="#1c2536" stroke-dasharray="3,3"/>`;
+            grid += `<text x="${pL - 6}" y="${gy + 4}" fill="#6c7c99" font-size="10" text-anchor="end">${gv.toFixed(0)}</text>`;
+          }
+          const y100 = toY(100);
+          const lines = keys.map((k, idx) => {
+            const pts = norm[k].map((v, i) => `${toX(i).toFixed(1)},${toY(v).toFixed(1)}`).join(' ');
+            return `<polyline fill="none" stroke="${CMP_COLORS[idx % CMP_COLORS.length]}" stroke-width="2.2" points="${pts}"/>`;
+          }).join('');
+          svg.innerHTML = `${grid}<line x1="${pL}" y1="${y100}" x2="${W - pR}" y2="${y100}" stroke="#475569" stroke-dasharray="4,3"/>${lines}<text x="${pL}" y="${H - 6}" fill="#6c7c99" font-size="10">${esc(dates[0])}</text><text x="${W - pR}" y="${H - 6}" fill="#6c7c99" font-size="10" text-anchor="end">${esc(dates[dates.length - 1])}</text>`;
+        }
+
+        box.innerHTML = `<table><thead><tr><th>Ticker</th><th>Precio</th><th>1D %</th><th>Retorno ${esc(activeCmpPeriod)}</th><th>Volatilidad</th><th>Max DD</th><th>P/E</th><th>ROE</th><th>RSI 14</th><th>Target Upside</th></tr></thead><tbody>${
+          items.map((it) => {
+            const rCls = (it.period_return_pct || 0) >= 0 ? 'up' : 'down';
+            const roeVal = it.roe != null ? (Math.abs(it.roe) <= 2.5 ? it.roe * 100 : it.roe) : null;
+            return `
+              <tr>
+                <td><button type="button" class="link-sym" data-open-sym="${esc(it.symbol)}">${esc(it.symbol)}</button></td>
+                <td>${esc(it.currency)} ${fmtNum(it.price, 2)}</td>
+                <td class="${(it.change_1d_pct || 0) >= 0 ? 'up' : 'down'}">${it.change_1d_pct > 0 ? '+' : ''}${fmtNum(it.change_1d_pct, 2)}%</td>
+                <td class="${rCls}"><strong>${(it.period_return_pct || 0) > 0 ? '+' : ''}${fmtNum(it.period_return_pct, 2)}%</strong></td>
+                <td>${it.volatility_pct != null ? `${fmtNum(it.volatility_pct, 1)}%` : '—'}</td>
+                <td class="down">${it.max_drawdown_pct != null ? `${fmtNum(it.max_drawdown_pct, 1)}%` : '—'}</td>
+                <td>${it.pe_ratio ? `${fmtNum(it.pe_ratio, 1)}x` : '—'}</td>
+                <td>${roeVal != null ? `${fmtNum(roeVal, 1)}%` : '—'}</td>
+                <td class="cyan">${it.rsi_14 != null ? fmtNum(it.rsi_14, 1) : '—'}</td>
+                <td class="${(it.target_upside_pct || 0) >= 0 ? 'up' : 'down'}">${it.target_upside_pct != null ? `${it.target_upside_pct > 0 ? '+' : ''}${fmtNum(it.target_upside_pct, 1)}%` : '—'}</td>
+              </tr>
+            `;
+          }).join('')
+        }</tbody></table>`;
+      } catch (e) {
+        box.innerHTML = `<p class="down">Error comparando acciones: ${esc(e.message)}</p>`;
+      }
+    }
+
+    document.getElementById('cmp-form')?.addEventListener('submit', (e) => { e.preventDefault(); runStockComparator(); });
+    document.querySelectorAll('.cmp-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById('cmp-symbols-input').value = btn.dataset.syms;
+        runStockComparator();
+      });
+    });
+    document.querySelectorAll('.cmp-tf-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeCmpPeriod = btn.dataset.cmpTf;
+        document.querySelectorAll('.cmp-tf-btn').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        runStockComparator();
+      });
+    });
+
+    async function loadCalendarEvents() {
+      const box = document.getElementById('calendar-events-box');
+      if (!box) return;
+      box.innerHTML = '<p style="color:var(--cyan); font-size:12px;">Consultando próximos balances y dividendos...</p>';
+      const syms = (watchlistSyms.length ? watchlistSyms : DEFAULT_WATCHLIST).slice(0, 10).join(',');
+      try {
+        const res = await fetch(`/api/stocks/calendar?symbols=${encodeURIComponent(syms)}`);
+        const d = await res.json();
+        const evs = d.events || [];
+        const coupons = d.bond_coupons || [];
+        box.innerHTML = `
+          <div class="table-wrapper" style="max-block-size:240px; margin-block-end:10px;">
+            <table><thead><tr><th>Ticker</th><th>Próx. Balance</th><th>EPS Est.</th><th>Ex-Dividendo</th><th>Yield</th></tr></thead><tbody>${
+              evs.map((e) => `
+                <tr>
+                  <td><button type="button" class="link-sym" data-open-sym="${esc(e.symbol)}">${esc(e.symbol)}</button></td>
+                  <td class="amber"><strong>${esc(e.earnings_date || 'A confirmar')}</strong></td>
+                  <td>${e.eps_estimate != null ? `US$${fmtNum(e.eps_estimate, 2)}` : '—'}</td>
+                  <td class="cyan">${esc(e.ex_dividend_date || '—')}</td>
+                  <td class="up">${e.dividend_yield_pct != null ? `${fmtNum(e.dividend_yield_pct, 2)}%` : '—'}</td>
+                </tr>
+              `).join('')
+            }</tbody></table>
+          </div>
+          <div style="font-size:10.5px; color:var(--text-2); text-transform:uppercase; margin-bottom:5px;">Próximos Cupones Bonos Soberanos ARG</div>
+          <div style="display:flex; flex-direction:column; gap:5px;">
+            ${coupons.map((c) => `
+              <div style="padding:6px 8px; background:var(--bg-0); border:1px solid var(--border); font-size:11.5px; display:flex; justify-content:space-between; gap:8px;">
+                <span><strong class="amber">${esc(c.date)}</strong> · ${esc(c.event)}</span>
+                <span class="cyan" style="white-space:nowrap;">${esc(c.type)}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } catch {
+        box.innerHTML = '<p class="down">No se pudo cargar el calendario de eventos.</p>';
+      }
+    }
+    document.getElementById('btn-cal-refresh')?.addEventListener('click', loadCalendarEvents);
+
+    // ALERTS ENGINE
+    function saveAlerts() {
+      localStorage.setItem('iol_alerts_v1', JSON.stringify(userAlerts));
+      renderAlertsList();
+    }
+
+    function renderAlertsList() {
+      const badge = document.getElementById('alerts-count-badge');
+      if (badge) {
+        const trigCount = userAlerts.filter((a) => a.triggered).length;
+        badge.textContent = trigCount > 0 ? `${trigCount}!` : String(userAlerts.length);
+        badge.style.color = trigCount > 0 ? 'var(--up)' : '';
+      }
+      const box = document.getElementById('alerts-list-box');
+      if (!box) return;
+      if (!userAlerts.length) {
+        box.innerHTML = '<p style="color:var(--text-2); font-size:12px;">Sin alertas activas. Probá crear una (ej: <code>YPF</code> Precio ≤ 30 o <code>DOLAR_MEP</code> Dólar MEP ≥ 1700).</p>';
+        return;
+      }
+      box.innerHTML = `<div style="display:flex; flex-direction:column; gap:6px;">${
+        userAlerts.map((a, idx) => `
+          <div style="padding:7px 9px; background:var(--bg-0); border:1px solid ${a.triggered ? 'var(--up)' : 'var(--border)'}; display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:11.5px;">
+            <div>
+              <strong class="amber">${esc(a.symbol)}</strong>
+              · ${a.metric === 'mep' ? 'Dólar MEP' : (a.metric === 'rsi' ? 'RSI 14' : 'Precio')}
+              <strong>${a.op === 'lte' ? '≤' : '≥'} ${fmtNum(a.target, 2)}</strong>
+              ${a.lastValue != null ? `<span style="color:var(--text-2);"> (Actual: ${fmtNum(a.lastValue, 2)})</span>` : ''}
+            </div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="${a.triggered ? 'up' : 'cyan'}" style="font-size:10px; font-weight:800;">${a.triggered ? '¡DISPARADA!' : 'ACTIVA'}</span>
+              <button type="button" class="btn-del" data-del-alert="${idx}" style="padding:1px 6px; font-size:10px;">✕</button>
+            </div>
+          </div>
+        `).join('')
+      }</div>`;
+    }
+
+    function showAlertToast(msg) {
+      const t = document.getElementById('alert-toast-box');
+      if (!t) return;
+      t.innerHTML = `<strong class="amber">🔔 Alerta HACKIOL</strong><div style="margin-top:3px;">${esc(msg)}</div>`;
+      t.hidden = false;
+      setTimeout(() => { t.hidden = true; }, 6500);
+    }
+
+    async function checkUserAlerts(notify = true) {
+      if (!userAlerts.length) return;
+      let mepVal = null;
+      if (userAlerts.some((a) => a.metric === 'mep')) {
+        try {
+          const r = await fetch('/api/argentina/macro');
+          if (r.ok) mepVal = Number((await r.json()).summary?.mep_venta || 0);
+        } catch {}
+      }
+      for (const a of userAlerts) {
+        let cur = null;
+        if (a.metric === 'mep') {
+          cur = mepVal;
+        } else {
+          try {
+            const r = await fetch(`/api/stocks/quote/${encodeURIComponent(a.symbol)}`);
+            if (r.ok) {
+              const q = (await r.json()).quote;
+              cur = a.metric === 'rsi' ? Number(q?.indicators?.rsi_14) : Number(q?.price);
+            }
+          } catch {}
+        }
+        if (cur !== null && Number.isFinite(cur) && cur > 0) {
+          a.lastValue = cur;
+          const hit = a.op === 'lte' ? (cur <= a.target) : (cur >= a.target);
+          if (hit && !a.triggered && notify) {
+            showAlertToast(`${a.symbol} alcanzó ${fmtNum(cur, 2)} (objetivo ${a.op === 'lte' ? '≤' : '≥'} ${fmtNum(a.target, 2)})`);
+          }
+          a.triggered = hit;
+        }
+      }
+      saveAlerts();
+    }
+
+    document.getElementById('alert-create-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const metric = document.getElementById('alert-metric-select').value;
+      const sym = (document.getElementById('alert-sym-input').value.trim().toUpperCase()) || (metric === 'mep' ? 'DOLAR_MEP' : '');
+      const op = document.getElementById('alert-op-select').value;
+      const target = Number(document.getElementById('alert-val-input').value);
+      if (!sym || !Number.isFinite(target)) return;
+      userAlerts.unshift({ symbol: sym, metric, op, target, triggered: false, lastValue: null });
+      document.getElementById('alert-val-input').value = '';
+      saveAlerts();
+      await checkUserAlerts(true);
+    });
+
+    document.getElementById('btn-alerts-check')?.addEventListener('click', () => checkUserAlerts(true));
+    document.getElementById('tools-view')?.addEventListener('click', (e) => {
+      const delAl = e.target.closest('[data-del-alert]');
+      if (delAl) {
+        userAlerts.splice(Number(delAl.dataset.delAlert), 1);
+        saveAlerts();
+        return;
+      }
+      const remWl = e.target.closest('[data-wl-remove]');
+      if (remWl) {
+        watchlistSyms = watchlistSyms.filter((x) => x !== remWl.dataset.wlRemove);
+        saveWatchlist();
+        loadWatchlistLive();
+        return;
+      }
+      const addCmp = e.target.closest('[data-wl-cmp]');
+      if (addCmp) {
+        const inp = document.getElementById('cmp-symbols-input');
+        const parts = inp.value.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+        if (!parts.includes(addCmp.dataset.wlCmp)) parts.push(addCmp.dataset.wlCmp);
+        inp.value = parts.slice(-5).join(',');
+        runStockComparator();
+        return;
+      }
+      const openSym = e.target.closest('[data-open-sym]');
+      if (openSym) loadLiveStock(openSym.dataset.openSym);
+    });
+    renderAlertsList();
+
+    // BLOOMBERG-STYLE COMMAND PALETTE (CTRL+K / CMD+K)
+    const cmdDialog = document.getElementById('cmd-palette-dialog');
+    const cmdInput = document.getElementById('cmd-palette-input');
+    const cmdResults = document.getElementById('cmd-palette-results');
+    const CMD_SHORTCUTS = [
+      { label: 'Mapa de Índices (Treemap 11 Sectores S&P 500)', tag: 'MODAL', action: () => openMarketMap() },
+      { label: 'Argentina & BYMA (Dólar, Bonos TIR, Arbitraje CEDEARs)', tag: 'VISTA', action: () => switchPrimaryView('argentina') },
+      { label: 'Radar Global · WorldMonitor (Geopolítica y Energía)', tag: 'VISTA', action: () => switchPrimaryView('world') },
+      { label: 'Watchlist, Comparador Base 100, Calendario y Alertas', tag: 'VISTA', action: () => switchPrimaryView('tools') },
+      { label: 'Sugerencias IOL (Mayor Downside / Potencial Upside)', tag: 'VISTA', action: () => switchPrimaryView('suggestions') },
+      { label: 'Catálogo Investing.com (45.000+ Acciones Globales)', tag: 'VISTA', action: () => switchPrimaryView('investing') },
+      { label: 'Smart Money (Políticos, CEOs, Bancos Wall Street y 13F)', tag: 'VISTA', action: () => switchPrimaryView('smart-money') },
+      { label: 'Ir a Vista Clara (Mi Cartera IOL, QuantStats y Asistente IA)', tag: 'LINK', action: () => { window.location.href = '/clara'; } },
+    ];
+    let cmdItemsRendered = [];
+    let cmdActiveIdx = 0;
+    let cmdSearchTimer = null;
+
+    function openCmdPalette() {
+      if (!cmdDialog) return;
+      cmdInput.value = '';
+      renderCmdResults('');
+      if (!cmdDialog.open) cmdDialog.showModal();
+      setTimeout(() => cmdInput.focus(), 20);
+    }
+
+    async function renderCmdResults(query) {
+      const q = (query || '').trim().toLowerCase();
+      const matched = CMD_SHORTCUTS.filter((c) => !q || c.label.toLowerCase().includes(q));
+      let stockMatches = [];
+      if (q.length >= 1) {
+        try {
+          const r = await fetch(`/api/stocks/search?q=${encodeURIComponent(q)}`);
+          if (r.ok) {
+            const arr = (await r.json()).results || [];
+            stockMatches = arr.slice(0, 8).map((s) => ({
+              label: `${s.symbol} — ${s.name || ''}`,
+              tag: s.exchange || s.country || 'STOCK',
+              action: () => loadLiveStock(s.symbol),
+            }));
+          }
+        } catch {}
+      }
+      cmdItemsRendered = [...stockMatches, ...matched];
+      cmdActiveIdx = 0;
+      cmdResults.innerHTML = cmdItemsRendered.length
+        ? cmdItemsRendered.map((it, idx) => `
+            <li>
+              <button type="button" class="cmd-item ${idx === 0 ? 'is-active' : ''}" data-cmd-idx="${idx}">
+                <span>${esc(it.label)}</span>
+                <span class="cyan" style="font-size:10px; font-family:var(--font-mono);">${esc(it.tag)}</span>
+              </button>
+            </li>
+          `).join('')
+        : '<li style="padding:10px; color:var(--text-2); font-size:12px;">Sin resultados. Presioná Enter para buscar directamente en el mercado.</li>';
+    }
+
+    document.getElementById('btn-open-cmd')?.addEventListener('click', openCmdPalette);
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openCmdPalette();
+      }
+    });
+    cmdInput?.addEventListener('input', () => {
+      clearTimeout(cmdSearchTimer);
+      cmdSearchTimer = setTimeout(() => renderCmdResults(cmdInput.value), 120);
+    });
+    cmdInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        cmdActiveIdx = Math.min(cmdItemsRendered.length - 1, cmdActiveIdx + 1);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        cmdActiveIdx = Math.max(0, cmdActiveIdx - 1);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const chosen = cmdItemsRendered[cmdActiveIdx];
+        if (cmdDialog.open) cmdDialog.close();
+        if (chosen) chosen.action();
+        else if (cmdInput.value.trim()) loadLiveStock(cmdInput.value.trim());
+        return;
+      } else {
+        return;
+      }
+      cmdResults.querySelectorAll('.cmd-item').forEach((el, i) => el.classList.toggle('is-active', i === cmdActiveIdx));
+    });
+    cmdResults?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-cmd-idx]');
+      if (!btn) return;
+      const chosen = cmdItemsRendered[Number(btn.dataset.cmdIdx)];
+      if (cmdDialog.open) cmdDialog.close();
+      if (chosen) chosen.action();
+    });
   </script>
 </body>
 </html>

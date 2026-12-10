@@ -545,3 +545,141 @@ async def run_dexter_research(
         "verified_metrics": verified_metrics,
         "answer": final_answer,
     }
+
+
+async def run_portfolio_assistant(
+    question: str,
+    holdings: list[dict[str, Any]],
+    balances: dict[str, Any] | None = None,
+    quantstats_ctx: dict[str, Any] | None = None,
+    arg_macro: dict[str, Any] | None = None,
+    is_live_iol: bool = False,
+) -> dict[str, Any]:
+    """
+    Live AI Portfolio Advisor for Vista Clara (/clara).
+    Uses Gemini 3.8 Flash (`gemini-3.8-flash`) via Interactions REST API when GEMINI_API_KEY
+    is set, with a rich data-grounded Argentine portfolio advisor fallback.
+    """
+    q_text = (question or "").strip() or "Resumime el estado de mi cartera, riesgos y cobertura."
+    q_low = q_text.lower()
+
+    total_val = sum(max(0.0, _f(h.get("value"))) for h in holdings)
+    sorted_h = sorted(holdings, key=lambda x: _f(x.get("value")), reverse=True)
+    top1 = sorted_h[0] if sorted_h else None
+    top1_pct = (_f(top1.get("value")) / total_val * 100.0) if (top1 and total_val > 0) else 0.0
+
+    # Currency & asset class exposure
+    usd_val = 0.0
+    ars_val = 0.0
+    by_class: dict[str, float] = {}
+    for h in holdings:
+        v = max(0.0, _f(h.get("value")))
+        cls = str(h.get("asset_class") or "Acciones")
+        by_class[cls] = by_class.get(cls, 0.0) + v
+        cur = str(h.get("currency") or "").upper()
+        if cur in ("USD", "USDT", "USDC") or any(k in cls.lower() for k in ("cedear", "cripto", "crypto", "etf")):
+            usd_val += v
+        else:
+            ars_val += v
+
+    usd_pct = (usd_val / total_val * 100.0) if total_val > 0 else 0.0
+    ars_pct = (ars_val / total_val * 100.0) if total_val > 0 else 0.0
+
+    macro_sum = (arg_macro or {}).get("summary") or {}
+    mep = _f(macro_sum.get("mep_venta"))
+    ccl = _f(macro_sum.get("ccl_venta"))
+    riesgo_val = _f((macro_sum.get("riesgo_pais") or {}).get("valor"))
+    ipc_12m = _f(macro_sum.get("ipc_12m_acum_pct"))
+
+    qs_m = (quantstats_ctx or {}).get("metrics") or {}
+    qs_h = (quantstats_ctx or {}).get("ghostfolio_health") or {}
+    sharpe = qs_m.get("sharpe")
+    max_dd = qs_m.get("max_drawdown_pct")
+    port_ret = qs_m.get("total_return_pct")
+    bench_ret = qs_m.get("benchmark_return_pct")
+    health_score = qs_h.get("score")
+
+    mode_label = "tu cuenta real de IOL" if is_live_iol else "tu cartera actual en Vista Clara"
+
+    # Build tailored data-grounded response in Argentine Spanish
+    parts: list[str] = []
+    if any(k in q_low for k in ("dolar", "dólar", "mep", "ccl", "cambio", "peso", "ars", "usd", "cobertura")):
+        parts.append(
+            f"En {mode_label} tenés **{_fmt_num(usd_pct, 1)}% en cobertura moneda dura (USD/CEDEARs/Cripto)** frente a **{_fmt_num(ars_pct, 1)}% en pesos (ARS)**."
+        )
+        if mep > 0 or ccl > 0:
+            parts.append(
+                f"Hoy el **Dólar MEP** opera cerca de **ARS {_fmt_num(mep, 0)}** y el **CCL en ARS {_fmt_num(ccl, 0)}** (Riesgo País: **{_fmt_num(riesgo_val, 0)} bps**)."
+            )
+        if usd_pct < 35:
+            parts.append("Tu exposición a pesos es alta: ante un salto cambiario podrías sumar CEDEARs de ETFs (`SPY`/`QQQ`) o bonos soberanos en dólares (`GD30`/`AL30`) para equilibrar.")
+        elif usd_pct > 80:
+            parts.append("Tu cartera está fuertemente dolarizada: tenés excelente resguardo ante devaluación, aunque en períodos de *carry trade* en pesos puede rendir menos en moneda local.")
+        else:
+            parts.append("Tu balance cambiario es saludable y te permite capturar upside local sin quedar desprotegido ante volatilidad del tipo de cambio.")
+    elif any(k in q_low for k in ("riesgo", "volatil", "drawdown", "concentr", "recort", "sharpe", "peligro")):
+        parts.append(
+            f"Diagnóstico de riesgo de {mode_label} (Salud Ghostfolio: **{health_score or 'N/D'}/100**): "
+            f"tu mayor posición es **{top1['symbol'] if top1 else 'N/D'}** con **{_fmt_num(top1_pct, 1)}%** del total."
+        )
+        if sharpe is not None:
+            parts.append(
+                f"Según **QuantStats (1A)**, tu cartera registra **Sharpe {_fmt_num(sharpe, 2)}**, caída máxima (**Max Drawdown**) de **{_fmt_num(max_dd, 1)}%** y retorno acumulado de **{_fmt_num(port_ret, 1)}%** (vs S&P 500 **{_fmt_num(bench_ret, 1)}%**)."
+            )
+        if top1_pct > 30 and top1:
+            parts.append(f"Punto clave: **{top1['symbol']}** supera el 30% de concentración. Recortar gradualmente hacia un tope de 20%–25% y distribuir en renta fija o ETFs diversificados reduciría el drawdown.")
+        else:
+            parts.append("La concentración por activo está controlada. Para seguir bajando volatilidad podés monitorear correlaciones en la Terminal.")
+    elif any(k in q_low for k in ("inflacion", "inflación", "benchmark", "sp500", "s&p", "merval", "rendimiento", "gano", "pierdo")):
+        parts.append(
+            f"Comparativa de rendimiento de {mode_label}: **{_fmt_num(port_ret, 1)}%** en el último año (calculado por QuantStats sobre tus tenencias) frente a **{_fmt_num(bench_ret, 1)}%** del S&P 500."
+        )
+        if ipc_12m > 0:
+            parts.append(f"Como referencia local, la inflación acumulada de 12 meses en Argentina ronda **{_fmt_num(ipc_12m, 1)}%** y el Riesgo País marca **{_fmt_num(riesgo_val, 0)} bps**.")
+        parts.append(f"Tu cobertura USD/CCL actual es de **{_fmt_num(usd_pct, 1)}%**, con {len(sorted_h)} posiciones activas.")
+    else:
+        top3 = ", ".join(f"{h['symbol']} ({_f(h['value']) / total_val * 100:.0f}%)" for h in sorted_h[:3]) if total_val > 0 else "sin posiciones"
+        parts.append(
+            f"Resumen en vivo de {mode_label}: **{len(sorted_h)} activos** con principales posiciones en **{top3}**."
+        )
+        parts.append(
+            f"**Cobertura y Salud:** {_fmt_num(usd_pct, 1)}% USD/CEDEARs/Cripto · {_fmt_num(ars_pct, 1)}% ARS · Puntaje Ghostfolio **{health_score or 'N/D'}/100**."
+        )
+        if sharpe is not None:
+            parts.append(
+                f"**Métricas QuantStats:** Retorno 1A {_fmt_num(port_ret, 1)}% (S&P 500: {_fmt_num(bench_ret, 1)}%) · Sharpe {_fmt_num(sharpe, 2)} · Max Drawdown {_fmt_num(max_dd, 1)}%."
+            )
+        if mep > 0:
+            parts.append(f"**Macro ARG hoy:** MEP ARS {_fmt_num(mep, 0)} · CCL ARS {_fmt_num(ccl, 0)} · Riesgo País {_fmt_num(riesgo_val, 0)} bps.")
+
+    answer = "\n\n".join(parts)
+    engine = "HACKIOL Portfolio Advisor (Datos en Vivo + QuantStats + Macro ARG)"
+
+    if os.environ.get("GEMINI_API_KEY"):
+        prompt = (
+            f"Sos el Asistente Financiero IA de Vista Clara (HACKIOL) para un inversor argentino. "
+            f"Respondé en español rioplatense claro, conciso (máx 3 párrafos cortos, con cifras exactas, sin asesoramiento financiero regulado) la pregunta del usuario.\n"
+            f"PREGUNTA: {q_text}\n"
+            f"CARTERA ({mode_label}): top_holdings={sorted_h[:8]}, usd_pct={round(usd_pct,1)}, ars_pct={round(ars_pct,1)}, balances={balances}\n"
+            f"QUANTSTATS: {qs_m}\nHEALTH: {qs_h.get('score')}/100 ({qs_h.get('grade')})\n"
+            f"MACRO ARG: MEP={mep}, CCL={ccl}, RiesgoPais={riesgo_val}, IPC12M={ipc_12m}\n"
+            f"Devolvé JSON estricto con clave 'answer' (string)."
+        )
+        ai = await _call_gemini_json(prompt)
+        if isinstance(ai, dict) and ai.get("answer"):
+            answer = str(ai["answer"])
+            engine = f"HACKIOL Portfolio AI · Gemini ({GEMINI_MODEL_ID})"
+
+    return {
+        "answer": answer,
+        "engine": engine,
+        "is_live_iol": is_live_iol,
+        "context_used": {
+            "positions": len(sorted_h),
+            "usd_pct": round(usd_pct, 1),
+            "health_score": health_score,
+            "mep": mep,
+            "riesgo_pais": riesgo_val,
+        },
+    }
+

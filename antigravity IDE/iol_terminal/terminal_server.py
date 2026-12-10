@@ -626,6 +626,7 @@ def _parse_chart_df(chart_res: Dict[str, Any], date_fmt: str = "%Y-%m-%d") -> Op
         v = vols_raw[idx] if idx < len(vols_raw) and vols_raw[idx] is not None else 0
         rows.append(
             {
+                "ts": int(ts),
                 "date": datetime.fromtimestamp(ts).strftime(date_fmt),
                 "open": float(o),
                 "high": float(h),
@@ -677,8 +678,13 @@ def _summarize_period_df(
         "volatility_pct": volatility_pct,
         "max_drawdown_pct": max_drawdown_pct,
         "series": {
+            "timestamps": [int(x) for x in df["ts"]] if "ts" in df.columns else [],
             "dates": df["date"].tolist(),
+            "open": [round(float(x), 2) for x in df["open"].astype(float)],
+            "high": [round(float(x), 2) for x in highs],
+            "low": [round(float(x), 2) for x in lows],
             "close": [round(float(x), 2) for x in closes],
+            "volume": [int(x) for x in vols],
         },
     }
 
@@ -3961,6 +3967,209 @@ async def api_portfolio_quantstats(request: Request, req: QuantStatsRequest):
         return JSONResponse(data)
     except Exception as exc:
         return JSONResponse({"error": f"Error calculando QuantStats: {exc}"}, status_code=502)
+
+
+class PortfolioAssistantRequest(BaseModel):
+    question: str
+    holdings: List[QuantStatsHolding] = []
+    balances: Optional[Dict[str, Any]] = None
+    is_live_iol: bool = False
+
+
+@app.get("/api/argentina/cedear-arbitrage")
+async def api_cedear_arbitrage(refresh: bool = Query(default=False)):
+    try:
+        data = await argentina_byma.get_cedear_arbitrage(force_refresh=refresh)
+        return JSONResponse(data)
+    except Exception as exc:
+        return JSONResponse({"error": f"Error calculando arbitraje CEDEARs: {exc}"}, status_code=502)
+
+
+@app.get("/api/argentina/bonds-analytics")
+async def api_bonds_analytics(refresh: bool = Query(default=False)):
+    try:
+        data = await argentina_byma.get_sovereign_bonds_analytics(force_refresh=refresh)
+        return JSONResponse(data)
+    except Exception as exc:
+        return JSONResponse({"error": f"Error calculando paridad/TIR de bonos: {exc}"}, status_code=502)
+
+
+@app.get("/api/stocks/compare")
+async def api_stocks_compare(
+    symbols: str = Query(default="YPF,VIST,PAM", max_length=120),
+    period: str = Query(default="1A", max_length=12),
+):
+    raw_syms = [s.strip().upper() for s in symbols.split(",") if s.strip()][:5]
+    if len(raw_syms) < 2:
+        return JSONResponse({"error": "Ingresá al menos 2 tickers separados por coma (máx. 5)."}, status_code=400)
+
+    bundles = await asyncio.gather(*[fetch_live_stock_bundle(s) for s in raw_syms], return_exceptions=True)
+    valid_bundles = [b for b in bundles if isinstance(b, dict) and b.get("symbol")]
+    if len(valid_bundles) < 2:
+        return JSONResponse({"error": "No se encontraron suficientes activos válidos para comparar."}, status_code=404)
+
+    hist_list = await asyncio.gather(
+        *[fetch_period_history(b["symbol"], period=period) for b in valid_bundles],
+        return_exceptions=True,
+    )
+
+    series_map: Dict[str, pd.Series] = {}
+    items_out: List[Dict[str, Any]] = []
+    for b, h in zip(valid_bundles, hist_list):
+        sym = b["symbol"]
+        fund = b.get("fundamentals") or {}
+        ind = b.get("indicators") or {}
+        h_ok = h if isinstance(h, dict) else None
+        s_dates = (h_ok.get("series") or {}).get("dates") if h_ok else []
+        s_close = (h_ok.get("series") or {}).get("close") if h_ok else []
+        if s_dates and s_close and len(s_close) >= 2:
+            ser = pd.Series(s_close, index=s_dates, dtype=float)
+            ser = ser[~ser.index.duplicated(keep="last")]
+            series_map[sym] = ser
+
+        px = float(b.get("price") or 0)
+        hi52 = float(b.get("high_52w") or 0)
+        dd52 = round(((px - hi52) / hi52) * 100.0, 2) if (px > 0 and hi52 > 0) else None
+        tgt = float(fund.get("target_mean_price") or 0)
+        upside = round(((tgt - px) / px) * 100.0, 2) if (px > 0 and tgt > 0) else None
+
+        items_out.append(
+            {
+                "symbol": sym,
+                "name": b.get("name") or sym,
+                "currency": b.get("currency") or "USD",
+                "price": px,
+                "change_1d_pct": b.get("change_pct"),
+                "period_return_pct": h_ok.get("change_pct") if h_ok else (b.get("returns") or {}).get("1Y"),
+                "volatility_pct": h_ok.get("volatility_pct") if h_ok else None,
+                "max_drawdown_pct": h_ok.get("max_drawdown_pct") if h_ok else None,
+                "drawdown_52w_pct": dd52,
+                "market_cap": fund.get("market_cap") or b.get("market_cap"),
+                "pe_ratio": fund.get("pe_ratio") or fund.get("trailing_pe"),
+                "forward_pe": fund.get("forward_pe"),
+                "roe": fund.get("roe") or fund.get("return_on_equity"),
+                "profit_margin": fund.get("profit_margin"),
+                "revenue_growth": fund.get("revenue_growth"),
+                "rsi_14": ind.get("rsi_14"),
+                "target_upside_pct": upside,
+                "sector": fund.get("sector") or "Mercado",
+            }
+        )
+
+    # Align normalized Base-100 curves
+    norm_dates: List[str] = []
+    norm_series: Dict[str, List[float]] = {}
+    if len(series_map) >= 2:
+        df_cmp = pd.DataFrame(series_map).ffill().dropna()
+        if len(df_cmp) >= 2:
+            step = max(1, len(df_cmp) // 90)
+            df_cmp = df_cmp.iloc[::step]
+            norm_dates = [str(x) for x in df_cmp.index.tolist()]
+            for col in df_cmp.columns:
+                base_val = float(df_cmp[col].iloc[0])
+                if base_val > 0:
+                    norm_series[col] = [round((float(v) / base_val) * 100.0, 2) for v in df_cmp[col]]
+
+    return JSONResponse(
+        {
+            "period": period,
+            "items": items_out,
+            "dates": norm_dates,
+            "normalized_base100": norm_series,
+        }
+    )
+
+
+@app.get("/api/stocks/calendar")
+async def api_stocks_calendar(symbols: str = Query(default="AAPL,NVDA,MSFT,MELI,YPF,GGAL,KO", max_length=200)):
+    syms = [s.strip().upper() for s in symbols.split(",") if s.strip()][:16]
+
+    async def _fetch_cal(sym: str) -> Optional[Dict[str, Any]]:
+        data = await yahoo_client.get_json(
+            f"https://query2.finance.yahoo.com/v10/finance/quoteSummary/{sym}",
+            params={"modules": "calendarEvents,summaryDetail,price"},
+            needs_crumb=True,
+        )
+        if not data:
+            return None
+        res0 = ((data.get("quoteSummary") or {}).get("result") or [{}])[0]
+        cal = res0.get("calendarEvents") or {}
+        det = res0.get("summaryDetail") or {}
+        px = res0.get("price") or {}
+        earn = cal.get("earnings") or {}
+        earn_dates = earn.get("earningsDate") or []
+        next_earn = None
+        if earn_dates and isinstance(earn_dates[0], dict):
+            next_earn = earn_dates[0].get("fmt")
+        ex_div = (cal.get("exDividendDate") or {}).get("fmt") or (det.get("exDividendDate") or {}).get("fmt")
+        div_pay = (cal.get("dividendDate") or {}).get("fmt")
+        div_yield = (det.get("dividendYield") or {}).get("raw")
+        eps_avg = (earn.get("earningsAverage") or {}).get("raw")
+        return {
+            "symbol": sym,
+            "name": px.get("shortName") or sym,
+            "price": (px.get("regularMarketPrice") or {}).get("raw"),
+            "currency": px.get("currency") or "USD",
+            "earnings_date": next_earn,
+            "eps_estimate": round(float(eps_avg), 2) if eps_avg is not None else None,
+            "ex_dividend_date": ex_div,
+            "dividend_pay_date": div_pay,
+            "dividend_yield_pct": round(float(div_yield) * 100.0, 2) if div_yield is not None else None,
+        }
+
+    results = await asyncio.gather(*[_fetch_cal(s) for s in syms], return_exceptions=True)
+    events = [r for r in results if isinstance(r, dict)]
+    events.sort(key=lambda x: x.get("earnings_date") or "9999-99-99")
+
+    # Add upcoming Argentine Sovereign Bond Coupon & Amortization dates
+    bond_coupons = [
+        {"date": "2027-01-09", "event": "Pago Cupón + Amortización Bonos Soberanos (AL29, GD29, AL30, GD30)", "tickers": ["AL30", "GD30", "AL29", "GD29"], "type": "CUPÓN + AMORTIZACIÓN"},
+        {"date": "2027-01-09", "event": "Pago Cupón Semestral Bonos Largos (AL35, GD35, AE38, GD38, AL41)", "tickers": ["AL35", "GD35", "AE38", "GD38", "AL41"], "type": "CUPÓN USD"},
+        {"date": "2027-07-09", "event": "Segundo Pago Semestral Soberanos Ley ARG & Ley NY", "tickers": ["AL30", "GD30", "AE38", "GD35"], "type": "CUPÓN + AMORTIZACIÓN"},
+    ]
+    return JSONResponse({"events": events, "bond_coupons": bond_coupons})
+
+
+@app.post("/api/portfolio/assistant")
+async def api_portfolio_assistant(request: Request, req: PortfolioAssistantRequest):
+    holdings_list = [h.model_dump() for h in req.holdings if h.value > 0]
+    is_live = req.is_live_iol
+    if not holdings_list:
+        mcp_cli, rest_cli = _get_request_iol_clients(request)
+        if mcp_cli.is_connected or rest_cli.is_connected:
+            is_live = True
+            try:
+                dolar = await fetch_dolar_rates()
+                ccl = float(dolar.get("ccl") or 1200.0)
+                port = await (mcp_cli.get_portfolio_and_balances(ccl) if mcp_cli.is_connected else rest_cli.get_portfolio_and_balances(ccl))
+                for p in port.get("activos") or []:
+                    val = float(p.get("valorizado_ars") or p.get("valorizado") or 0.0)
+                    if val > 0:
+                        holdings_list.append(
+                            {
+                                "symbol": str(p.get("simbolo") or ""),
+                                "value": val,
+                                "asset_class": str(p.get("clase") or p.get("tipo") or "Acciones"),
+                                "currency": str(p.get("moneda") or "ARS"),
+                            }
+                        )
+            except Exception:
+                pass
+
+    arg_macro, qs_data = await asyncio.gather(
+        argentina_byma.get_argentina_macro(force_refresh=False),
+        quant_analytics.compute_portfolio_quantstats(holdings=holdings_list, benchmark="^GSPC", period="1y"),
+        return_exceptions=True,
+    )
+    res = await ai_agents.run_portfolio_assistant(
+        question=req.question,
+        holdings=holdings_list,
+        balances=req.balances,
+        quantstats_ctx=qs_data if isinstance(qs_data, dict) else None,
+        arg_macro=arg_macro if isinstance(arg_macro, dict) else None,
+        is_live_iol=is_live,
+    )
+    return JSONResponse(res)
 
 
 if __name__ == "__main__":

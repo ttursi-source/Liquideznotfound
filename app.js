@@ -767,26 +767,69 @@ function assistantReply(message) {
   return "Puedo explicar la volatilidad, el Fear & Greed sintético, la simulación o los datos de cartera de ejemplo. Mis respuestas son locales y no ofrecen asesoramiento financiero.";
 }
 
-function appendChatMessage(message, type) {
+function formatAssistantMarkdown(text) {
+  return escHtml(text)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\n\n/g, "<br><br>")
+    .replace(/\n/g, "<br>");
+}
+
+function appendChatMessage(message, type, customLabel = null) {
   const item = document.createElement("li");
   item.className = `chat-message ${type === "user" ? "user-message" : "assistant-message"}`;
   const label = document.createElement("span");
   label.className = "message-label";
-  label.textContent = type === "user" ? "Tú" : "Asistente de demostración";
+  label.textContent = customLabel || (type === "user" ? "Tú" : "Asistente IA · HACKIOL");
   const content = document.createElement("p");
-  content.textContent = message;
+  if (type === "user") content.textContent = message;
+  else content.innerHTML = formatAssistantMarkdown(message);
   item.append(label, content);
   chatLog.append(item);
   item.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  return item;
 }
 
-assistantForm.addEventListener("submit", (event) => {
+assistantForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const message = assistantInput.value.trim();
   if (!message) return;
   appendChatMessage(message, "user");
-  appendChatMessage(assistantReply(message), "assistant");
   assistantInput.value = "";
+  const pendingEl = appendChatMessage("Analizando tus posiciones, QuantStats y dólar MEP/CCL en vivo...", "assistant");
+
+  const holdings = (assets || [])
+    .filter((a) => Number(a.value) > 0)
+    .map((a) => ({
+      symbol: String(a.name || a.symbol || "").trim(),
+      value: Number(a.value) || 0,
+      asset_class: String(a.category || "Acciones"),
+      currency: String(a.currency || (a.category === "CEDEARs" || a.category === "Cripto" ? "USD" : "ARS")),
+    }));
+
+  try {
+    const res = await fetch("/api/portfolio/assistant", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        question: message,
+        holdings,
+        balances: iolState.connected ? iolState.balances : null,
+        is_live_iol: Boolean(iolState.connected),
+      }),
+    });
+    const d = await res.json();
+    const pEl = pendingEl.querySelector("p");
+    if (res.ok && d.answer) {
+      pEl.innerHTML = formatAssistantMarkdown(d.answer);
+      const engineNote = document.querySelector("#assistant-engine-note");
+      if (engineNote && d.engine) engineNote.textContent = d.engine;
+    } else {
+      pEl.textContent = d.error || assistantReply(message);
+    }
+  } catch {
+    pendingEl.querySelector("p").textContent = assistantReply(message);
+  }
   assistantInput.focus();
 });
 

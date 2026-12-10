@@ -7,8 +7,8 @@
     <meta name="description" content="Demo local de análisis de cartera con datos sintéticos.">
     <title>HACKIOL · Visualizador de cartera</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="stylesheet" href="styles.css?v=6">
-    <script src="app.js?v=6" defer></script>
+    <link rel="stylesheet" href="styles.css?v=7">
+    <script src="app.js?v=7" defer></script>
   </head>
   <body>
     <!--
@@ -665,48 +665,50 @@
           <section class="work-section" id="asistente" aria-labelledby="assistant-title">
             <div class="section-heading">
               <div>
-                <h2 id="assistant-title">Asistente de cartera</h2>
-                <p>Preguntas y respuestas locales sobre esta demostración.</p>
+                <h2 id="assistant-title">Asistente IA de Cartera</h2>
+                <p>Analiza tus tenencias reales de IOL (o simulación), métricas QuantStats, cobertura USD/ARS y macro argentina en vivo.</p>
               </div>
-              <span class="demo-pill"><span aria-hidden="true">●</span> SIN IA CONECTADA</span>
+              <span class="demo-pill is-live" id="assistant-live-pill"><span aria-hidden="true">●</span> IA CONECTADA EN VIVO</span>
             </div>
             <div class="assistant-layout">
               <section class="panel assistant-panel" aria-labelledby="assistant-chat-title">
                 <div class="panel-heading assistant-heading">
                   <div>
-                    <h3 id="assistant-chat-title">Conversación de ejemplo</h3>
-                    <p>Respuestas predefinidas · ningún mensaje sale de este navegador</p>
+                    <h3 id="assistant-chat-title">Consultor de Cartera · HACKIOL</h3>
+                    <p id="assistant-engine-note">Conectado a QuantStats, DolarAPI, Riesgo País y tus posiciones activas</p>
                   </div>
-                  <span class="assistant-status"><i aria-hidden="true"></i> Local</span>
+                  <span class="assistant-status"><i aria-hidden="true"></i> En vivo</span>
                 </div>
                 <ol class="chat-log" id="chat-log" aria-label="Mensajes de la conversación" aria-live="polite" aria-relevant="additions text">
                   <li class="chat-message assistant-message">
-                    <span class="message-label">Asistente de demostración</span>
-                    <p>Hola. Puedo explicar los indicadores o resumir los datos sintéticos visibles. No estoy conectado a una IA ni a información de mercado.</p>
+                    <span class="message-label">Asistente IA · HACKIOL</span>
+                    <p>¡Hola! Ya estoy conectado a tu cartera visible, a las métricas de QuantStats y al dólar MEP/CCL y riesgo país en vivo. Preguntame sobre tu cobertura cambiaria, concentración de riesgo o desempeño frente al S&amp;P 500 e inflación.</p>
                   </li>
                 </ol>
                 <form id="assistant-form" class="assistant-form" action="#asistente" method="get" aria-labelledby="assistant-chat-title">
-                  <label for="assistant-input">Tu pregunta</label>
+                  <label for="assistant-input">Tu pregunta sobre tu cartera</label>
                   <div class="chat-input-row">
-                    <textarea id="assistant-input" name="message" rows="2" maxlength="400" placeholder="Por ejemplo: ¿qué mide la volatilidad?" required></textarea>
-                    <button class="primary-button" type="submit">Enviar</button>
+                    <textarea id="assistant-input" name="message" rows="2" maxlength="400" placeholder="Ej.: ¿Cómo estoy cubierto si sube el dólar MEP? ¿Qué posición concentra más riesgo?" required></textarea>
+                    <button class="primary-button" type="submit">Preguntar</button>
                   </div>
                   <span class="field-help">Enter envía · Shift+Enter agrega una línea</span>
                 </form>
-                <div class="suggestion-row" aria-label="Preguntas de ejemplo">
-                  <button type="button" class="suggestion-button" data-prompt="Resume la cartera de demostración">Resumir cartera</button>
-                  <button type="button" class="suggestion-button" data-prompt="¿Qué significa volatilidad?">Explicar volatilidad</button>
+                <div class="suggestion-row" aria-label="Preguntas rápidas">
+                  <button type="button" class="suggestion-button" data-prompt="Resumime el estado actual de mi cartera, posiciones principales y puntaje de salud">Resumir cartera</button>
+                  <button type="button" class="suggestion-button" data-prompt="¿Cómo estoy cubierto frente al dólar MEP/CCL y la exposición en pesos ARS?">Cobertura Dólar</button>
+                  <button type="button" class="suggestion-button" data-prompt="¿Qué activo concentra más riesgo, cuál es mi Sharpe y mi Max Drawdown?">Riesgo y Drawdown</button>
+                  <button type="button" class="suggestion-button" data-prompt="¿Cómo rinde mi cartera frente al S&P 500 y la inflación argentina?">vs S&amp;P 500 e Inflación</button>
                 </div>
               </section>
               <aside class="panel assistant-context" aria-labelledby="assistant-context-title">
-                <h3 id="assistant-context-title">Qué puede responder</h3>
-                <p>Este prototipo responde usando reglas locales y valores del escenario ficticio.</p>
+                <h3 id="assistant-context-title">Contexto en tiempo real</h3>
+                <p>Cada respuesta cruza automáticamente tus datos vivos antes de responder:</p>
                 <ul>
-                  <li>Cómo leer los módulos del tablero.</li>
-                  <li>Qué significa una métrica de riesgo.</li>
-                  <li>Qué valores son sintéticos y cómo se calcularon.</li>
+                  <li><strong>Tenencias activas:</strong> cuenta real IOL + cripto (o cartera demo si aún no iniciaste sesión).</li>
+                  <li><strong>Riesgo institucional:</strong> Sharpe, Max Drawdown y puntaje Ghostfolio desde QuantStats.</li>
+                  <li><strong>Macro Argentina:</strong> Dólar MEP, CCL, Riesgo País e inflación acumulada 12M.</li>
                 </ul>
-                <p class="context-limit">No analiza tu situación, no consulta mercados y no indica qué comprar o vender.</p>
+                <p class="context-limit">Herramienta de análisis informativo; no constituye asesoramiento financiero regulado.</p>
               </aside>
             </div>
           </section>
