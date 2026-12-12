@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HACKIOL · Terminal de Mercado</title>
+  <title>Terminal de Mercado</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js" defer></script>
   <link rel="stylesheet" href="/terminal-static/terminal.css?v=2" />
@@ -383,6 +383,30 @@
       <!-- TAB 5: DEBATE IA (TRADINGAGENTS) & DEXTER DEEP RESEARCH -->
       <div role="tabpanel" id="panel-ai" aria-labelledby="tab-ai" hidden="until-found">
         <div style="padding: 12px 14px; display:flex; flex-direction:column; gap:12px;">
+          <details class="terminal-box" id="ai-provider-details">
+            <summary class="box-header" style="cursor:pointer; list-style:none;">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <h2>⚡ Motor IA · NVIDIA NIM (Nemotron 3.5) / xAI Grok</h2>
+                <span id="ai-key-status-badge" class="nav-count-badge">Configurar API Key</span>
+              </div>
+              <span style="color:var(--text-2); font-size:11px;">Clic para elegir proveedor o pegar tu API Key ▾</span>
+            </summary>
+            <div class="box-body" style="display:flex; flex-direction:column; gap:8px;">
+              <form id="ai-key-form" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <select id="ai-provider-select" class="date-input" style="padding:6px 9px; font-size:12px;">
+                  <option value="nvidia">NVIDIA NIM (nvidia/nemotron-3.5-lightning-30b-a3b · Gratis)</option>
+                  <option value="grok">xAI Grok (grok-4.7)</option>
+                </select>
+                <input id="ai-api-key-input" class="stock-search-input" style="flex:1; min-inline-size:240px; padding:6px 10px; font-size:12px;" type="password" placeholder="Pegá tu API Key (nvapi-... de build.nvidia.com o xai-... de xAI)" autocomplete="off" />
+                <button type="submit" class="btn-search">Guardar y Activar</button>
+                <button type="button" class="btn-secondary" id="btn-clear-ai-key">Borrar</button>
+              </form>
+              <div style="font-size:11px; color:var(--text-2);">
+                Tu clave se guarda únicamente en tu navegador (<code>localStorage</code>) y viaja cifrada por HTTPS. Podés obtener una clave gratuita de NVIDIA NIM en <a href="https://build.nvidia.com" target="_blank" rel="noopener noreferrer" class="cyan">build.nvidia.com ↗</a> o de Grok en <a href="https://console.x.ai" target="_blank" rel="noopener noreferrer" class="cyan">console.x.ai ↗</a>.
+              </div>
+            </div>
+          </details>
+
           <div class="terminal-box">
             <div class="box-header">
               <h2>Comité Multi-Agente · TradingAgents (Debate Bull vs. Bear + Riesgo)</h2>
@@ -1117,6 +1141,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="/terminal-static/terminal.js?v=3"></script>
+  <script type="module" src="/terminal-static/terminal.js?v=4"></script>
 </body>
 </html>

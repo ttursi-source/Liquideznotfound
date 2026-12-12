@@ -1,3 +1,5 @@
+import { WORLD_COUNTRIES_SVG_PATH } from './world_map_path.js?v=1';
+
 if (!('commandForElement' in HTMLButtonElement.prototype)) {
   import('https://esm.run/invokers-polyfill').catch(() => {});
 }
@@ -2955,6 +2957,8 @@ const invTableEl = document.getElementById('inv-stocks-table');
 invTableEl.addEventListener('command', (event) => {
   if (event.command === '--sort' && event.source) handleInvSortByButton(event.source);
 });
+import { WORLD_COUNTRIES_SVG_PATH } from './world_map_path.js?v=1';
+
 if (!('commandForElement' in HTMLButtonElement.prototype)) {
   for (const btn of invTableEl.tHead.querySelectorAll('button[command="--sort"]')) {
     btn.addEventListener('click', () => handleInvSortByButton(btn));
@@ -3630,41 +3634,96 @@ function renderWorldMonitor() {
     `;
   }).join('');
 
-  // Stylized geopolitical world map SVG with live scored hotspots
+  // Real Natural Earth 1:110m cartographic world map SVG with shipping corridors & leader callouts
   const hotspots = d.hotspots || [];
   const svg = document.getElementById('wm-world-svg');
-  const continents = `
-    <g fill="#121e33" stroke="#24385c" stroke-width="1.2" opacity="0.92">
-      <!-- North America -->
-      <path d="M85,95 L180,75 L275,90 L315,155 L280,215 L245,255 L220,240 L185,205 L125,180 Z"/>
-      <!-- South America -->
-      <path d="M265,275 L335,285 L370,335 L345,420 L310,450 L290,410 L275,345 Z"/>
-      <!-- Europe -->
-      <path d="M450,90 L575,85 L605,130 L565,175 L485,175 L455,140 Z"/>
-      <!-- Africa -->
-      <path d="M455,190 L565,190 L605,255 L575,370 L520,400 L485,345 L445,260 Z"/>
-      <!-- Middle East / Asia -->
-      <path d="M585,115 L790,95 L885,155 L865,245 L795,295 L725,290 L670,255 L605,235 L585,180 Z"/>
-      <!-- Australia -->
-      <path d="M790,340 L890,335 L910,405 L825,420 L785,385 Z"/>
+  const bgAndGraticules = `
+    <defs>
+      <radialGradient id="wm-ocean-grad" cx="50%" cy="45%" r="65%">
+        <stop offset="0%" stop-color="#0d1726"/>
+        <stop offset="100%" stop-color="#070b12"/>
+      </radialGradient>
+      <filter id="wm-glow" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="2.2" result="blur"/>
+        <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+    <rect x="0" y="0" width="1000" height="470" fill="url(#wm-ocean-grad)"/>
+    <!-- Latitude & Longitude Graticules -->
+    <g stroke="#162238" stroke-width="0.7" stroke-dasharray="2,4">
+      <line x1="20" y1="90.5" x2="980" y2="90.5"/>
+      <line x1="20" y1="182.4" x2="980" y2="182.4"/>
+      <line x1="20" y1="366.2" x2="980" y2="366.2"/>
+      <line x1="180" y1="20" x2="180" y2="452"/>
+      <line x1="340" y1="20" x2="340" y2="452"/>
+      <line x1="500" y1="20" x2="500" y2="452"/>
+      <line x1="660" y1="20" x2="660" y2="452"/>
+      <line x1="820" y1="20" x2="820" y2="452"/>
     </g>
-    <g stroke="#1b2c4a" stroke-dasharray="3,4" stroke-width="0.8">
-      <line x1="0" y1="235" x2="1000" y2="235"/>
-      <line x1="500" y1="0" x2="500" y2="470"/>
+    <!-- Equator -->
+    <line x1="20" y1="274.3" x2="980" y2="274.3" stroke="#1e3150" stroke-width="0.9" stroke-dasharray="5,4"/>
+    <g fill="#3e5275" font-size="9" font-family="JetBrains Mono, monospace">
+      <text x="24" y="87">60°N</text>
+      <text x="24" y="179">30°N</text>
+      <text x="24" y="271">0°</text>
+      <text x="24" y="363">30°S</text>
+    </g>
+    <!-- Real Natural Earth 1:110m World Countries -->
+    <path d="${WORLD_COUNTRIES_SVG_PATH}" fill="#142033" stroke="#2a4066" stroke-width="0.65" stroke-linejoin="round"/>
+    <!-- Strategic Maritime Energy & Trade Corridors -->
+    <g fill="none" stroke="#38bdf8" stroke-width="1.25" stroke-dasharray="4,4" opacity="0.42">
+      <!-- US East Coast <-> Panama <-> Pacific -->
+      <path d="M303,150 Q285,200 288,247 Q210,255 120,225"/>
+      <!-- US East Coast <-> Gibraltar <-> Suez -->
+      <path d="M303,150 Q395,142 485,168 Q548,186 604,211"/>
+      <!-- Suez <-> Bab el-Mandeb <-> Hormuz <-> Malacca <-> Taiwan -->
+      <path d="M604,211 Q626,226 650,193 Q708,242 773,268 Q806,242 822,201"/>
+      <!-- South Atlantic / Argentina <-> Europe & Cape Route -->
+      <path d="M337,383 Q415,310 485,168"/>
+      <path d="M337,383 Q445,395 554,380 Q655,345 773,268" stroke-dasharray="2,5" opacity="0.65"/>
     </g>
   `;
+
   const nodesSvg = hotspots.map((hs) => {
-    const col = hs.level === 'CRITICAL' ? '#ff4d4d' : (hs.level === 'ELEVATED' ? '#ffa726' : '#00d4ff');
+    const col = hs.level === 'CRITICAL' ? '#ef4444' : (hs.level === 'ELEVATED' ? '#f59e0b' : '#38bdf8');
     const active = hs.id === wmSelectedHotspotId;
+    const dx = Number(hs.dx ?? 16);
+    const dy = Number(hs.dy ?? -6);
+    const anchor = hs.anchor || 'start';
+    const lx = hs.x + dx;
+    const ly = hs.y + dy;
+    const labelText = `${hs.short || hs.name.split('·')[0].split('&')[0].trim()} · ${hs.score}`;
+    const pillW = Math.round(labelText.length * 6.1 + 14);
+    const pillX = anchor === 'end' ? (lx - pillW + 4) : (anchor === 'middle' ? (lx - pillW / 2) : (lx - 4));
+    const pillY = ly - 12;
+
     return `
       <g class="wm-hotspot-node" data-wm-hs="${esc(hs.id)}" tabindex="0" role="button" aria-label="${esc(hs.name)} (${hs.score}/100)">
-        <circle cx="${hs.x}" cy="${hs.y}" r="${active ? 22 : 15}" fill="${col}" opacity="${active ? 0.28 : 0.16}"/>
-        <circle cx="${hs.x}" cy="${hs.y}" r="${active ? 8.5 : 6.5}" fill="${col}" stroke="#ffffff" stroke-width="${active ? 2 : 1}"/>
-        <text x="${hs.x + 11}" y="${hs.y + 4}" fill="#e6edf7" font-size="11" font-weight="700" style="text-shadow:0 1px 3px #000;">${esc(hs.name.split('·')[0].split('&')[0].trim())} (${hs.score})</text>
+        <!-- Leader line -->
+        <line x1="${hs.x}" y1="${hs.y}" x2="${lx}" y2="${ly - 3}" stroke="${col}" stroke-width="${active ? 1.4 : 0.9}" opacity="0.75"/>
+        <!-- Outer radar aura -->
+        <circle cx="${hs.x}" cy="${hs.y}" r="${active ? 19 : 12}" fill="${col}" opacity="${active ? 0.26 : 0.14}">
+          ${active ? `<animate attributeName="r" values="11;23;11" dur="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.34;0.06;0.34" dur="2.4s" repeatCount="indefinite"/>` : ''}
+        </circle>
+        <!-- Core beacon -->
+        <circle cx="${hs.x}" cy="${hs.y}" r="${active ? 6.2 : 4.6}" fill="${col}" stroke="#f8fafc" stroke-width="${active ? 1.8 : 1.1}" filter="url(#wm-glow)"/>
+        <!-- Callout Pill -->
+        <rect x="${pillX.toFixed(1)}" y="${pillY.toFixed(1)}" width="${pillW}" height="17" rx="4" fill="rgba(9, 13, 22, 0.88)" stroke="${active ? col : 'rgba(148, 163, 184, 0.28)'}" stroke-width="${active ? 1.3 : 0.8}"/>
+        <text x="${lx}" y="${ly}" text-anchor="${anchor}" fill="${active ? '#ffffff' : '#dbe6f5'}" font-size="10.2" font-weight="${active ? '700' : '600'}" font-family="Inter, system-ui, sans-serif">${esc(labelText)}</text>
       </g>
     `;
   }).join('');
-  svg.innerHTML = continents + nodesSvg;
+
+  const legendOverlay = `
+    <g transform="translate(18, 434)">
+      <rect x="0" y="0" width="388" height="24" rx="5" fill="rgba(9, 13, 22, 0.86)" stroke="#1f2d46" stroke-width="0.8"/>
+      <circle cx="14" cy="12" r="4" fill="#ef4444"/><text x="23" y="15.5" fill="#cbd5e1" font-size="9.8">Crítico (≥75)</text>
+      <circle cx="98" cy="12" r="4" fill="#f59e0b"/><text x="107" y="15.5" fill="#cbd5e1" font-size="9.8">Elevado (55-74)</text>
+      <circle cx="195" cy="12" r="4" fill="#38bdf8"/><text x="204" y="15.5" fill="#cbd5e1" font-size="9.8">Monitoreo</text>
+      <line x1="268" y1="12" x2="290" y2="12" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="3,3"/><text x="296" y="15.5" fill="#94a3b8" font-size="9.8">Rutas marítimas</text>
+    </g>
+  `;
+  svg.innerHTML = bgAndGraticules + nodesSvg + legendOverlay;
 
   const selected = hotspots.find((h) => h.id === wmSelectedHotspotId) || hotspots[0];
   if (selected) renderWmHotspotDetail(selected);
@@ -3738,11 +3797,82 @@ document.getElementById('world-monitor-view').addEventListener('click', (e) => {
 // ═══════════════════════════════════════════════════════════════════════
 // TRADINGAGENTS (BULL VS BEAR DEBATE), DEXTER RESEARCH & SEC EDGAR
 // ═══════════════════════════════════════════════════════════════════════
+function getAiHeaders() {
+  const headers = { 'Content-Type': 'application/json' };
+  const key = (localStorage.getItem('iol_ai_api_key') || '').trim();
+  const prov = (localStorage.getItem('iol_ai_provider') || '').trim();
+  if (key) headers['X-AI-Api-Key'] = key;
+  if (prov) headers['X-AI-Provider'] = prov;
+  return headers;
+}
+
+function fmtRichMd(str) {
+  return esc(str)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+}
+
+async function syncAiProviderBadge() {
+  const badge = document.getElementById('ai-key-status-badge');
+  const inp = document.getElementById('ai-api-key-input');
+  const sel = document.getElementById('ai-provider-select');
+  const localKey = (localStorage.getItem('iol_ai_api_key') || '').trim();
+  const localProv = (localStorage.getItem('iol_ai_provider') || 'nvidia').trim();
+  if (sel) sel.value = localProv;
+  if (inp && localKey) inp.value = localKey;
+
+  if (localKey) {
+    if (badge) {
+      badge.textContent = localProv === 'grok' ? '● xAI Grok Activo' : '● NVIDIA NIM Activo';
+      badge.style.color = 'var(--up)';
+    }
+    return;
+  }
+  try {
+    const r = await fetch('/api/ai/status');
+    if (r.ok) {
+      const st = await r.json();
+      if (st.configured && badge) {
+        badge.textContent = `● ${st.label}`;
+        badge.style.color = 'var(--up)';
+        return;
+      }
+    }
+  } catch {}
+  if (badge) {
+    badge.textContent = 'Configurar API Key';
+    badge.style.color = '';
+  }
+}
+
+document.getElementById('ai-key-form')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const prov = document.getElementById('ai-provider-select')?.value || 'nvidia';
+  const key = (document.getElementById('ai-api-key-input')?.value || '').trim();
+  if (!key) return;
+  const detectedProv = key.startsWith('xai-') ? 'grok' : (key.startsWith('nvapi-') ? 'nvidia' : prov);
+  localStorage.setItem('iol_ai_api_key', key);
+  localStorage.setItem('iol_ai_provider', detectedProv);
+  syncAiProviderBadge();
+  const det = document.getElementById('ai-provider-details');
+  if (det) det.open = false;
+  if (currentQuote) loadTradingAgentsDebate(currentQuote.symbol);
+});
+
+document.getElementById('btn-clear-ai-key')?.addEventListener('click', () => {
+  localStorage.removeItem('iol_ai_api_key');
+  const inp = document.getElementById('ai-api-key-input');
+  if (inp) inp.value = '';
+  syncAiProviderBadge();
+});
+
+syncAiProviderBadge();
+
 async function loadTradingAgentsDebate(symbol) {
   const box = document.getElementById('trading-agents-box');
   box.innerHTML = `<p style="color:var(--cyan); font-size:12px;">Reuniendo comité TradingAgents (Fundamental, Técnico, Noticias, Bull vs. Bear y Riesgo) para ${esc(symbol)}...</p>`;
   try {
-    const res = await fetch(`/api/ai/trading-agents/${encodeURIComponent(symbol)}`);
+    const res = await fetch(`/api/ai/trading-agents/${encodeURIComponent(symbol)}`, { headers: getAiHeaders() });
     const d = await res.json();
     if (!res.ok) throw new Error(d.error || 'Error');
     lastAiLoadedSym = symbol;
@@ -3800,18 +3930,19 @@ async function loadTradingAgentsDebate(symbol) {
 async function runDexterQuery(questionText) {
   if (!currentQuote) return;
   const out = document.getElementById('dexter-output-box');
-  out.innerHTML = `<p style="color:var(--cyan); font-size:12px;">Dexter planificando investigación y verificando datos en vivo + SEC EDGAR para ${esc(currentQuote.symbol)}...</p>`;
+  out.innerHTML = `<p style="color:var(--cyan); font-size:12px;">Dexter consultando motor IA y verificando datos en vivo + SEC EDGAR para ${esc(currentQuote.symbol)}...</p>`;
   try {
     const res = await fetch('/api/ai/dexter', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAiHeaders(),
       body: JSON.stringify({ symbol: currentQuote.symbol, question: questionText || '' }),
     });
     const d = await res.json();
     if (!res.ok) throw new Error(d.error || 'Error Dexter');
+    const errBanner = d.ai_error ? `<div style="margin-bottom:8px; padding:7px 10px; background:rgba(239,68,68,0.12); border:1px solid var(--down); color:var(--down); font-size:11.5px;">⚠ ${esc(d.ai_error)}</div>` : '';
     const stepsHtml = (d.steps || []).map((st) => `
       <div class="dexter-step">
-        <span class="cyan" style="font-weight:800;">${st.step}. ${esc(st.phase)}</span>
+        <span class="cyan" style="font-weight:700;">${st.step}. ${esc(st.phase)}</span>
         <span style="color:var(--text-2); font-family:var(--font-mono); font-size:10.5px;">${esc(st.tool)}</span>
         <span>${esc(st.finding)}</span>
       </div>
@@ -3820,8 +3951,9 @@ async function runDexterQuery(questionText) {
       <div class="metric-cell"><span>${esc(m.metric)} (${esc(m.source)})</span><strong>${esc(m.value)}</strong></div>
     `).join('');
     out.innerHTML = `
+      ${errBanner}
       <div style="font-size:10.5px; color:var(--text-2); margin-bottom:6px;">${esc(d.engine)}</div>
-      <div class="dexter-answer">${esc(d.answer)}</div>
+      <div class="dexter-answer">${fmtRichMd(d.answer)}</div>
       <div style="margin-block-start:10px; font-size:10.5px; color:var(--text-2); text-transform:uppercase;">Traza de Verificación Autónoma (Dexter)</div>
       <div class="dexter-trace">${stepsHtml}</div>
       <div class="metric-grid">${metricsHtml}</div>
@@ -4276,7 +4408,7 @@ function renderAlertsList() {
 function showAlertToast(msg) {
   const t = document.getElementById('alert-toast-box');
   if (!t) return;
-  t.innerHTML = `<strong class="amber">🔔 Alerta HACKIOL</strong><div style="margin-top:3px;">${esc(msg)}</div>`;
+  t.innerHTML = `<strong class="amber">🔔 Alerta de Mercado</strong><div style="margin-top:3px;">${esc(msg)}</div>`;
   t.hidden = false;
   setTimeout(() => { t.hidden = true; }, 6500);
 }

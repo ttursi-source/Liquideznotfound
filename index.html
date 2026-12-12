@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#eef1f5">
     <meta name="description" content="Estación de cartera y análisis financiero en vivo conectada a IOL, BYMA y mercados globales.">
-    <title>HACKIOL · Estación de Cartera</title>
+    <title>Estación de Cartera</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="stylesheet" href="styles.css?v=8">
-    <script src="app.js?v=8" defer></script>
+    <link rel="stylesheet" href="styles.css?v=9">
+    <script src="app.js?v=9" defer></script>
   </head>
   <body>
     <!--
@@ -20,11 +20,6 @@
     -->
     <div class="app-shell">
       <aside class="sidebar" aria-label="Navegación principal">
-        <a class="brand" href="#resumen" aria-label="HACKIOL, ir al resumen">
-          <span class="brand-mark" aria-hidden="true">H</span>
-          <span class="brand-copy"><strong>HACKIOL</strong><small>ESTACIÓN DE CARTERA</small></span>
-        </a>
-
         <nav class="primary-nav">
           <a class="nav-link" href="#resumen" aria-current="page">
             <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 10.5 10 4l7 6.5M5.5 9v7h9V9M8.5 16v-4h3v4"/></svg>
@@ -93,10 +88,6 @@
 
       <div class="main-column">
         <header class="topbar">
-          <div class="mobile-brand">
-            <span class="brand-mark" aria-hidden="true">H</span>
-            <strong>HACKIOL</strong>
-          </div>
           <div class="topbar-context">
             <span class="context-dot" aria-hidden="true"></span>
             <span id="topbar-env-label">Entorno local</span>
@@ -683,14 +674,27 @@
               <section class="panel assistant-panel" aria-labelledby="assistant-chat-title">
                 <div class="panel-heading assistant-heading">
                   <div>
-                    <h3 id="assistant-chat-title">Consultor de Cartera · HACKIOL</h3>
-                    <p id="assistant-engine-note">Conectado a QuantStats, DolarAPI, Riesgo País y tus posiciones activas</p>
+                    <h3 id="assistant-chat-title">Consultor IA de Cartera</h3>
+                    <p id="assistant-engine-note">Motor IA: NVIDIA NIM / xAI Grok · Conectado a tu cartera y macro en vivo</p>
                   </div>
                   <span class="assistant-status"><i aria-hidden="true"></i> En vivo</span>
                 </div>
+                <details id="clara-ai-key-details" style="margin-block-end:12px; padding:9px 12px; border:1px solid var(--line); border-radius:9px; background:#f8fafc;">
+                  <summary style="cursor:pointer; font-size:12.5px; font-weight:700; color:var(--slate-800);">
+                    ⚡ Configurar API Key IA (NVIDIA NIM Gratis o xAI Grok) · <span id="clara-ai-status" style="color:#1e40af;">Seleccionar</span>
+                  </summary>
+                  <form id="clara-ai-key-form" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px;">
+                    <select id="clara-ai-provider" class="qs-select">
+                      <option value="nvidia">NVIDIA NIM (Nemotron 3.5 · Gratis)</option>
+                      <option value="grok">xAI Grok (grok-4.7)</option>
+                    </select>
+                    <input id="clara-ai-key-input" type="password" placeholder="nvapi-... (build.nvidia.com) o xai-... (xAI)" style="flex:1; min-inline-size:200px; padding:6px 10px; border:1px solid var(--line); border-radius:7px; font-size:12.5px;" autocomplete="off">
+                    <button type="submit" class="export-button">Guardar Key</button>
+                  </form>
+                </details>
                 <ol class="chat-log" id="chat-log" aria-label="Mensajes de la conversación" aria-live="polite" aria-relevant="additions text">
                   <li class="chat-message assistant-message">
-                    <span class="message-label">Asistente IA · HACKIOL</span>
+                    <span class="message-label">Asistente IA de Cartera</span>
                     <p>¡Hola! Ya estoy conectado a tu cartera visible, a las métricas de QuantStats y al dólar MEP/CCL y riesgo país en vivo. Preguntame sobre tu cobertura cambiaria, concentración de riesgo o desempeño frente al S&amp;P 500 e inflación.</p>
                   </li>
                 </ol>
@@ -838,7 +842,7 @@
           </section>
 
           <footer class="page-footer">
-            <span>HACKIOL · Estación de Cartera &amp; Terminal</span>
+            <span>Estación de Cartera &amp; Terminal</span>
             <span>Información de mercado en vivo · no constituye asesoramiento financiero</span>
           </footer>
         </main>

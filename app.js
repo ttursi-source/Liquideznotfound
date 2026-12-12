@@ -400,7 +400,7 @@ function exportCsv() {
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = `hackiol-posiciones-${curCode.toLowerCase()}.csv`;
+  link.download = `posiciones-${curCode.toLowerCase()}.csv`;
   document.body.append(link);
   link.click();
   link.remove();
@@ -829,12 +829,46 @@ function formatAssistantMarkdown(text) {
     .replace(/\n/g, "<br>");
 }
 
+function getClaraAiHeaders() {
+  const headers = { "Content-Type": "application/json" };
+  const key = (localStorage.getItem("iol_ai_api_key") || "").trim();
+  const prov = (localStorage.getItem("iol_ai_provider") || "").trim();
+  if (key) headers["X-AI-Api-Key"] = key;
+  if (prov) headers["X-AI-Provider"] = prov;
+  return headers;
+}
+
+function syncClaraAiKeyUi() {
+  const stEl = document.querySelector("#clara-ai-status");
+  const inp = document.querySelector("#clara-ai-key-input");
+  const sel = document.querySelector("#clara-ai-provider");
+  const key = (localStorage.getItem("iol_ai_api_key") || "").trim();
+  const prov = (localStorage.getItem("iol_ai_provider") || "nvidia").trim();
+  if (sel) sel.value = prov;
+  if (inp && key) inp.value = key;
+  if (stEl) stEl.textContent = key ? (prov === "grok" ? "xAI Grok activo" : "NVIDIA NIM activo") : "Sin key (clic para pegar)";
+}
+
+document.querySelector("#clara-ai-key-form")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const prov = document.querySelector("#clara-ai-provider")?.value || "nvidia";
+  const key = (document.querySelector("#clara-ai-key-input")?.value || "").trim();
+  if (!key) return;
+  const detectedProv = key.startsWith("xai-") ? "grok" : (key.startsWith("nvapi-") ? "nvidia" : prov);
+  localStorage.setItem("iol_ai_api_key", key);
+  localStorage.setItem("iol_ai_provider", detectedProv);
+  syncClaraAiKeyUi();
+  const det = document.querySelector("#clara-ai-key-details");
+  if (det) det.open = false;
+});
+syncClaraAiKeyUi();
+
 function appendChatMessage(message, type, customLabel = null) {
   const item = document.createElement("li");
   item.className = `chat-message ${type === "user" ? "user-message" : "assistant-message"}`;
   const label = document.createElement("span");
   label.className = "message-label";
-  label.textContent = customLabel || (type === "user" ? "Tú" : "Asistente IA · HACKIOL");
+  label.textContent = customLabel || (type === "user" ? "Tú" : "Asistente IA de Cartera");
   const content = document.createElement("p");
   if (type === "user") content.textContent = message;
   else content.innerHTML = formatAssistantMarkdown(message);
@@ -864,7 +898,7 @@ assistantForm.addEventListener("submit", async (event) => {
   try {
     const res = await fetch("/api/portfolio/assistant", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: getClaraAiHeaders(),
       body: JSON.stringify({
         question: message,
         holdings,

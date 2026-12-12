@@ -1658,6 +1658,15 @@ async def terminal_static_js():
     )
 
 
+@app.get("/terminal-static/world_map_path.js")
+async def terminal_static_world_map():
+    return FileResponse(
+        BASE_DIR / "static" / "world_map_path.js",
+        media_type="application/javascript",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
 # --- LIVE MARKET ENDPOINTS ---
 @app.get("/api/news/top")
 async def get_top_market_news():
@@ -3900,8 +3909,15 @@ def _normalize_stock_ctx_for_ai(bundle: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+@app.get("/api/ai/status")
+async def api_ai_status():
+    return JSONResponse(ai_agents.get_ai_provider_status())
+
+
 @app.get("/api/ai/trading-agents/{symbol}")
-async def api_trading_agents(symbol: str):
+async def api_trading_agents(symbol: str, request: Request):
+    api_key = request.headers.get("x-ai-api-key") or None
+    provider = request.headers.get("x-ai-provider") or None
     bundle, sec_data = await asyncio.gather(
         fetch_live_stock_bundle(symbol),
         sec_edgar.get_sec_company_filings(symbol),
@@ -3911,12 +3927,16 @@ async def api_trading_agents(symbol: str):
         return JSONResponse({"error": f"No se encontró información en vivo para '{symbol}'."}, status_code=404)
     sec_ctx = sec_data if isinstance(sec_data, dict) else None
     stock_ctx = _normalize_stock_ctx_for_ai(bundle)
-    result = await ai_agents.run_trading_agents(bundle.get("symbol") or symbol.upper(), stock_ctx, sec_ctx)
+    result = await ai_agents.run_trading_agents(
+        bundle.get("symbol") or symbol.upper(), stock_ctx, sec_ctx, api_key=api_key, provider=provider
+    )
     return JSONResponse(result)
 
 
 @app.post("/api/ai/dexter")
-async def api_dexter_research(req: DexterResearchRequest):
+async def api_dexter_research(req: DexterResearchRequest, request: Request):
+    api_key = request.headers.get("x-ai-api-key") or None
+    provider = request.headers.get("x-ai-provider") or None
     sym = (req.symbol or "").strip()
     if not sym:
         return JSONResponse({"error": "Indicá un ticker para investigar."}, status_code=400)
@@ -3937,6 +3957,8 @@ async def api_dexter_research(req: DexterResearchRequest):
         stock_ctx,
         sec_ctx,
         arg_ctx,
+        api_key=api_key,
+        provider=provider,
     )
     return JSONResponse(result)
 
@@ -4175,6 +4197,8 @@ async def api_portfolio_assistant(request: Request, req: PortfolioAssistantReque
         quant_analytics.compute_portfolio_quantstats(holdings=holdings_list, benchmark="^GSPC", period="1y"),
         return_exceptions=True,
     )
+    api_key = request.headers.get("x-ai-api-key") or None
+    provider = request.headers.get("x-ai-provider") or None
     res = await ai_agents.run_portfolio_assistant(
         question=req.question,
         holdings=holdings_list,
@@ -4182,6 +4206,8 @@ async def api_portfolio_assistant(request: Request, req: PortfolioAssistantReque
         quantstats_ctx=qs_data if isinstance(qs_data, dict) else None,
         arg_macro=arg_macro if isinstance(arg_macro, dict) else None,
         is_live_iol=is_live,
+        api_key=api_key,
+        provider=provider,
     )
     return JSONResponse(res)
 

@@ -1,26 +1,54 @@
 """
-Multi-Agent Financial Debate (TradingAgents) & Deep Autonomous Research (Dexter).
+Multi-Agent Financial Debate (TradingAgents), Deep Autonomous Research (Dexter) & Portfolio Advisor.
 Inspired by:
   - TauricResearch/TradingAgents (Fundamental, Technical, News/Sentiment, Bull vs. Bear, Risk Manager)
   - virattt/dexter (Plan -> Gather -> Verify -> Synthesize autonomous research trace)
 
-Uses Google Gemini 3.8 Flash (`gemini-3.8-flash`) via the official Interactions REST API
-when `GEMINI_API_KEY` is available, with a comprehensive live-data-grounded Quantitative
-Multi-Agent fallback so it always works out-of-the-box on Vercel and locally.
+Primary AI Providers:
+  1. NVIDIA NIM (`https://integrate.api.nvidia.com/v1/chat/completions` — verified active models:
+     `nvidia/nemotron-3.5-lightning-30b-a3b`, `nvidia/nemotron-3-ultra-550b-a55b`, `mistralai/mistral-large-4-1t-a52b`)
+  2. xAI Grok (`https://api.x.ai/v1/chat/completions` — `grok-4.7`, `grok-4`, `grok-3`)
+  3. Google Gemini 3.8 Flash (`gemini-3.8-flash` via Interactions API) as optional fallback
+  4. Quantitative Live-Data Engine when no API key is configured.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 from datetime import datetime
 from typing import Any
 
 import httpx
 
+NVIDIA_CHAT_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
+NVIDIA_MODELS = [
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "mistralai/mistral-large-4-1t-a52b",
+]
+
+XAI_CHAT_URL = "https://api.x.ai/v1/chat/completions"
+XAI_MODELS = [
+    "grok-4.7",
+    "grok-4",
+    "grok-3",
+]
+
 GEMINI_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 GEMINI_MODEL_ID = "gemini-3.8-flash"
 GEMINI_API_REVISION = "2026-05-20"
+
+
+def get_ai_provider_status() -> dict[str, Any]:
+    if os.environ.get("NVIDIA_API_KEY") or os.environ.get("NGC_API_KEY"):
+        return {"configured": True, "provider": "nvidia", "label": f"NVIDIA NIM ({NVIDIA_MODELS[0]})"}
+    if os.environ.get("XAI_API_KEY") or os.environ.get("GROK_API_KEY"):
+        return {"configured": True, "provider": "grok", "label": f"xAI Grok ({XAI_MODELS[0]})"}
+    if os.environ.get("GEMINI_API_KEY"):
+        return {"configured": True, "provider": "gemini", "label": f"Gemini ({GEMINI_MODEL_ID})"}
+    return {"configured": False, "provider": None, "label": "Sin API Key en servidor (podés pegar tu key NVIDIA NIM o Grok)"}
 
 
 def _f(val: Any, default: float = 0.0) -> float:
@@ -58,44 +86,167 @@ def _fmt_compact_usd(val: Any) -> str:
     return f"USD {x:,.0f}"
 
 
-async def _call_gemini_json(prompt: str, api_key: str | None = None) -> dict[str, Any] | None:
-    key = (api_key or os.environ.get("GEMINI_API_KEY") or "").strip()
+def _strip_think_and_fences(raw: str) -> str:
+    txt = re.sub(r"<think>[\s\S]*?</think>", "", raw or "", flags=re.IGNORECASE).strip()
+    if txt.startswith("```"):
+        txt = txt.split("\n", 1)[-1]
+        if txt.endswith("```"):
+            txt = txt[:-3]
+    return txt.strip()
+
+
+def _resolve_key_and_provider(api_key: str | None = None, provider: str | None = None) -> tuple[str, str]:
+    k = (api_key or "").strip()
+    p = (provider or "").strip().lower()
+    if k:
+        if p in ("nvidia", "grok", "xai", "gemini"):
+            return k, ("grok" if p == "xai" else p)
+        if k.startswith("xai-"):
+            return k, "grok"
+        if k.startswith("nvapi-"):
+            return k, "nvidia"
+        if k.startswith("AIza"):
+            return k, "gemini"
+        return k, "nvidia"
+
+    nv = (os.environ.get("NVIDIA_API_KEY") or os.environ.get("NGC_API_KEY") or "").strip()
+    if nv:
+        return nv, "nvidia"
+    xai = (os.environ.get("XAI_API_KEY") or os.environ.get("GROK_API_KEY") or "").strip()
+    if xai:
+        return xai, "grok"
+    gem = (os.environ.get("GEMINI_API_KEY") or "").strip()
+    if gem:
+        return gem, "gemini"
+    return "", ""
+
+
+async def _call_openai_compat(
+    url: str,
+    api_key: str,
+    models: list[str],
+    system_prompt: str,
+    user_prompt: str,
+) -> tuple[str | None, str | None, str | None]:
+    """Returns (content_text, model_used, error_msg)."""
+    last_err: str | None = None
+    async with httpx.AsyncClient(timeout=26.0) as client:
+        for model_id in models:
+            try:
+                r = await client.post(
+                    url,
+                    headers={
+                        "Authorization": f"Bearer {api_key}",
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                    },
+                    json={
+                        "model": model_id,
+                        "messages": [
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": user_prompt},
+                        ],
+                        "temperature": 0.25,
+                        "max_tokens": 900,
+                    },
+                )
+                if r.status_code == 200:
+                    data = r.json()
+                    msg = ((data.get("choices") or [{}])[0].get("message") or {})
+                    content = (msg.get("content") or "").strip()
+                    if content:
+                        return _strip_think_and_fences(content), model_id, None
+                elif r.status_code in (401, 403):
+                    return None, None, f"API Key inválida o sin permisos (HTTP {r.status_code}). Verificá tu clave."
+                else:
+                    last_err = f"HTTP {r.status_code} en {model_id}"
+            except Exception as exc:
+                last_err = str(exc)
+    return None, None, last_err
+
+
+async def _call_llm(
+    system_prompt: str,
+    user_prompt: str,
+    api_key: str | None = None,
+    provider: str | None = None,
+    expect_json: bool = False,
+) -> tuple[Any, str | None, str | None]:
+    """
+    Unified LLM caller prioritizing NVIDIA NIM and xAI Grok.
+    Returns (parsed_or_text, engine_label, error_msg).
+    """
+    key, prov = _resolve_key_and_provider(api_key, provider)
     if not key:
-        return None
+        return None, None, None
+
+    raw_text: str | None = None
+    engine_label: str | None = None
+    err_msg: str | None = None
+
+    if prov == "nvidia":
+        raw_text, used_model, err_msg = await _call_openai_compat(
+            NVIDIA_CHAT_URL, key, NVIDIA_MODELS, system_prompt, user_prompt
+        )
+        if used_model:
+            engine_label = f"NVIDIA NIM · {used_model}"
+    elif prov == "grok":
+        raw_text, used_model, err_msg = await _call_openai_compat(
+            XAI_CHAT_URL, key, XAI_MODELS, system_prompt, user_prompt
+        )
+        if used_model:
+            engine_label = f"xAI Grok · {used_model}"
+    elif prov == "gemini":
+        try:
+            async with httpx.AsyncClient(timeout=24.0) as client:
+                r = await client.post(
+                    GEMINI_INTERACTIONS_URL,
+                    headers={
+                        "x-goog-api-key": key,
+                        "Content-Type": "application/json",
+                        "Api-Revision": GEMINI_API_REVISION,
+                    },
+                    json={"model": GEMINI_MODEL_ID, "input": f"{system_prompt}\n\n{user_prompt}"},
+                )
+                if r.status_code == 200:
+                    parts: list[str] = []
+                    for step in r.json().get("steps", []):
+                        if step.get("type") == "model_output":
+                            for part in step.get("content", []):
+                                if part.get("type") == "text" and part.get("text"):
+                                    parts.append(part["text"])
+                    raw_text = _strip_think_and_fences("\n".join(parts))
+                    engine_label = f"Google Gemini · {GEMINI_MODEL_ID}"
+                elif r.status_code in (401, 403):
+                    err_msg = f"API Key de Gemini inválida (HTTP {r.status_code})."
+        except Exception as exc:
+            err_msg = str(exc)
+
+    if not raw_text:
+        return None, None, err_msg
+
+    if not expect_json:
+        # If model wrapped plain answer inside {"answer": "..."} anyway, unwrap cleanly
+        if raw_text.startswith("{"):
+            try:
+                obj = json.loads(raw_text)
+                if isinstance(obj, dict) and obj.get("answer"):
+                    return str(obj["answer"]), engine_label, None
+            except Exception:
+                pass
+        return raw_text, engine_label, None
+
+    # Parse JSON response (tolerating leading/trailing text around {...})
     try:
-        async with httpx.AsyncClient(timeout=24.0) as client:
-            r = await client.post(
-                GEMINI_INTERACTIONS_URL,
-                headers={
-                    "x-goog-api-key": key,
-                    "Content-Type": "application/json",
-                    "Api-Revision": GEMINI_API_REVISION,
-                },
-                json={
-                    "model": GEMINI_MODEL_ID,
-                    "input": prompt,
-                },
-            )
-            if r.status_code != 200:
-                return None
-            data = r.json()
-            text_parts: list[str] = []
-            for step in data.get("steps", []):
-                if step.get("type") == "model_output":
-                    for part in step.get("content", []):
-                        if part.get("type") == "text" and part.get("text"):
-                            text_parts.append(part["text"])
-            raw_text = "\n".join(text_parts).strip()
-            if not raw_text:
-                return None
-            # Strip optional ```json fences
-            if raw_text.startswith("```"):
-                raw_text = raw_text.split("\n", 1)[-1]
-                if raw_text.endswith("```"):
-                    raw_text = raw_text[:-3]
-            return json.loads(raw_text.strip())
+        return json.loads(raw_text), engine_label, None
     except Exception:
-        return None
+        m = re.search(r"\{[\s\S]*\}", raw_text)
+        if m:
+            try:
+                return json.loads(m.group(0)), engine_label, None
+            except Exception:
+                pass
+    return None, engine_label, None
 
 
 def _build_quantitative_trading_agents(
@@ -357,22 +508,28 @@ async def run_trading_agents(
     symbol: str,
     stock_ctx: dict[str, Any],
     sec_ctx: dict[str, Any] | None = None,
+    api_key: str | None = None,
+    provider: str | None = None,
 ) -> dict[str, Any]:
     base = _build_quantitative_trading_agents(symbol, stock_ctx, sec_ctx)
-    if not os.environ.get("GEMINI_API_KEY"):
-        return base
-
-    prompt = (
-        f"Sos un comité institucional estilo TradingAgents analizando {symbol} ({base['name']}). "
-        f"Usá EXCLUSIVAMENTE estos datos reales en vivo y devolvé JSON estricto con claves: "
-        f"verdict (COMPRA FUERTE|COMPRA|MANTENER|REDUCIR|VENTA), conviction_pct (int 0-100), "
-        f"bull_thesis (array 3 strings concisos en español), bear_thesis (array 3 strings concisos en español), "
-        f"synthesis (string 2 oraciones en español).\n"
-        f"DATOS: {json.dumps({'quote': stock_ctx.get('quote'), 'fundamentals': stock_ctx.get('fundamentals'), 'technicals': stock_ctx.get('technicals'), 'sec_insiders': (sec_ctx or {}).get('insider_summary')}, default=str)[:4500]}"
+    sys_prompt = (
+        "Sos un comité institucional de inversión estilo TradingAgents. "
+        "Analizá exclusivamente los datos reales provistos y respondé ÚNICAMENTE con un objeto JSON válido."
     )
-    ai = await _call_gemini_json(prompt)
+    user_prompt = (
+        f"Activo: {symbol} ({base['name']}). "
+        f"Devolvé JSON estricto con claves: "
+        f"verdict (COMPRA FUERTE|COMPRA|MANTENER|REDUCIR|VENTA), conviction_pct (int 0-100), "
+        f"bull_thesis (array de 3 strings concisos en español con cifras), "
+        f"bear_thesis (array de 3 strings concisos en español con cifras), "
+        f"synthesis (string de 2 oraciones en español).\n"
+        f"DATOS EN VIVO: {json.dumps({'quote': stock_ctx.get('quote'), 'fundamentals': stock_ctx.get('fundamentals'), 'technicals': stock_ctx.get('technicals'), 'sec_insiders': (sec_ctx or {}).get('insider_summary')}, default=str)[:4500]}"
+    )
+    ai, engine_label, err_msg = await _call_llm(sys_prompt, user_prompt, api_key=api_key, provider=provider, expect_json=True)
+    if err_msg:
+        base["ai_error"] = err_msg
     if isinstance(ai, dict) and ai.get("bull_thesis") and ai.get("bear_thesis"):
-        base["engine"] = f"TradingAgents + Gemini ({GEMINI_MODEL_ID})"
+        base["engine"] = f"TradingAgents · {engine_label}"
         if ai.get("verdict"):
             v = str(ai["verdict"]).upper()
             base["verdict"] = v
@@ -386,12 +543,42 @@ async def run_trading_agents(
     return base
 
 
+_FINANCE_KEYWORDS = (
+    "precio", "valua", "barat", "car", "comprar", "vender", "riesgo", "deuda", "balance", "10-k", "sec",
+    "ceo", "insider", "dividendo", "rsi", "macd", "tecnic", "técnic", "fundamental", "target", "objetivo",
+    "dolar", "dólar", "mep", "ccl", "cedear", "merval", "ingreso", "revenue", "margen", "roe", "pe ", "p/e",
+    "ebitda", "accion", "acción", "subir", "bajar", "invertir", "cartera", "mercado", "competencia", "crecimiento",
+    "flujo", "caja", "cash", "eps", "ganancia", "perdida", "pérdida", "noticia", "catalizador", "corto", "largo",
+)
+
+_OFFTOPIC_KEYWORDS = (
+    "aborto", "religion", "religión", "dios", "futbol", "fútbol", "messi", "mundial", "receta", "cocina",
+    "chiste", "poema", "novia", "pareja", "horoscopo", "horóscopo", "astrolog", "sexo", "crimen",
+)
+
+
+def _is_offtopic_non_financial(q_text: str, symbol: str) -> bool:
+    low = q_text.lower().strip()
+    if any(k in low for k in _OFFTOPIC_KEYWORDS):
+        return True
+    if symbol.lower() in low:
+        return False
+    if any(k in low for k in _FINANCE_KEYWORDS):
+        return False
+    # Short unrelated conversational questions without any finance word
+    if len(low.split()) >= 2 and not any(ch.isdigit() for ch in low):
+        return True
+    return False
+
+
 async def run_dexter_research(
     symbol: str,
     question: str,
     stock_ctx: dict[str, Any],
     sec_ctx: dict[str, Any] | None = None,
     arg_ctx: dict[str, Any] | None = None,
+    api_key: str | None = None,
+    provider: str | None = None,
 ) -> dict[str, Any]:
     q_clean = (question or "").strip() or f"¿Está barata o cara {symbol} y cuáles son los principales riesgos y catalizadores?"
     quote = stock_ctx.get("quote") or {}
@@ -411,14 +598,13 @@ async def run_dexter_research(
     dd52 = ((price - hi52) / hi52) * 100.0 if (price > 0 and hi52 > 0) else None
     rsi = tech.get("rsi_14")
 
-    # Step-by-step transparent Dexter research plan & verification trace
     steps: list[dict[str, Any]] = [
         {
             "step": 1,
             "phase": "PLAN",
             "tool": "dexter.task_planner",
             "status": "OK",
-            "finding": f"Descomponer consulta sobre {symbol} en 4 ejes: cotización/tendencia, múltiplos fundamentales, filings SEC EDGAR y contexto macro/noticias.",
+            "finding": f"Analizar consulta del usuario frente a datos verificados en tiempo real de {symbol} ({name}).",
         },
         {
             "step": 2,
@@ -481,7 +667,6 @@ async def run_dexter_research(
             }
         )
 
-    # Structured data verification matrix
     verified_metrics = [
         {"metric": "Precio Actual", "value": f"{currency} {_fmt_num(price, 2)}", "source": "Market Live"},
         {"metric": "Capitalización", "value": _fmt_compact_usd(mcap), "source": "Market Live"},
@@ -491,59 +676,96 @@ async def run_dexter_research(
         {"metric": "Filings SEC EDGAR", "value": f"CIK {sec_ctx['cik']}" if (sec_ctx and sec_ctx.get("found")) else "No aplica (No-US)", "source": "SEC EDGAR"},
     ]
 
-    # Synthesize executive answer
+    # 1. Try real LLM via NVIDIA NIM / xAI Grok first!
+    sys_prompt = (
+        "Sos Dexter, un agente autónomo de investigación financiera institucional. "
+        "Respondé en español rioplatense claro, riguroso y directo (2 a 4 párrafos concisos). "
+        "Si el usuario hace una pregunta completamente ajena a finanzas, economía, empresas o mercados (por ejemplo temas políticos/sociales personales, deportes, etc.), "
+        "aclará con cortesía en 2 líneas que sos un agente dedicado exclusivamente a investigación financiera y ofrecé analizar la valuación, balances SEC o riesgos del activo abierto. "
+        "Si la pregunta es financiera o sobre la empresa, respondé exactamente lo preguntado citando las cifras verificadas provistas."
+    )
+    user_prompt = (
+        f"PREGUNTA DEL USUARIO: {q_clean}\n"
+        f"ACTIVO ABIERTO: {symbol} ({name})\n"
+        f"MÉTRICAS VERIFICADAS: {json.dumps(verified_metrics, ensure_ascii=False)}\n"
+        f"FUNDAMENTALES EXTRA: ROE={fund.get('roe')}, Margen={fund.get('profit_margin')}, CrecIngresos={fund.get('revenue_growth')}, DeudaEq={fund.get('debt_to_equity')}\n"
+        f"AUDITORÍA SEC: {xbrl_note}\n"
+        f"MACRO ARGENTINA: {macro_summary}\n"
+        f"ÚLTIMOS TITULARES: {json.dumps([n.get('title') for n in news[:4]], ensure_ascii=False)}"
+    )
+
+    ai_text, engine_label, err_msg = await _call_llm(
+        sys_prompt, user_prompt, api_key=api_key, provider=provider, expect_json=False
+    )
+
+    if isinstance(ai_text, str) and ai_text.strip():
+        steps.append(
+            {
+                "step": len(steps) + 1,
+                "phase": "SYNTHESIZE",
+                "tool": engine_label or "llm.reasoning",
+                "status": "OK",
+                "finding": "Síntesis generativa completada sobre métricas verificadas.",
+            }
+        )
+        return {
+            "symbol": symbol,
+            "name": name,
+            "question": q_clean,
+            "engine": f"Dexter · {engine_label}",
+            "generated_at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "steps": steps,
+            "verified_metrics": verified_metrics,
+            "answer": ai_text.strip(),
+            "ai_error": err_msg,
+        }
+
+    # 2. Smart Fallback when no API key is configured yet
+    if _is_offtopic_non_financial(q_clean, symbol):
+        offtopic_msg = (
+            f"Soy **Dexter**, un agente diseñado exclusivamente para investigación financiera, valuación de activos y auditoría de balances.\n\n"
+            f"Tu consulta (*\"{q_clean}\"*) está fuera del ámbito financiero y bursátil, por lo que no emito opiniones al respecto. "
+            f"Preguntame sobre múltiplos, riesgos, señales técnicas, dividendos o filings SEC de **{symbol} ({name})** — "
+            f"o hacé clic en **⚡ Configurar IA (NVIDIA NIM / Grok)** arriba a la derecha para conectar tu API Key gratuita."
+        )
+        return {
+            "symbol": symbol,
+            "name": name,
+            "question": q_clean,
+            "engine": "Dexter Guardrail (Sin API Key LLM configurada · Modo Cuantitativo)",
+            "generated_at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "steps": [steps[0]],
+            "verified_metrics": verified_metrics,
+            "answer": offtopic_msg,
+            "ai_error": err_msg,
+        }
+
     valuation_view = (
         "valuación comprimida frente a su historial" if (pe is not None and _f(pe) < 16)
         else ("valuación exigente que requiere sostener crecimiento" if (pe is not None and _f(pe) > 32) else "valuación en línea con múltiplos de mercado")
     )
     answer_paragraphs = [
-        f"Respecto a tu consulta sobre **{symbol} ({name})** — *\"{q_clean}\"* — el cruce de datos en vivo muestra {valuation_view}, con un precio actual de **{currency} {_fmt_num(price, 2)}** y capitalización de **{_fmt_compact_usd(mcap)}**.",
+        f"Análisis cuantitativo de **{symbol} ({name})**: cotiza en **{currency} {_fmt_num(price, 2)}** ({_fmt_compact_usd(mcap)}) con {valuation_view} (P/E trailing **{_fmt_num(pe, 1)}x**, Forward P/E **{_fmt_num(fpe, 1)}x**).",
         (
-            f"El consenso de analistas ubica el valor objetivo a 12 meses en **{currency} {_fmt_num(target, 2)}** ({_fmt_num(upside, 1, '%')} respecto al precio actual), mientras que técnicamente el RSI(14) se encuentra en **{_fmt_num(rsi, 1)}** y el papel cotiza **{_fmt_num(dd52, 1, '%')}** desde su máximo de 52 semanas."
+            f"El consenso de Wall Street proyecta un objetivo a 12 meses de **{currency} {_fmt_num(target, 2)}** ({_fmt_num(upside, 1, '%')} frente al precio actual), con RSI(14) en **{_fmt_num(rsi, 1)}** y distancia de **{_fmt_num(dd52, 1, '%')}** respecto al máximo de 52 semanas."
             if target > 0
-            else f"A nivel técnico, el RSI(14) marca **{_fmt_num(rsi, 1)}** y la acción opera **{_fmt_num(dd52, 1, '%')}** respecto de su máximo anual."
+            else f"Técnicamente, el RSI(14) marca **{_fmt_num(rsi, 1)}** y opera **{_fmt_num(dd52, 1, '%')}** respecto de su máximo de 52 semanas."
         ),
-        f"**Verificación SEC & Datos:** {xbrl_note}" + (f" {macro_summary}" if macro_summary else ""),
+        f"**Auditoría SEC & Macro:** {xbrl_note}" + (f" {macro_summary}" if macro_summary else ""),
     ]
-
     if news:
-        answer_paragraphs.append(f"**Catalizador reciente en prensa:** \"{news[0].get('title', '')}\" ({news[0].get('publisher', 'Mercado')}).")
-
-    engine_name = "Dexter Autonomous Research Engine (Verificación Multi-Fuente)"
-    final_answer = "\n\n".join(answer_paragraphs)
-
-    if os.environ.get("GEMINI_API_KEY"):
-        prompt = (
-            f"Sos Dexter, un agente de investigación financiera profunda. Respondé en español claro y directo (3 párrafos cortos, con cifras verificadas) la consulta del usuario.\n"
-            f"CONSULTA: {q_clean}\n"
-            f"ACTIVO: {symbol} ({name})\n"
-            f"DATOS VERIFICADOS: {json.dumps({'metrics': verified_metrics, 'xbrl': xbrl_note, 'macro': macro_summary, 'top_news': [n.get('title') for n in news[:4]]}, ensure_ascii=False)}\n"
-            f"Devolvé JSON estricto con clave 'answer' (string) y 'validation_check' (string breve)."
-        )
-        ai = await _call_gemini_json(prompt)
-        if isinstance(ai, dict) and ai.get("answer"):
-            final_answer = str(ai["answer"])
-            engine_name = f"Dexter Research + Gemini ({GEMINI_MODEL_ID})"
-            if ai.get("validation_check"):
-                steps.append(
-                    {
-                        "step": len(steps) + 1,
-                        "phase": "SYNTHESIZE",
-                        "tool": f"gemini.{GEMINI_MODEL_ID}",
-                        "status": "OK",
-                        "finding": str(ai["validation_check"]),
-                    }
-                )
+        answer_paragraphs.append(f"**Catalizador reciente:** \"{news[0].get('title', '')}\" ({news[0].get('publisher', 'Mercado')}).")
 
     return {
         "symbol": symbol,
         "name": name,
         "question": q_clean,
-        "engine": engine_name,
+        "engine": "Dexter Motor Cuantitativo (Conectá tu API Key NVIDIA NIM o Grok para IA generativa libre)",
         "generated_at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
         "steps": steps,
         "verified_metrics": verified_metrics,
-        "answer": final_answer,
+        "answer": "\n\n".join(answer_paragraphs),
+        "ai_error": err_msg,
     }
 
 
@@ -554,11 +776,12 @@ async def run_portfolio_assistant(
     quantstats_ctx: dict[str, Any] | None = None,
     arg_macro: dict[str, Any] | None = None,
     is_live_iol: bool = False,
+    api_key: str | None = None,
+    provider: str | None = None,
 ) -> dict[str, Any]:
     """
     Live AI Portfolio Advisor for Vista Clara (/clara).
-    Uses Gemini 3.8 Flash (`gemini-3.8-flash`) via Interactions REST API when GEMINI_API_KEY
-    is set, with a rich data-grounded Argentine portfolio advisor fallback.
+    Prioritizes NVIDIA NIM and xAI Grok APIs, with live-data-grounded fallback.
     """
     q_text = (question or "").strip() or "Resumime el estado de mi cartera, riesgos y cobertura."
     q_low = q_text.lower()
@@ -653,26 +876,36 @@ async def run_portfolio_assistant(
             parts.append(f"**Macro ARG hoy:** MEP ARS {_fmt_num(mep, 0)} · CCL ARS {_fmt_num(ccl, 0)} · Riesgo País {_fmt_num(riesgo_val, 0)} bps.")
 
     answer = "\n\n".join(parts)
-    engine = "HACKIOL Portfolio Advisor (Datos en Vivo + QuantStats + Macro ARG)"
+    engine = "Consultor Cuantitativo (Conectá API Key NVIDIA NIM o Grok para IA generativa libre)"
 
-    if os.environ.get("GEMINI_API_KEY"):
-        prompt = (
-            f"Sos el Asistente Financiero IA de Vista Clara (HACKIOL) para un inversor argentino. "
-            f"Respondé en español rioplatense claro, conciso (máx 3 párrafos cortos, con cifras exactas, sin asesoramiento financiero regulado) la pregunta del usuario.\n"
-            f"PREGUNTA: {q_text}\n"
-            f"CARTERA ({mode_label}): top_holdings={sorted_h[:8]}, usd_pct={round(usd_pct,1)}, ars_pct={round(ars_pct,1)}, balances={balances}\n"
-            f"QUANTSTATS: {qs_m}\nHEALTH: {qs_h.get('score')}/100 ({qs_h.get('grade')})\n"
-            f"MACRO ARG: MEP={mep}, CCL={ccl}, RiesgoPais={riesgo_val}, IPC12M={ipc_12m}\n"
-            f"Devolvé JSON estricto con clave 'answer' (string)."
+    if _is_offtopic_non_financial(q_text, "cartera"):
+        answer = (
+            "Soy tu **Asistente de Cartera**, enfocado exclusivamente en finanzas, gestión de riesgo, inversiones y macroeconomía. "
+            "No respondo consultas ajenas al ámbito financiero; preguntame por tu cobertura en dólares, concentración de activos, Sharpe/Drawdown o rendimiento frente a inflación."
         )
-        ai = await _call_gemini_json(prompt)
-        if isinstance(ai, dict) and ai.get("answer"):
-            answer = str(ai["answer"])
-            engine = f"HACKIOL Portfolio AI · Gemini ({GEMINI_MODEL_ID})"
+
+    sys_prompt = (
+        "Sos el Asistente Financiero IA de Estación de Cartera para un inversor argentino. "
+        "Respondé en español rioplatense claro, conciso (máximo 3 párrafos cortos, citando cifras exactas de su cartera, sin asesoramiento financiero regulado). "
+        "Si la pregunta no tiene relación con finanzas, inversiones o economía, decliná amablemente en 2 líneas e invitá a consultar sobre la cartera."
+    )
+    user_prompt = (
+        f"PREGUNTA: {q_text}\n"
+        f"CARTERA ({mode_label}): top_holdings={sorted_h[:8]}, usd_pct={round(usd_pct,1)}, ars_pct={round(ars_pct,1)}, balances={balances}\n"
+        f"QUANTSTATS: {qs_m}\nHEALTH: {qs_h.get('score')}/100 ({qs_h.get('grade')})\n"
+        f"MACRO ARG: MEP={mep}, CCL={ccl}, RiesgoPais={riesgo_val}, IPC12M={ipc_12m}"
+    )
+    ai_text, engine_label, err_msg = await _call_llm(
+        sys_prompt, user_prompt, api_key=api_key, provider=provider, expect_json=False
+    )
+    if isinstance(ai_text, str) and ai_text.strip():
+        answer = ai_text.strip()
+        engine = f"Asistente IA · {engine_label}"
 
     return {
         "answer": answer,
         "engine": engine,
+        "ai_error": err_msg,
         "is_live_iol": is_live_iol,
         "context_used": {
             "positions": len(sorted_h),
