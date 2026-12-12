@@ -685,20 +685,26 @@ class IOLMCPClient:
                         items = raw[k]
                         break
             out: List[Dict[str, Any]] = []
+            # Newest first, so the cut below never drops the latest orders.
+            items = sorted(
+                (i for i in items if isinstance(i, dict)),
+                key=lambda i: str(i.get("order_date") or i.get("date") or ""),
+                reverse=True,
+            )
             for op in items[:25]:
                 if not isinstance(op, dict):
                     continue
                 out.append(
                     {
                         "numero": op.get("transaction_id") or op.get("order_id") or op.get("numero") or op.get("id") or "—",
-                        "fecha": op.get("date") or op.get("created_at") or op.get("fechaOrden") or "",
+                        "fecha": op.get("order_date") or op.get("date") or op.get("created_at") or op.get("fechaOrden") or "",
                         "tipo": op.get("type") or op.get("side") or op.get("operation_type") or op.get("tipo") or "",
                         "estado": op.get("status") or op.get("estado") or "",
                         "mercado": op.get("market") or op.get("mercado") or "",
                         "simbolo": op.get("symbol") or op.get("asset") or op.get("ticker") or op.get("simbolo") or "",
                         "cantidad": op.get("quantity") or op.get("cantidad"),
                         "precio": op.get("price") or op.get("unit_price") or op.get("precio"),
-                        "plazo": op.get("settlement_term") or op.get("plazo") or "",
+                        "plazo": op.get("term") or op.get("settlement_term") or op.get("plazo") or "",
                     }
                 )
             return out

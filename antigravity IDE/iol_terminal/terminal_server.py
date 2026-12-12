@@ -45,6 +45,7 @@ from investing_catalog import (
     query_catalog_stocks,
     search_catalog,
 )
+import demo_account
 from iol_client import IOLSessionClient
 from iol_mcp_client import IOLMCPClient
 from iol_suggestions import compute_iol_suggestions
@@ -1850,14 +1851,29 @@ def _public_base_url(request: Request) -> str:
 
 
 def _get_request_iol_clients(request: Request) -> tuple:
-    """Hydrate request-scoped IOL clients exclusively from this browser's encrypted HttpOnly cookie."""
+    """Hydrate request-scoped IOL clients from this browser's encrypted HttpOnly cookie.
+
+    Visitors without their own session get the shared, read-only simulated account.
+    """
     sess_data = read_encrypted_cookie(request, SESSION_COOKIE_NAME)
     mcp_cli = IOLMCPClient.from_session(sess_data)
     rest_cli = IOLSessionClient.from_session(sess_data)
+    if not mcp_cli.is_connected and not rest_cli.is_connected and demo_account.is_configured():
+        return mcp_cli, demo_account.SHARED
     return mcp_cli, rest_cli
 
 
+def _read_only_response() -> JSONResponse:
+    return JSONResponse(
+        {"error": "La cuenta simulada es de solo lectura. Las órdenes las ejecuta el bot del equipo."},
+        status_code=403,
+    )
+
+
 def _sync_iol_cookie(response: JSONResponse, request: Request, mcp_cli: IOLMCPClient, rest_cli: IOLSessionClient) -> JSONResponse:
+    if demo_account.is_shared(rest_cli):
+        # Never hand the team's tokens to a visitor.
+        return response
     exported = mcp_cli.export_session() or rest_cli.export_session()
     if exported:
         set_encrypted_cookie(response, request, SESSION_COOKIE_NAME, exported)
@@ -1871,6 +1887,8 @@ async def get_iol_status(request: Request):
     mcp_cli, rest_cli = _get_request_iol_clients(request)
     if mcp_cli.is_connected:
         return JSONResponse(mcp_cli.status_dict())
+    if demo_account.is_shared(rest_cli):
+        return JSONResponse(demo_account.status_dict())
     st = rest_cli.status_dict()
     st["mode"] = "rest" if st["connected"] else None
     return JSONResponse(st)
@@ -1969,12 +1987,15 @@ async def logout_iol(request: Request):
 @app.get("/api/iol/portfolio")
 async def get_iol_portfolio(request: Request):
     mcp_cli, rest_cli = _get_request_iol_clients(request)
-    if not mcp_cli.is_connected and not rest_cli.is_connected:
+    shared = demo_account.is_shared(rest_cli)
+    if not shared and not mcp_cli.is_connected and not rest_cli.is_connected:
         return JSONResponse({"error": "Cuenta IOL no conectada."}, status_code=401)
     try:
         dolar = await fetch_dolar_rates()
         ccl = float(dolar.get("ccl") or 1200.0)
-        if mcp_cli.is_connected:
+        if shared:
+            data = await demo_account.get_portfolio(ccl)
+        elif mcp_cli.is_connected:
             data = await mcp_cli.get_portfolio_and_balances(ccl)
         else:
             data = await rest_cli.get_portfolio_and_balances(ccl)
@@ -1999,6 +2020,11 @@ async def get_iol_symbol_quote(
         return JSONResponse({"error": "Indicá un símbolo válido."}, status_code=400)
 
     mcp_cli, rest_cli = _get_request_iol_clients(request)
+    if demo_account.is_shared(rest_cli):
+        try:
+            mcp_cli = await demo_account.mcp_client()
+        except Exception:
+            pass  # fall through to the public quote
     if mcp_cli.is_connected:
         q = await mcp_cli.get_iol_quote(mercado, sym)
         if q and q.get("ultimo_precio", 0) > 0:
@@ -2038,6 +2064,8 @@ async def get_iol_symbol_quote(
 @app.post("/api/iol/order")
 async def execute_iol_order(req: IOLOrderRequest, request: Request):
     mcp_cli, rest_cli = _get_request_iol_clients(request)
+    if demo_account.is_shared(rest_cli):
+        return _read_only_response()
     if not mcp_cli.is_connected and not rest_cli.is_connected:
         return JSONResponse({"error": "Conectá tu cuenta IOL antes de enviar una orden real."}, status_code=401)
     if not req.confirmed:
@@ -2076,6 +2104,11 @@ async def list_iol_operations(request: Request):
     if mcp_cli.is_connected:
         ops = await mcp_cli.get_operations()
         return JSONResponse({"operations": ops})
+    if demo_account.is_shared(rest_cli):
+        try:
+            return JSONResponse({"operations": await demo_account.get_operations(), "read_only": True})
+        except Exception as exc:
+            return JSONResponse({"error": str(exc), "operations": []}, status_code=502)
     if not rest_cli.is_connected:
         return JSONResponse({"operations": []})
     ops = await rest_cli.get_operations()
@@ -2085,6 +2118,8 @@ async def list_iol_operations(request: Request):
 @app.delete("/api/iol/operations/{numero}")
 async def cancel_iol_operation(numero: int, request: Request):
     mcp_cli, rest_cli = _get_request_iol_clients(request)
+    if demo_account.is_shared(rest_cli):
+        return _read_only_response()
     if not mcp_cli.is_connected and not rest_cli.is_connected:
         return JSONResponse({"error": "Cuenta IOL no conectada."}, status_code=401)
     try:

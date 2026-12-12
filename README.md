@@ -28,6 +28,28 @@ Luego abrí en el navegador:
 
 Podés alternar entre ambas vistas desde el botón superior `⇄ ESTACIÓN CLARA (/clara)` / `⇄ Terminal Bloomberg <GO>`.
 
+## Deploy para los jueces (cuenta simulada de IOL)
+
+Quien abra la app sin conectar su propia cuenta ve **la cuenta simulada del equipo** en `/clara`: cartera, saldos y órdenes, actualizadas cada 30 segundos. Es de **solo lectura** (el servidor responde 403 a enviar o cancelar órdenes); las órdenes las carga el bot del equipo por la API o el MCP de IOL.
+
+La cuenta simulada **solo se ve por el MCP de IOL**: la API REST con usuario y contraseña devuelve la cuenta común. El servidor usa un token OAuth que se genera una vez:
+
+```powershell
+python "antigravity IDE/iol_terminal/connect_demo.py"
+```
+
+Abre el login de IOL y guarda `IOL_DEMO_CLIENT_ID` e `IOL_DEMO_REFRESH_TOKEN` en `.env.demo` (ignorado por git). El servidor local lee ese archivo solo.
+
+**IOL rota el token en cada uso y cada uno sirve una sola vez.** Por eso el servidor guarda el último: en local, en `.demo_state.json`; en Vercel, en Redis. No uses el mismo token en dos lugares: si vas a desplegar, corré `connect_demo.py` de nuevo y no levantes después el server local con ese token.
+
+Para Vercel:
+
+1. En el proyecto, *Storage* → agregar Redis (Upstash). Eso define `KV_REST_API_URL` y `KV_REST_API_TOKEN`.
+2. En *Settings → Environment Variables*, cargar `IOL_DEMO_CLIENT_ID`, `IOL_DEMO_REFRESH_TOKEN` (de `.env.demo`) y `SESSION_SECRET` (cadena aleatoria larga).
+3. Desplegar con `vercel --prod` y abrir `https://<proyecto>.vercel.app/clara` en una ventana de incógnito.
+
+La URL es pública: cualquiera que la tenga ve las tenencias y órdenes de la cuenta simulada. El token permite operar esa cuenta, así que va solo en las variables secretas; la web responde 403 a cualquier orden. Sin estas variables, la app muestra datos sintéticos.
+
 ## Ejecutar solo la Estación Clara en modo estático (sin backend)
 
 ```powershell

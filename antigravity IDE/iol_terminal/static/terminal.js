@@ -2957,7 +2957,6 @@ const invTableEl = document.getElementById('inv-stocks-table');
 invTableEl.addEventListener('command', (event) => {
   if (event.command === '--sort' && event.source) handleInvSortByButton(event.source);
 });
-import { WORLD_COUNTRIES_SVG_PATH } from './world_map_path.js?v=1';
 
 if (!('commandForElement' in HTMLButtonElement.prototype)) {
   for (const btn of invTableEl.tHead.querySelectorAll('button[command="--sort"]')) {

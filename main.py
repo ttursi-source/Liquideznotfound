@@ -1,4 +1,4 @@
-"""Vercel native FastAPI entrypoint for HACKIOL Terminal & Vista Clara."""
+"""Vercel native FastAPI entrypoint for Terminal & Vista Clara."""
 
 from __future__ import annotations
 

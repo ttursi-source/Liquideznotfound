@@ -10,8 +10,9 @@ const demoAssets = [
 
 let iolState = {
   connected: false,
+  readOnly: false,
   user: null,
-  ccl: 1200,
+  ccl: null, // lo completa IOL; mientras tanto se usa liveCclRate
   assets: [],
   balances: { disponible_ars: 0, disponible_usd: 0, cuentas: [] },
   aumHistory: [],
@@ -19,8 +20,6 @@ let iolState = {
   operations: [],
 };
 
-let cryptoHoldings = [];
-let cryptoQuotes = {};
 let assets = [...demoAssets];
 
 const categoryColors = {
@@ -28,6 +27,7 @@ const categoryColors = {
   "CEDEARs": "#6d83d8",
   "Acciones": "#76a6b0",
   "Fondos": "#b2c2d4",
+  "Liquidez": "#d5a94a",
   "Cripto": "#e08e26",
   "Opciones": "#8d6bc9",
 };
@@ -43,7 +43,7 @@ const state = {
   period: "1A",
   category: "Todas",
   selectedId: null,
-  displayCurrency: localStorage.getItem("hackiol_display_currency") === "USD" ? "USD" : "ARS",
+  displayCurrency: localStorage.getItem("estacion_display_currency") === "USD" ? "USD" : "ARS",
   activeView: "resumen",
   showAllSections: false,
 };
@@ -54,7 +54,7 @@ const usdDecimal = new Intl.NumberFormat("es-AR", { minimumFractionDigits: 2, ma
 const percent = new Intl.NumberFormat("es-AR", { style: "percent", maximumFractionDigits: 1, signDisplay: "always" });
 const ratioPercent = new Intl.NumberFormat("es-AR", { style: "percent", maximumFractionDigits: 1 });
 const compactMillions = new Intl.NumberFormat("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const classes = ["Todas", "Renta fija", "CEDEARs", "Acciones", "Fondos", "Cripto"];
+const classes = ["Todas", "Renta fija", "CEDEARs", "Acciones", "Fondos", "Cripto", "Liquidez"];
 
 const elements = {
   totalLabel: document.querySelector("#total-label"),
@@ -164,7 +164,8 @@ function weightedDaily(list) {
 }
 
 function renderFilters() {
-  elements.classFilters.innerHTML = classes.map((category) => `
+  const visibleClasses = classes.filter((category) => category === "Todas" || assets.some((a) => a.category === category));
+  elements.classFilters.innerHTML = visibleClasses.map((category) => `
     <button class="filter-button${state.category === category ? " is-active" : ""}" type="button" data-category="${category}" aria-pressed="${state.category === category}">
       ${category === "Todas" ? "Todos" : category}
     </button>
@@ -299,7 +300,7 @@ function renderChart() {
     : `${iolState.connected ? "Estimación por tenencias" : "Evolución simulada"} · ${periodLabel}`;
   elements.chartFootnote.textContent = isRealSeries
     ? `Datos reales de evolución patrimonial provistos por IOL MCP (${realSlice.length} ruedas).`
-    : `Serie ilustrativa · ${subject}.`;
+    : `Serie ilustrativa de ${subject}.`;
   elements.chartDescription.textContent = `${title}: variación de ${formatChange(change)} durante ${periodLabel}; valor final ${formatCurrency(total)}.`;
 }
 
@@ -445,7 +446,7 @@ function populateTradeSymbolOptions() {
   tradeSymbolList.innerHTML = "";
   const seen = new Set();
   for (const asset of assets) {
-    if (asset.category === "Cripto" || seen.has(asset.name)) continue;
+    if (asset.category === "Cripto" || asset.category === "Liquidez" || seen.has(asset.name)) continue;
     seen.add(asset.name);
     const option = document.createElement("option");
     option.value = asset.name;
@@ -455,6 +456,7 @@ function populateTradeSymbolOptions() {
 }
 
 function setTradeMode(mode) {
+  if (mode === "real" && iolState.readOnly) return;
   if (mode === "real" && !iolState.connected) {
     openIolLoginDialog();
     return;
@@ -649,7 +651,9 @@ function renderTradePreview(event) {
   } else {
     const note = document.createElement("strong");
     note.className = "preview-safety";
-    note.textContent = "Simulación local · no se envió ninguna orden. Cambiá a 'Orden Real IOL' para operar en tu cuenta.";
+    note.textContent = iolState.readOnly
+      ? "Vista previa · no se envió ninguna orden. En la cuenta simulada opera el bot del equipo."
+      : "Simulación local · no se envió ninguna orden. Cambiá a 'Orden Real IOL' para operar en tu cuenta.";
     tradePreview.append(note);
   }
   tradePreviewHasRun = true;
@@ -868,7 +872,7 @@ function appendChatMessage(message, type, customLabel = null) {
   item.className = `chat-message ${type === "user" ? "user-message" : "assistant-message"}`;
   const label = document.createElement("span");
   label.className = "message-label";
-  label.textContent = customLabel || (type === "user" ? "Tú" : "Asistente IA de Cartera");
+  label.textContent = customLabel || (type === "user" ? "Tú" : "Asistente IA de cartera");
   const content = document.createElement("p");
   if (type === "user") content.textContent = message;
   else content.innerHTML = formatAssistantMarkdown(message);
@@ -1197,18 +1201,13 @@ const CLARA_VIEWS = {
   },
   asignacion: {
     title: "Asignación por clase",
-    subtitle: "Distribución porcentual entre renta fija, CEDEARs, acciones, fondos y cripto.",
+    subtitle: "Distribución porcentual entre renta fija, CEDEARs, acciones y fondos.",
     blocks: ["overview", "analysis", "posiciones"],
   },
   posiciones: {
     title: "Posiciones y tenencias",
-    subtitle: "Detalle completo de activos en cartera, exportación CSV y valuación cripto en vivo.",
-    blocks: ["overview", "posiciones", "cripto"],
-  },
-  cripto: {
-    title: "Mis Criptomonedas",
-    subtitle: "Valuación en tiempo real en USD y ARS integrada a tu patrimonio total.",
-    blocks: ["overview", "cripto"],
+    subtitle: "Detalle completo de activos en cartera, con exportación a CSV.",
+    blocks: ["overview", "posiciones"],
   },
   noticias: {
     title: "Noticias de tu cartera",
@@ -1216,12 +1215,12 @@ const CLARA_VIEWS = {
     blocks: ["noticias"],
   },
   riesgo: {
-    title: "Riesgo y Salud de Cartera",
+    title: "Riesgo y salud de cartera",
     subtitle: "Volatilidad real, Max Drawdown, cobertura cambiaria y Tear Sheet QuantStats.",
     blocks: ["riesgo", "quantstats"],
   },
   quantstats: {
-    title: "QuantStats & Salud Ghostfolio",
+    title: "QuantStats y salud Ghostfolio",
     subtitle: "Métricas institucionales (Sharpe, Sortino, VaR 95%, mapa mensual) y auditoría de cartera.",
     blocks: ["quantstats", "riesgo"],
   },
@@ -1236,17 +1235,17 @@ const CLARA_VIEWS = {
     blocks: ["montecarlo"],
   },
   asistente: {
-    title: "Asistente IA de Cartera",
+    title: "Asistente IA de cartera",
     subtitle: "Consultor en vivo conectado a tus posiciones, QuantStats y macro argentina.",
     blocks: ["asistente"],
   },
   indicadores: {
-    title: "Indicadores de Mercado en Vivo",
+    title: "Indicadores de mercado en vivo",
     subtitle: "Sentimiento global (VIX, S&P 500, US 10Y, Brent) y termómetro macro argentino.",
     blocks: ["indicadores"],
   },
   openbb: {
-    title: "Investigación Global · OpenBB",
+    title: "Investigación global · OpenBB",
     subtitle: "Explorá más de 45.000 acciones globales con múltiplos e indicadores técnicos en vivo.",
     blocks: ["openbb"],
   },
@@ -1257,7 +1256,6 @@ function getClaraBlocksMap() {
     overview: document.querySelector(".overview"),
     analysis: document.querySelector(".analysis-grid"),
     posiciones: document.querySelector("#posiciones"),
-    cripto: document.querySelector("#cripto"),
     noticias: document.querySelector("#noticias"),
     riesgo: document.querySelector("#riesgo-wrap"),
     operar: document.querySelector("#operar"),
@@ -1338,9 +1336,8 @@ function updateNavigation() {
     const nextCur = btn.dataset.currency === "USD" ? "USD" : "ARS";
     if (nextCur === state.displayCurrency) return;
     state.displayCurrency = nextCur;
-    localStorage.setItem("hackiol_display_currency", nextCur);
+    localStorage.setItem("estacion_display_currency", nextCur);
     render();
-    renderCryptoSection();
     renderMonteCarlo();
   });
 
@@ -1351,8 +1348,7 @@ function updateNavigation() {
 render();
 updateNavigation();
 
-// --- IOL ACCOUNT CONNECTION, CRYPTO PORTFOLIO & PORTFOLIO NEWS DIGEST ---
-const CRYPTO_STORAGE_KEY = "hackiol_crypto_holdings_v1";
+// --- IOL ACCOUNT CONNECTION & PORTFOLIO NEWS DIGEST ---
 const iolLoginDialog = document.querySelector("#iol-login-dialog");
 const iolLoginForm = document.querySelector("#iol-login-form");
 const iolLoginError = document.querySelector("#iol-login-error");
@@ -1360,9 +1356,6 @@ const btnOpenIolLogin = document.querySelector("#btn-open-iol-login");
 const iolBalancesBar = document.querySelector("#iol-balances-bar");
 const iolOrdersPanel = document.querySelector("#iol-orders-panel");
 const iolOrdersList = document.querySelector("#iol-orders-list");
-const cryptoForm = document.querySelector("#crypto-form");
-const cryptoListEl = document.querySelector("#crypto-list");
-const cryptoSummaryText = document.querySelector("#crypto-summary-text");
 
 let digestState = { data: null, filter: "all" };
 
@@ -1387,95 +1380,11 @@ function openIolLoginDialog() {
   iolLoginDialog.showModal();
 }
 
-function loadCryptoFromStorage() {
-  try {
-    const raw = localStorage.getItem(CRYPTO_STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    cryptoHoldings = Array.isArray(parsed)
-      ? parsed.filter((c) => c && c.symbol && Number(c.units) > 0)
-      : [];
-  } catch {
-    cryptoHoldings = [];
-  }
-}
-
-function saveCryptoToStorage() {
-  try {
-    localStorage.setItem(CRYPTO_STORAGE_KEY, JSON.stringify(cryptoHoldings));
-  } catch {}
-}
-
-function buildCryptoAssets() {
-  const ccl = iolState.ccl || 1200;
-  return cryptoHoldings.map((h) => {
-    const sym = h.symbol.toUpperCase();
-    const q = cryptoQuotes[sym];
-    const priceUsd = q ? q.price_usd : (["USDT", "USDC", "DAI"].includes(sym) ? 1 : 0);
-    const priceArs = q ? q.price_ars : priceUsd * ccl;
-    const totalArs = priceArs * h.units;
-    const chg1d = q ? (q.change_1d || 0) / 100 : 0;
-    const chg1y = q ? (q.change_1y || 0) / 100 : 0;
-    return {
-      id: `crypto-${sym.toLowerCase()}`,
-      name: sym,
-      symbol: sym.slice(0, 2),
-      description: `Cripto · ${q ? q.name : sym}`,
-      category: "Cripto",
-      units: h.units,
-      unit_price: priceArs,
-      price_usd: priceUsd,
-      value: Math.round(totalArs),
-      value_usd: priceUsd * h.units,
-      currency: "USD",
-      daily: chg1d,
-      source: "crypto",
-      returns: {
-        "1M": chg1y * 0.2,
-        "3M": chg1y * 0.45,
-        "6M": chg1y * 0.72,
-        "1A": chg1y,
-      },
-    };
-  });
-}
-
-function renderCryptoSection() {
-  const built = buildCryptoAssets();
-  if (!built.length) {
-    cryptoSummaryText.textContent = "Sin criptomonedas cargadas todavía · agregá BTC, ETH, SOL, USDT o USDC a la derecha para sumarlas a tu cartera.";
-    cryptoListEl.innerHTML = '<p style="color:var(--slate-500); font-size:13px; margin:4px 0;">Todavía no cargaste saldos cripto.</p>';
-    return;
-  }
-  const totalArs = built.reduce((s, c) => s + c.value, 0);
-  const totalUsd = built.reduce((s, c) => s + c.value_usd, 0);
-  cryptoSummaryText.textContent = `${built.length} ${built.length === 1 ? "cripto" : "criptos"} · ${formatCurrency(totalArs)} (US$ ${totalUsd.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`;
-  cryptoListEl.innerHTML = built.map((c) => {
-    const chgCls = c.daily < 0 ? "negative-text" : "positive-text";
-    return `
-      <div class="crypto-card">
-        <div class="crypto-card-head">
-          <span class="crypto-ticker-badge">${escHtml(c.name)} <small style="font-weight:500; color:var(--slate-500);">${c.units}</small></span>
-          <button type="button" class="crypto-remove-btn" data-remove-crypto="${escHtml(c.name)}" aria-label="Quitar ${escHtml(c.name)}">Quitar</button>
-        </div>
-        <div class="crypto-val-main">${formatCurrency(c.value)}</div>
-        <div class="crypto-val-sub">US$ ${c.value_usd.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · <span class="${chgCls}">${formatChange(c.daily)} hoy</span></div>
-        <div class="crypto-val-sub">1 ${escHtml(c.name)} = US$ ${c.price_usd.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-      </div>
-    `;
-  }).join("");
-}
-
 function rebuildActiveAssets() {
-  const cryptoBuilt = buildCryptoAssets();
-  if (iolState.connected) {
-    assets = [...iolState.assets, ...cryptoBuilt];
-  } else {
-    assets = [...demoAssets, ...cryptoBuilt];
-  }
+  assets = iolState.connected ? [...iolState.assets] : [...demoAssets];
   if (state.selectedId && !assets.some((a) => a.id === state.selectedId)) {
     state.selectedId = null;
   }
-  renderCryptoSection();
   populateTradeSymbolOptions();
   updateTradePrice();
   render();
@@ -1491,6 +1400,13 @@ function syncIolHeaderUi() {
   const noticeText = document.querySelector("#demo-notice-text");
   const noticeTail = document.querySelector("#demo-notice-tail");
 
+  const logoutBtn = document.querySelector("#btn-logout-iol");
+  const accountLabel = document.querySelector("#iol-account-label");
+  logoutBtn.hidden = iolState.readOnly;
+  accountLabel.textContent = iolState.readOnly ? "Cuenta HackaIOL · solo lectura" : "Cuenta IOL conectada";
+  tradeModeRealBtn.disabled = iolState.readOnly;
+  tradeModeRealBtn.title = iolState.readOnly ? "En la cuenta simulada las órdenes las ejecuta el bot del equipo" : "";
+
   if (iolState.connected) {
     dot.classList.add("is-live");
     sLabel.textContent = `IOL: ${iolState.user || "Conectado"}`;
@@ -1505,7 +1421,18 @@ function syncIolHeaderUi() {
     document.querySelector("#iol-user-label").textContent = iolState.user || "Cuenta IOL";
     document.querySelector("#iol-avail-ars").textContent = formatCurrency(iolState.balances.disponible_ars || 0);
     document.querySelector("#iol-avail-usd").textContent = `US$ ${(iolState.balances.disponible_usd || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    document.querySelector("#iol-ccl-ref").textContent = `$ ${Math.round(iolState.ccl || 0).toLocaleString("es-AR")}`;
+    document.querySelector("#iol-ccl-ref").textContent = `$ ${Math.round(getEffectiveCcl()).toLocaleString("es-AR")}`;
+    if (iolState.readOnly) {
+      sLabel.textContent = "Cuenta simulada (HackaIOL)";
+      topNote.textContent = "Cuenta simulada IOL del equipo";
+      btnOpenIolLogin.classList.remove("is-connected");
+      btnOpenIolLogin.textContent = "Conectar mi IOL";
+      pill.innerHTML = '<span aria-hidden="true">●</span> CUENTA SIMULADA IOL · EN VIVO';
+      noticeBanner.hidden = false;
+      noticeText.innerHTML = '<strong>Cuenta simulada de IOL en vivo.</strong> El bot del equipo opera sobre ella y esta vista se actualiza sola. Para ver tu propia cartera, usá <strong>Conectar mi IOL</strong>.';
+      noticeTail.textContent = "Solo lectura";
+      if (tradeMode === "real") setTradeMode("sim");
+    }
   } else {
     dot.classList.remove("is-live");
     sLabel.textContent = "Modo demostración";
@@ -1523,10 +1450,11 @@ function syncIolHeaderUi() {
   }
 }
 
-function applyIolPortfolioPayload(payload) {
+function applyIolPortfolioPayload(payload, { quiet = false } = {}) {
   if (!payload) return;
   iolState.connected = Boolean(payload.status && payload.status.connected);
   iolState.user = payload.status ? payload.status.user : null;
+  iolState.readOnly = Boolean(payload.status && payload.status.read_only);
   iolState.ccl = payload.ccl || iolState.ccl;
   iolState.assets = Array.isArray(payload.assets) ? payload.assets : [];
   iolState.balances = payload.balances || { disponible_ars: 0, disponible_usd: 0, cuentas: [] };
@@ -1534,27 +1462,31 @@ function applyIolPortfolioPayload(payload) {
   iolState.twr1y = payload.twr_1y ?? null;
   syncIolHeaderUi();
   rebuildActiveAssets();
-  if (iolState.connected && iolState.assets.length) {
-    tradeSymbolInput.value = iolState.assets[0].name;
+  if (quiet) return;
+  const firstPosition = iolState.assets.find((a) => a.category !== "Liquidez");
+  if (iolState.connected && firstPosition) {
+    tradeSymbolInput.value = firstPosition.name;
+    tradeLimitPrice.value = "";
     updateTradePrice();
   }
   loadPortfolioNewsDigest();
 }
 
-async function refreshIolPortfolio() {
+async function refreshIolPortfolio(options) {
   if (!window.location.protocol.startsWith("http")) return;
   try {
     const res = await fetch("/api/iol/portfolio");
     if (!res.ok) {
       if (res.status === 401) {
         iolState.connected = false;
+        iolState.readOnly = false;
         syncIolHeaderUi();
         rebuildActiveAssets();
       }
       return;
     }
     const data = await res.json();
-    applyIolPortfolioPayload(data);
+    applyIolPortfolioPayload(data, options);
   } catch {}
 }
 
@@ -1567,7 +1499,9 @@ async function loadIolOperations() {
     const ops = data.operations || [];
     iolState.operations = ops;
     if (!ops.length) {
-      iolOrdersList.textContent = "No hay órdenes recientes registradas hoy en IOL.";
+      iolOrdersList.textContent = iolState.readOnly
+        ? "El bot todavía no operó en los últimos 30 días."
+        : "No hay órdenes recientes registradas en IOL.";
       return;
     }
     iolOrdersList.innerHTML = `
@@ -1587,7 +1521,7 @@ async function loadIolOperations() {
           <tbody>
             ${ops.map((op) => {
               const est = String(op.estado || "").toLowerCase();
-              const canCancel = est.includes("iniciada") || est.includes("pendiente") || est.includes("en proceso");
+              const canCancel = !iolState.readOnly && (est.includes("iniciada") || est.includes("pendiente") || est.includes("en proceso"));
               return `
                 <tr>
                   <td>${escHtml(op.numero)}</td>
@@ -1596,7 +1530,7 @@ async function loadIolOperations() {
                   <td>${escHtml(op.estado)}</td>
                   <td class="numeric-cell">${escHtml(op.cantidad ?? "—")}</td>
                   <td class="numeric-cell">${op.precio ? `$ ${Number(op.precio).toLocaleString("es-AR", { minimumFractionDigits: 2 })}` : "—"}</td>
-                  <td>${canCancel ? `<button type="button" class="crypto-remove-btn" data-cancel-op="${escHtml(op.numero)}">Cancelar</button>` : "—"}</td>
+                  <td>${canCancel ? `<button type="button" class="row-action-btn" data-cancel-op="${escHtml(op.numero)}">Cancelar</button>` : "—"}</td>
                 </tr>
               `;
             }).join("")}
@@ -1605,23 +1539,6 @@ async function loadIolOperations() {
       </div>
     `;
   } catch {}
-}
-
-async function refreshCryptoQuotes() {
-  if (!window.location.protocol.startsWith("http")) {
-    rebuildActiveAssets();
-    return;
-  }
-  const syms = [...new Set(["BTC", "ETH", "SOL", "USDT", "USDC", ...cryptoHoldings.map((c) => c.symbol.toUpperCase())])];
-  try {
-    const res = await fetch(`/api/crypto/quotes?symbols=${encodeURIComponent(syms.join(","))}`);
-    if (res.ok) {
-      const data = await res.json();
-      if (data.ccl) iolState.ccl = data.ccl;
-      cryptoQuotes = data.quotes || {};
-    }
-  } catch {}
-  rebuildActiveAssets();
 }
 
 function renderPortfolioDigest() {
@@ -1714,7 +1631,7 @@ async function loadPortfolioNewsDigest() {
     hlList.innerHTML = '<li class="skel-scope" aria-hidden="true" style="list-style:none;"><span class="skel-bar" style="inline-size:86%;"></span></li><li class="skel-scope" aria-hidden="true" style="list-style:none;"><span class="skel-bar" style="inline-size:74%;"></span></li>';
   }
   const totalVal = sumValue(assets) || 1;
-  const payloadAssets = assets.map((a) => ({
+  const payloadAssets = assets.filter((a) => a.category !== "Liquidez").map((a) => ({
     symbol: a.name,
     name: a.description,
     category: a.category,
@@ -1736,7 +1653,7 @@ async function loadPortfolioNewsDigest() {
   }
 }
 
-// Event bindings for IOL Login (MCP OAuth + Classic REST), Logout, Orders, Crypto & Digest
+// Event bindings for IOL Login (MCP OAuth + Classic REST), Logout, Orders & Digest
 const btnConnectIolMcp = document.querySelector("#btn-connect-iol-mcp");
 if (btnConnectIolMcp) {
   btnConnectIolMcp.addEventListener("click", async () => {
@@ -1764,7 +1681,7 @@ if (btnConnectIolMcp) {
 }
 
 btnOpenIolLogin.addEventListener("click", () => {
-  if (iolState.connected) {
+  if (iolState.connected && !iolState.readOnly) {
     iolBalancesBar.scrollIntoView({ behavior: "smooth", block: "center" });
   } else {
     openIolLoginDialog();
@@ -1812,13 +1729,8 @@ document.querySelector("#btn-refresh-iol").addEventListener("click", () => {
 
 document.querySelector("#btn-logout-iol").addEventListener("click", async () => {
   try { await fetch("/api/iol/logout", { method: "POST" }); } catch {}
-  iolState.connected = false;
-  iolState.user = null;
-  iolState.assets = [];
-  iolState.balances = { disponible_ars: 0, disponible_usd: 0, cuentas: [] };
-  syncIolHeaderUi();
-  rebuildActiveAssets();
-  loadPortfolioNewsDigest();
+  // Reloading boots back into the shared simulated account (or the offline demo).
+  window.location.reload();
 });
 
 document.querySelector("#btn-refresh-orders").addEventListener("click", loadIolOperations);
@@ -1834,31 +1746,6 @@ iolOrdersList.addEventListener("click", async (event) => {
   } catch {}
 });
 
-cryptoForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const sym = document.querySelector("#crypto-symbol").value.trim().toUpperCase();
-  const units = Number(document.querySelector("#crypto-units").value);
-  if (!sym || !Number.isFinite(units) || units <= 0) return;
-  const existing = cryptoHoldings.find((c) => c.symbol === sym);
-  if (existing) existing.units = Number((existing.units + units).toFixed(8));
-  else cryptoHoldings.push({ symbol: sym, units });
-  saveCryptoToStorage();
-  document.querySelector("#crypto-units").value = "";
-  await refreshCryptoQuotes();
-  loadPortfolioNewsDigest();
-});
-
-cryptoListEl.addEventListener("click", (event) => {
-  const btn = event.target.closest("[data-remove-crypto]");
-  if (!btn) return;
-  const sym = btn.dataset.removeCrypto;
-  cryptoHoldings = cryptoHoldings.filter((c) => c.symbol !== sym);
-  saveCryptoToStorage();
-  rebuildActiveAssets();
-  loadPortfolioNewsDigest();
-});
-
-document.querySelector("#btn-refresh-crypto").addEventListener("click", refreshCryptoQuotes);
 document.querySelector("#btn-refresh-digest").addEventListener("click", loadPortfolioNewsDigest);
 document.querySelector("#digest-filters").addEventListener("click", (event) => {
   const btn = event.target.closest("[data-digest-filter]");
@@ -1928,14 +1815,14 @@ async function loadQuantStatsTearSheet() {
     if (rFillEl) rFillEl.style.width = `${meterPct}%`;
     if (rMarkEl) rMarkEl.style.left = `${meterPct}%`;
     const covEl = document.querySelector("#fx-pulse-cov");
-    if (covEl) covEl.textContent = `Cobertura moneda dura (USD/CCL/Cripto): ${Number(exp.usd_hard_pct || 0).toFixed(1)}% · ARS: ${Number(exp.ars_local_pct || 0).toFixed(1)}%`;
+    if (covEl) covEl.textContent = `Cobertura moneda dura (USD/CCL): ${Number(exp.usd_hard_pct || 0).toFixed(1)}% · ARS: ${Number(exp.ars_local_pct || 0).toFixed(1)}%`;
 
     const fmtS = (v, suf = "%") => `${Number(v) > 0 ? "+" : ""}${Number(v || 0).toFixed(2).replace(".", ",")}${suf}`;
     const clsVal = (v) => (Number(v) >= 0 ? "color:#15803d;" : "color:#b91c1c;");
 
     healthBox.innerHTML = `
       <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--slate-700); font-weight:600;">
-        <span>Cobertura USD / CCL / Cripto: <strong style="color:#1e40af;">${Number(exp.usd_hard_pct || 0).toFixed(1)}%</strong></span>
+        <span>Cobertura USD / CCL: <strong style="color:#1e40af;">${Number(exp.usd_hard_pct || 0).toFixed(1)}%</strong></span>
         <span>Exposición ARS: <strong>${Number(exp.ars_local_pct || 0).toFixed(1)}%</strong></span>
       </div>
       <div class="qs-fx-bar" role="img" aria-label="Distribución moneda dura vs ARS">
@@ -2105,15 +1992,26 @@ document.querySelector("#btn-refresh-quantstats")?.addEventListener("click", loa
 document.querySelector("#qs-benchmark")?.addEventListener("change", loadQuantStatsTearSheet);
 document.querySelector("#qs-period")?.addEventListener("change", loadQuantStatsTearSheet);
 
-// Boot sequence: load local crypto holdings, check if backend already has an active IOL session, fetch crypto quotes & news digest
-loadCryptoFromStorage();
+const SIMULATED_REFRESH_MS = 30000;
+
+// Keeps the shared account current so the bot's orders show up without reloading.
+function startSimulatedAccountPolling() {
+  window.setInterval(async () => {
+    const ownAccount = iolState.connected && !iolState.readOnly;
+    if (document.hidden || ownAccount) return;
+    await refreshIolPortfolio({ quiet: true });
+    await loadIolOperations();
+  }, SIMULATED_REFRESH_MS);
+}
+
+// Boot sequence: render the portfolio, check for an active IOL session, then load news and analytics
 (async function bootLiveClara() {
   if (!window.location.protocol.startsWith("http")) {
     rebuildActiveAssets();
     return;
   }
   loadLiveMarketIndicators();
-  await refreshCryptoQuotes();
+  rebuildActiveAssets();
   const urlParams = new URLSearchParams(window.location.search);
   const mcpErr = urlParams.get("iol_mcp_error");
   const mcpJustConnected = urlParams.get("iol_mcp") === "connected";
@@ -2129,12 +2027,13 @@ loadCryptoFromStorage();
     const stRes = await fetch("/api/iol/status");
     if (stRes.ok) {
       const st = await stRes.json();
+      if (st.mode === "demo") startSimulatedAccountPolling();
       if (st.connected) {
         await refreshIolPortfolio();
         await loadIolOperations();
         loadQuantStatsTearSheet();
         if (mcpJustConnected) setTradeMode("real");
-        return;
+        if (iolState.connected) return;
       }
     }
   } catch {}

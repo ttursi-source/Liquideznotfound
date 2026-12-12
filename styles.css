@@ -1,6 +1,7 @@
 :root {
   color-scheme: light;
   --slate-950: #17202e;
+  --slate-900: #243043;
   --slate-800: #313e51;
   --slate-700: #475569;
   --slate-600: #58677b;
@@ -849,7 +850,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
 
-/* --- IOL LIVE CONNECTION, CRYPTO, REAL TRADING & PORTFOLIO NEWS DIGEST --- */
+/* --- IOL LIVE CONNECTION, REAL TRADING & PORTFOLIO NEWS DIGEST --- */
 .iol-connect-btn {
   display: inline-flex;
   align-items: center;
@@ -989,49 +990,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 
 .iol-form-error[hidden] { display: none; }
 
-/* Crypto Holdings Panel */
-.crypto-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(260px, .85fr);
-  gap: 14px;
-}
-
-@media (max-width: 860px) {
-  .crypto-layout { grid-template-columns: 1fr; }
-}
-
-.crypto-list-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 10px;
-}
-
-.crypto-card {
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--slate-50);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.crypto-card-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-}
-
-.crypto-ticker-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 700;
-  color: var(--slate-950);
-}
-
-.crypto-remove-btn {
+.row-action-btn {
   border: 1px solid var(--border);
   background: var(--paper);
   color: var(--slate-600);
@@ -1041,22 +1000,68 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   cursor: pointer;
 }
 
-.crypto-remove-btn:hover {
+.row-action-btn:hover {
   border-color: var(--coral);
   color: var(--coral);
 }
 
-.crypto-val-main {
-  font-size: 16px;
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
+/* Header, account and settings helpers */
+.inline-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+a.export-button { text-decoration: none; }
+
+.secondary-button.btn-compact { min-block-size: 32px; padding: 4px 10px; font-size: 12px; }
+
+.orders-list { margin-block-start: 10px; font-size: 13px; color: var(--slate-600); }
+
+.ai-key-details {
+  margin-block-end: 12px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--slate-50);
 }
 
-.crypto-val-sub {
-  font-size: 11.5px;
-  color: var(--slate-600);
-  font-variant-numeric: tabular-nums;
+.ai-key-details summary { cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--slate-800); }
+
+#clara-ai-status { color: var(--cobalt-dark); }
+
+.ai-key-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block-start: 8px; }
+
+.ai-key-form input {
+  flex: 1;
+  min-inline-size: 200px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 12.5px;
 }
+
+.mcp-option {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #c6d6fb;
+  border-radius: 10px;
+  background: var(--cobalt-soft);
+}
+
+.mcp-option-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mcp-option-head strong { font-size: 13.5px; color: var(--slate-950); }
+.mcp-option p { margin: 0; font-size: 12px; line-height: 1.45; color: var(--slate-700); }
+
+.rest-option {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--slate-50);
+}
+
+.rest-option summary { cursor: pointer; font-size: 12.5px; font-weight: 650; color: var(--slate-700); }
+.rest-option .iol-dialog-note { margin-block: 10px; }
+
+#iol-login-form { display: flex; flex-direction: column; gap: 10px; }
 
 /* Trade Mode Switch & Real Order Safety Confirmation */
 .mode-switch {
@@ -1077,6 +1082,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+}
+
+.mode-switch-btn:disabled {
+  opacity: .45;
+  cursor: not-allowed;
 }
 
 .mode-switch-btn[aria-pressed="true"] {
@@ -1328,7 +1338,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 /* QuantStats Tear Sheet & Ghostfolio Health (Vista Clara) */
 .qs-select {
   background: var(--paper);
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 6px 10px;
   font-size: 12.5px;
@@ -1376,7 +1386,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 
 .qs-check-item {
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 9px 11px;
   background: #f8fafc;
@@ -1414,7 +1424,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 
 .qs-kpi {
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 9px 10px;
   background: #f8fafc;
@@ -1469,7 +1479,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .qs-svg {
   width: 100%;
   height: auto;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 10px;
   background: #ffffff;
   display: block;
@@ -1514,7 +1524,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   padding: 3px;
   border-radius: 10px;
   background: #e9eef5;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   gap: 2px;
 }
 
@@ -1558,7 +1568,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 
 .layout-mode-btn {
   appearance: none;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   background: #ffffff;
   color: var(--slate-600);
   border-radius: 6px;

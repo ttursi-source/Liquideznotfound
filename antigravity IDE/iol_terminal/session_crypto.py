@@ -34,7 +34,7 @@ def seal_payload(data: Dict[str, Any]) -> str:
     return _get_fernet().encrypt(raw).decode("ascii")
 
 
-def unseal_payload(token: Optional[str], max_age: int = 86400 * 7) -> Optional[Dict[str, Any]]:
+def unseal_payload(token: Optional[str], max_age: Optional[int] = 86400 * 7) -> Optional[Dict[str, Any]]:
     if not token:
         return None
     try:

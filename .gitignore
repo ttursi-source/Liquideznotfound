@@ -24,3 +24,8 @@ __pycache__/
 Thumbs.db
 
 .vercel
+
+
+# Simulated account tokens
+.env.demo
+.demo_state.json

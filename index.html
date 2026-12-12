@@ -7,17 +7,10 @@
     <meta name="description" content="Estación de cartera y análisis financiero en vivo conectada a IOL, BYMA y mercados globales.">
     <title>Estación de Cartera</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="stylesheet" href="styles.css?v=9">
-    <script src="app.js?v=9" defer></script>
+    <link rel="stylesheet" href="styles.css?v=10">
+    <script src="app.js?v=10" defer></script>
   </head>
   <body>
-    <!--
-      THESIS: Analizar una cartera es comparar sus partes y su evolución; no es una pantalla de trading ni una pila de métricas aisladas.
-      OWN-WORLD: Estación financiera clara, con pizarra fría, superficies blancas, cobalt para foco, cifras tabulares y verde/coral solo para variaciones.
-      STORY: La persona reconoce que todos los datos son ficticios, explora períodos y clases de activos, y entiende cómo cambia cada vista.
-      FIRST VIEWPORT: Navegación compacta a la izquierda; encabezado con total y variación; gráfico amplio y asignación a su derecha.
-      FORM: Tablero operativo de análisis, elegido directamente por el brief; composición de estación de trabajo para escritorio que se reorganiza en una columna y navegación horizontal en móvil.
-    -->
     <div class="app-shell">
       <aside class="sidebar" aria-label="Navegación principal">
         <nav class="primary-nav">
@@ -36,10 +29,6 @@
           <a class="nav-link" href="#posiciones">
             <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 5.5h12M4 10h12M4 14.5h12M2.5 5.5h.01M2.5 10h.01M2.5 14.5h.01"/></svg>
             <span>Posiciones</span>
-          </a>
-          <a class="nav-link" href="#cripto">
-            <svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.8"/><path d="M8.5 6.8v6.4M10.8 6.8v6.4M7.5 8h4.2a1.3 1.3 0 0 1 0 2.6H7.5m0 0h4.5a1.3 1.3 0 0 1 0 2.6H7.5"/></svg>
-            <span>Criptomonedas</span>
           </a>
           <a class="nav-link" href="#noticias">
             <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 4.5h12v11H4zM7 8h6M7 11h6M7 13.5h3.5"/></svg>
@@ -76,7 +65,7 @@
         </nav>
 
         <div class="sidebar-foot">
-          <div style="display:flex; align-items:center; gap:8px;">
+          <div class="inline-row">
             <span class="connection-dot" id="sidebar-conn-dot" aria-hidden="true"></span>
             <span id="sidebar-conn-label">Modo demostración</span>
           </div>
@@ -94,9 +83,9 @@
             <span class="topbar-divider" aria-hidden="true"></span>
             <span class="topbar-note" id="topbar-conn-note">Sin cuenta IOL conectada</span>
           </div>
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div class="inline-row">
             <button type="button" class="iol-connect-btn" id="btn-open-iol-login">Conectar mi IOL</button>
-            <a class="export-button" href="/terminal" style="text-decoration:none;">
+            <a class="export-button" href="/terminal">
               <span>⇄ Terminal</span>
             </a>
             <span class="demo-pill" id="header-mode-pill"><span aria-hidden="true">●</span> DEMO · DATOS SINTÉTICOS</span>
@@ -107,7 +96,7 @@
           <section class="page-heading" aria-labelledby="page-title">
             <div>
               <h1 id="page-title">Tu cartera, en contexto</h1>
-              <p id="page-subtitle">Conectá tu cuenta de IOL para ver tus acciones, CEDEARs, bonos y criptomonedas en vivo, operar y leer noticias de tu cartera.</p>
+              <p id="page-subtitle">Conectá tu cuenta de IOL para ver tus acciones, CEDEARs y bonos en vivo, operar y leer noticias de tu cartera.</p>
             </div>
             <div class="currency-switcher-wrap">
               <div class="currency-toggle" id="currency-toggle" role="group" aria-label="Moneda de visualización">
@@ -127,7 +116,7 @@
           <section class="iol-balances-bar" id="iol-balances-bar" aria-label="Saldos disponibles en tu cuenta IOL" hidden>
             <div class="iol-balance-items">
               <div class="iol-balance-stat">
-                <span>Cuenta IOL conectada</span>
+                <span id="iol-account-label">Cuenta IOL conectada</span>
                 <strong id="iol-user-label">—</strong>
               </div>
               <div class="iol-balance-stat">
@@ -145,7 +134,7 @@
             </div>
             <div class="iol-balance-actions">
               <button type="button" class="export-button" id="btn-refresh-iol">↻ Actualizar IOL</button>
-              <button type="button" class="secondary-button" id="btn-logout-iol" style="min-block-size:32px; padding:4px 10px; font-size:12px;">Desconectar</button>
+              <button type="button" class="secondary-button btn-compact" id="btn-logout-iol">Desconectar</button>
             </div>
           </section>
 
@@ -283,62 +272,11 @@
             </div>
           </section>
 
-          <section class="work-section" id="cripto" aria-labelledby="crypto-title">
-            <div class="section-heading">
-              <div>
-                <h2 id="crypto-title">Mis Criptomonedas (IOL Cripto · valuación en vivo)</h2>
-                <p>Agregá tus tenencias cripto (BTC, ETH, SOL, USDT, USDC, DAI, etc.) para valuarlas en vivo en USD y ARS dentro de tu cartera total.</p>
-              </div>
-              <button type="button" class="export-button" id="btn-refresh-crypto">↻ Actualizar precios cripto</button>
-            </div>
-            <div class="crypto-layout">
-              <section class="panel" aria-labelledby="crypto-holdings-heading">
-                <div class="panel-heading">
-                  <div>
-                    <h3 id="crypto-holdings-heading">Tenencias Cripto en Cartera</h3>
-                    <p id="crypto-summary-text">Sin criptomonedas cargadas todavía · se suman automáticamente al total y gráfico de asignación.</p>
-                  </div>
-                </div>
-                <div id="crypto-list" class="crypto-list-grid"></div>
-                <p class="risk-disclaimer" style="margin-block-start:10px;">
-                  Nota: la API bursátil de IOL (<code>api.invertironline.com</code>) expone títulos de BYMA/EE.UU. y no incluye endpoint público de IOL Cripto; tus saldos cripto cargados acá se guardan en tu navegador y se cotizan en vivo al CCL actual.
-                </p>
-              </section>
-              <section class="panel" aria-labelledby="crypto-add-heading">
-                <h3 id="crypto-add-heading">Agregar / actualizar cripto</h3>
-                <form id="crypto-form" style="display:flex; flex-direction:column; gap:10px; margin-block-start:10px;">
-                  <div class="form-field">
-                    <label for="crypto-symbol">Criptomoneda</label>
-                    <select id="crypto-symbol" name="symbol" required>
-                      <option value="BTC">BTC · Bitcoin</option>
-                      <option value="ETH">ETH · Ethereum</option>
-                      <option value="SOL">SOL · Solana</option>
-                      <option value="USDT">USDT · Tether USD</option>
-                      <option value="USDC">USDC · USD Coin</option>
-                      <option value="DAI">DAI · Dai Stablecoin</option>
-                      <option value="ADA">ADA · Cardano</option>
-                      <option value="XRP">XRP · Ripple</option>
-                      <option value="BNB">BNB · BNB</option>
-                      <option value="DOGE">DOGE · Dogecoin</option>
-                      <option value="AVAX">AVAX · Avalanche</option>
-                      <option value="LINK">LINK · Chainlink</option>
-                    </select>
-                  </div>
-                  <div class="form-field">
-                    <label for="crypto-units">Cantidad que poseés</label>
-                    <input id="crypto-units" name="units" type="number" min="0.000001" step="any" placeholder="Ej. 0.05 o 250" required>
-                  </div>
-                  <button type="submit" class="primary-button">Sumar a mi cartera</button>
-                </form>
-              </section>
-            </div>
-          </section>
-
           <section class="work-section" id="noticias" aria-labelledby="news-digest-title">
             <div class="section-heading">
               <div>
                 <h2 id="news-digest-title">Resumen de noticias para tu cartera</h2>
-                <p>Selección en vivo de titulares que impactan directamente en las acciones, CEDEARs, bonos y criptomonedas que tenés en cartera.</p>
+                <p>Selección en vivo de titulares que impactan directamente en las acciones, CEDEARs y bonos que tenés en cartera.</p>
               </div>
               <button type="button" class="export-button" id="btn-refresh-digest">↻ Actualizar resumen</button>
             </div>
@@ -407,7 +345,7 @@
             </section>
 
             <section class="panel methodology-panel" aria-labelledby="method-title">
-              <h2 id="method-title">Pulso Cambiario y Cobertura</h2>
+              <h2 id="method-title">Pulso cambiario y cobertura</h2>
               <p id="fx-pulse-desc">Referencias macro argentinas en tiempo real para evaluar tu exposición en pesos y moneda dura.</p>
               <div class="method-meta"><span class="method-icon" aria-hidden="true">$</span><span id="fx-pulse-mep">Dólar MEP / CCL: consultando...</span></div>
               <div class="method-meta"><span class="method-icon" aria-hidden="true">▲</span><span id="fx-pulse-rp">Riesgo País &amp; IPC: consultando...</span></div>
@@ -418,7 +356,7 @@
           <section class="work-section" id="operar" aria-labelledby="trade-title">
             <div class="section-heading">
               <div>
-                <h2 id="trade-title">Operar · Simulación o Cuenta Real IOL</h2>
+                <h2 id="trade-title">Operar · Simulación o cuenta real IOL</h2>
                 <p id="trade-subtitle">Previsualizá operaciones localmente o enviá órdenes reales a tu cuenta de InvertirOnline con confirmación explícita.</p>
               </div>
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -498,7 +436,7 @@
               <section class="panel trade-preview-panel" aria-labelledby="trade-preview-title">
                 <div class="panel-heading">
                   <div>
-                    <h3 id="trade-preview-title">Previsualización y Confirmación</h3>
+                    <h3 id="trade-preview-title">Previsualización y confirmación</h3>
                     <p id="trade-preview-sub">Verificá el detalle antes de confirmar</p>
                   </div>
                   <span class="preview-state" id="trade-preview-state">Sin enviar</span>
@@ -518,7 +456,7 @@
                 </div>
                 <button type="button" class="export-button" id="btn-refresh-orders">↻ Actualizar órdenes</button>
               </div>
-              <div id="iol-orders-list" style="margin-block-start:10px; font-size:13px; color:var(--slate-600);">Sin órdenes recientes.</div>
+              <div id="iol-orders-list" class="orders-list">Sin órdenes recientes.</div>
             </section>
           </section>
 
@@ -592,7 +530,7 @@
           <section class="work-section" id="quantstats" aria-labelledby="quantstats-title">
             <div class="section-heading">
               <div>
-                <h2 id="quantstats-title">Tear Sheet QuantStats &amp; Salud de Cartera (Ghostfolio)</h2>
+                <h2 id="quantstats-title">Tear sheet QuantStats y salud de cartera (Ghostfolio)</h2>
                 <p>Métricas institucionales reales sobre tus tenencias (Sharpe, Sortino, Drawdown, mapa de calor mensual) y auditoría de cobertura USD/ARS.</p>
               </div>
               <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -615,7 +553,7 @@
               <div class="panel qs-health-panel">
                 <div class="panel-heading">
                   <div>
-                    <h3>Auditoría de Salud · Estilo Ghostfolio</h3>
+                    <h3>Auditoría de salud · estilo Ghostfolio</h3>
                     <p>Diversificación, cobertura cambiaria USD/CCL y eficiencia riesgo-retorno</p>
                   </div>
                   <div class="qs-score-pill" id="qs-health-grade">—</div>
@@ -628,7 +566,7 @@
               <div class="panel qs-metrics-panel">
                 <div class="panel-heading">
                   <div>
-                    <h3>Métricas Institucionales · QuantStats</h3>
+                    <h3>Métricas institucionales · QuantStats</h3>
                     <p id="qs-metrics-sub">Cálculo histórico real sobre activos de tu cartera</p>
                   </div>
                 </div>
@@ -652,7 +590,7 @@
             <div class="panel" style="margin-block-start:14px;">
               <div class="panel-heading">
                 <div>
-                  <h3>Mapa de Calor de Retornos Mensuales (%)</h3>
+                  <h3>Mapa de calor de retornos mensuales (%)</h3>
                   <p>Estacionalidad histórica mensual y acumulado anual (YTD)</p>
                 </div>
               </div>
@@ -665,7 +603,7 @@
           <section class="work-section" id="asistente" aria-labelledby="assistant-title">
             <div class="section-heading">
               <div>
-                <h2 id="assistant-title">Asistente IA de Cartera</h2>
+                <h2 id="assistant-title">Asistente IA de cartera</h2>
                 <p>Analiza tus tenencias reales de IOL (o simulación), métricas QuantStats, cobertura USD/ARS y macro argentina en vivo.</p>
               </div>
               <span class="demo-pill is-live" id="assistant-live-pill"><span aria-hidden="true">●</span> IA CONECTADA EN VIVO</span>
@@ -674,27 +612,27 @@
               <section class="panel assistant-panel" aria-labelledby="assistant-chat-title">
                 <div class="panel-heading assistant-heading">
                   <div>
-                    <h3 id="assistant-chat-title">Consultor IA de Cartera</h3>
+                    <h3 id="assistant-chat-title">Consultor IA de cartera</h3>
                     <p id="assistant-engine-note">Motor IA: NVIDIA NIM / xAI Grok · Conectado a tu cartera y macro en vivo</p>
                   </div>
                   <span class="assistant-status"><i aria-hidden="true"></i> En vivo</span>
                 </div>
-                <details id="clara-ai-key-details" style="margin-block-end:12px; padding:9px 12px; border:1px solid var(--line); border-radius:9px; background:#f8fafc;">
-                  <summary style="cursor:pointer; font-size:12.5px; font-weight:700; color:var(--slate-800);">
-                    ⚡ Configurar API Key IA (NVIDIA NIM Gratis o xAI Grok) · <span id="clara-ai-status" style="color:#1e40af;">Seleccionar</span>
+                <details id="clara-ai-key-details" class="ai-key-details">
+                  <summary>
+                    ⚡ Configurar API Key IA (NVIDIA NIM Gratis o xAI Grok) · <span id="clara-ai-status">Seleccionar</span>
                   </summary>
-                  <form id="clara-ai-key-form" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px;">
+                  <form id="clara-ai-key-form" class="ai-key-form">
                     <select id="clara-ai-provider" class="qs-select">
                       <option value="nvidia">NVIDIA NIM (Nemotron 3.5 · Gratis)</option>
                       <option value="grok">xAI Grok (grok-4.7)</option>
                     </select>
-                    <input id="clara-ai-key-input" type="password" placeholder="nvapi-... (build.nvidia.com) o xai-... (xAI)" style="flex:1; min-inline-size:200px; padding:6px 10px; border:1px solid var(--line); border-radius:7px; font-size:12.5px;" autocomplete="off">
+                    <input id="clara-ai-key-input" type="password" placeholder="nvapi-... (build.nvidia.com) o xai-... (xAI)" autocomplete="off">
                     <button type="submit" class="export-button">Guardar Key</button>
                   </form>
                 </details>
                 <ol class="chat-log" id="chat-log" aria-label="Mensajes de la conversación" aria-live="polite" aria-relevant="additions text">
                   <li class="chat-message assistant-message">
-                    <span class="message-label">Asistente IA de Cartera</span>
+                    <span class="message-label">Asistente IA de cartera</span>
                     <p>¡Hola! Ya estoy conectado a tu cartera visible, a las métricas de QuantStats y al dólar MEP/CCL y riesgo país en vivo. Preguntame sobre tu cobertura cambiaria, concentración de riesgo o desempeño frente al S&amp;P 500 e inflación.</p>
                   </li>
                 </ol>
@@ -717,7 +655,7 @@
                 <h3 id="assistant-context-title">Contexto en tiempo real</h3>
                 <p>Cada respuesta cruza automáticamente tus datos vivos antes de responder:</p>
                 <ul>
-                  <li><strong>Tenencias activas:</strong> cuenta real IOL + cripto (o cartera demo si aún no iniciaste sesión).</li>
+                  <li><strong>Tenencias activas:</strong> cuenta simulada IOL del equipo o tu cuenta conectada.</li>
                   <li><strong>Riesgo institucional:</strong> Sharpe, Max Drawdown y puntaje Ghostfolio desde QuantStats.</li>
                   <li><strong>Macro Argentina:</strong> Dólar MEP, CCL, Riesgo País e inflación acumulada 12M.</li>
                 </ul>
@@ -729,7 +667,7 @@
           <section class="work-section" id="indicadores" aria-labelledby="indicators-title">
             <div class="section-heading">
               <div>
-                <h2 id="indicators-title">Indicadores de Mercado y Macro en Vivo</h2>
+                <h2 id="indicators-title">Indicadores de mercado y macro en vivo</h2>
                 <p>Pulso real de sentimiento global (VIX, S&amp;P 500, US 10Y, Brent) y macroeconomía argentina (MEP, CCL, Riesgo País e Inflación).</p>
               </div>
               <div style="display:flex; align-items:center; gap:8px;">
@@ -741,7 +679,7 @@
               <section class="panel sentiment-panel" aria-labelledby="sentiment-title">
                 <div class="panel-heading">
                   <div>
-                    <h3 id="sentiment-title">Pulso de Sentimiento (Fear &amp; Greed Compuesto)</h3>
+                    <h3 id="sentiment-title">Pulso de sentimiento (Fear &amp; Greed compuesto)</h3>
                     <p id="sentiment-sub">Calculado en vivo desde VIX, S&amp;P 500, Oro y Riesgo País</p>
                   </div>
                   <span class="indicator-mark">LIVE</span>
@@ -757,7 +695,7 @@
                 <p class="indicator-disclaimer" id="live-fg-caption">Combina volatilidad implícita (VIX), apetito por refugio y prima soberana emergente.</p>
               </section>
               <section class="panel indicator-data-panel" aria-labelledby="indicator-data-title">
-                <h3 id="indicator-data-title">Termómetro Macro Argentina &amp; Global</h3>
+                <h3 id="indicator-data-title">Termómetro macro Argentina y global</h3>
                 <dl class="indicator-list" id="live-macro-indicators-list">
                   <div><dt>Dólar MEP / CCL</dt><dd id="ind-mep-ccl">Cargando...</dd></div>
                   <div><dt>Dólar Oficial / Brecha CCL</dt><dd id="ind-oficial-brecha">Cargando...</dd></div>
@@ -842,7 +780,7 @@
           </section>
 
           <footer class="page-footer">
-            <span>Estación de Cartera &amp; Terminal</span>
+            <span>Estación de Cartera y Terminal</span>
             <span>Información de mercado en vivo · no constituye asesoramiento financiero</span>
           </footer>
         </main>
@@ -860,7 +798,6 @@
           <a href="#rendimiento">Rendimiento</a>
           <a href="#asignacion">Asignación</a>
           <a href="#posiciones">Posiciones</a>
-          <a href="#cripto">Criptomonedas</a>
           <a href="#noticias">Noticias cartera</a>
           <a href="#riesgo">Riesgo</a>
           <a href="#quantstats">QuantStats · Salud</a>
@@ -875,18 +812,18 @@
       <div class="iol-dialog-head">
         <h2 id="iol-dialog-title">Conectar cuenta de IOL Inversiones</h2>
         <form method="dialog">
-          <button type="submit" class="secondary-button" style="min-block-size:30px; padding:3px 10px; font-size:12px;">Cerrar</button>
+          <button type="submit" class="secondary-button btn-compact">Cerrar</button>
         </form>
       </div>
       <div class="iol-dialog-body">
         <p class="iol-form-error" id="iol-login-error" role="alert" hidden></p>
 
-        <div style="display:flex; flex-direction:column; gap:10px; padding:12px; border:1px solid #c6d6fb; border-radius:10px; background:var(--cobalt-soft);">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-            <strong style="font-size:13.5px; color:var(--slate-950);">Opción recomendada · MCP oficial de IOL</strong>
+        <div class="mcp-option">
+          <div class="mcp-option-head">
+            <strong>Opción recomendada · MCP oficial de IOL</strong>
             <span class="sentiment-pill positivo">OAuth + 2FA</span>
           </div>
-          <p style="margin:0; font-size:12px; color:var(--slate-700); line-height:1.45;">
+          <p>
             Iniciás sesión directamente en la página oficial de <code>mcp.invertironline.com</code> con tu código <strong>2FA</strong>. No requiere pedir habilitación previa de API ni escribir tu contraseña acá.
           </p>
           <button type="button" class="primary-button" id="btn-connect-iol-mcp">
@@ -894,14 +831,14 @@
           </button>
         </div>
 
-        <details style="border:1px solid var(--border); border-radius:10px; padding:10px 12px; background:var(--slate-50);">
-          <summary style="cursor:pointer; font-size:12.5px; font-weight:650; color:var(--slate-700);">
+        <details class="rest-option">
+          <summary>
             Alternativa: conectar por API REST clásica (usuario y contraseña)
           </summary>
-          <p class="iol-dialog-note" style="margin-block:10px;">
+          <p class="iol-dialog-note">
             Solo si ya tenés habilitada la API clásica en <em>IOL → Mi Cuenta → Personalización → APIs</em>. El token vive solo en memoria RAM local.
           </p>
-          <form id="iol-login-form" style="display:flex; flex-direction:column; gap:10px;">
+          <form id="iol-login-form">
             <div class="form-field">
               <label for="iol-username">Usuario o email de IOL</label>
               <input id="iol-username" name="username" type="text" autocomplete="username" required placeholder="tu.email@ejemplo.com">

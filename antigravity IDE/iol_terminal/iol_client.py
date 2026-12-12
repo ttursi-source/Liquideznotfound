@@ -33,7 +33,7 @@ def _classify_iol_asset(tipo: str, simbolo: str, descripcion: str) -> str:
         return "CEDEARs"
     if any(k in t for k in ("fondo", "fci", "mutual")):
         return "Fondos"
-    if any(k in t for k in ("bono", "titulo", "letra", "obligacion", "on", "caucion", "renta fija")):
+    if any(k in t for k in ("bono", "titulo", "letra", "obligacion", "caucion", "renta fija")) or t == "on":
         return "Renta fija"
     if "opcion" in t:
         return "Opciones"
@@ -433,7 +433,17 @@ class IOLSessionClient:
     async def get_operations(self) -> List[Dict[str, Any]]:
         if not self.is_connected:
             return []
-        resp = await self._request("GET", "/api/v2/operaciones")
+        # Without filters IOL can omit finished orders, so ask for everything from the last 30 days.
+        today = datetime.now()
+        resp = await self._request(
+            "GET",
+            "/api/v2/operaciones",
+            params={
+                "filtro.estado": "todas",
+                "filtro.fechaDesde": (today - timedelta(days=30)).strftime("%Y-%m-%d"),
+                "filtro.fechaHasta": (today + timedelta(days=1)).strftime("%Y-%m-%d"),
+            },
+        )
         if resp.status_code != 200:
             return []
         try:

@@ -19,3 +19,8 @@ antigravity IDE/cookiecutter
 antigravity IDE/assets
 antigravity IDE/.github
 antigravity IDE/requirements.txt
+
+
+# Simulated account tokens
+.env.demo
+.demo_state.json
