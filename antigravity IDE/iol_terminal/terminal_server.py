@@ -1746,6 +1746,11 @@ async def get_iol_suggestions(
     return JSONResponse(data)
 
 
+async def _public_byma_quotes(symbols: List[str]):
+    dolar = await fetch_dolar_rates()
+    return await _fetch_batch_quotes(symbols, float(dolar.get("ccl") or 1200.0))
+
+
 @app.get("/api/iol/bot")
 async def get_iol_bot():
     try:
@@ -1755,7 +1760,7 @@ async def get_iol_bot():
             fetch_spark_closes=_fetch_spark_closes,
             category="all",
             min_drawdown=0.0,
-        )))
+        ), _public_byma_quotes))
     except FileNotFoundError:
         return JSONResponse({"error": "Todavía no hay un plan generado."}, status_code=404)
 

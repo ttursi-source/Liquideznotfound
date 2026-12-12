@@ -25,7 +25,7 @@ function render() {
       n(x.objetivo_ars), n(x.stop_ars), `<strong>${e(x.senal)}</strong><br><span style="color:var(--text-2)">${e(x.motivo ?? '')}</span>`,
     ]))}
     <details style="font-size:12px"><summary>Cuándo compra y cuándo vende</summary><ul>${plan.reglas.map((r) => `<li>${e(r)}</li>`).join('')}</ul></details>
-    <p style="font-size:11px;color:var(--text-2)">Plan del ${e(plan.generated_at)} · ${plan.precios_en_vivo ? 'precios de IOL en vivo' : 'precios del momento del plan'} · el bot no envía órdenes.</p>`;
+    <p style="font-size:11px;color:var(--text-2)">Plan del ${e(plan.generated_at)} · ${plan.fuente_precios ? `precios en vivo: ${e(plan.fuente_precios)}` : 'precios del momento del plan'} · el bot no envía órdenes.</p>`;
 }
 
 async function load() {

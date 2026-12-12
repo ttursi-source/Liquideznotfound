@@ -28,7 +28,7 @@ async def _quotes(tickers):
     return dict(p for p in pairs if isinstance(p, tuple))
 
 
-async def evaluate(suggestions) -> dict:
+async def evaluate(suggestions, public_quotes) -> dict:
     """`suggestions` es una corutina que devuelve las sugerencias de la terminal."""
     plan = json.loads(PLAN.read_text(encoding="utf-8"))
     tickers = sorted({x["ticker"] for p in plan["perfiles"].values() for x in p["posiciones"]})
@@ -40,9 +40,15 @@ async def evaluate(suggestions) -> dict:
             return None
 
     quotes, sugg = await asyncio.gather(
-        safe(_quotes(tickers) if demo_account.is_configured() else asyncio.sleep(0, {}), 12),
+        safe(_quotes(tickers) if demo_account.is_configured() else asyncio.sleep(0, {}), 8),
         safe(suggestions, 18),
     )
+    source = "IOL" if quotes else None
+    if not quotes:  # sin cuenta IOL: precio público de BYMA, sin puntas
+        public = await safe(public_quotes([f"{t}.BA" for t in tickers]), 8) or {}
+        quotes = {t: {"bid": None, "ask": None, "last": public[f"{t}.BA"]["price"]}
+                  for t in tickers if f"{t}.BA" in public}
+        source = "Yahoo Finance (BYMA)" if quotes else None
     live = {i["iol_ticker"]: i for i in (sugg or {}).get("items", [])}
     for name, p in plan["perfiles"].items():
         for x in p["posiciones"]:
@@ -56,6 +62,6 @@ async def evaluate(suggestions) -> dict:
             x["precio_actual"] = price
             x["senal"], x["motivo"] = buy_signal(price, spread, x["objetivo_ars"], consensus, MIN_UPSIDE[name])
     plan["reglas"] = RULES
-    plan["precios_en_vivo"] = bool(quotes)
+    plan["fuente_precios"] = source
     plan.pop("cartera_actual", None)
     return plan
