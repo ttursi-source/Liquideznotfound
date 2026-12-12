@@ -1194,16 +1194,6 @@ const CLARA_VIEWS = {
     subtitle: "Resumen patrimonial, evolución y distribución por clase de activo en ARS o USD CCL.",
     blocks: ["overview", "analysis", "posiciones"],
   },
-  rendimiento: {
-    title: "Rendimiento y evolución",
-    subtitle: "Curva histórica patrimonial y variación por período.",
-    blocks: ["overview", "analysis"],
-  },
-  asignacion: {
-    title: "Asignación por clase",
-    subtitle: "Distribución porcentual entre renta fija, CEDEARs, acciones y fondos.",
-    blocks: ["overview", "analysis", "posiciones"],
-  },
   posiciones: {
     title: "Posiciones y tenencias",
     subtitle: "Detalle completo de activos en cartera, con exportación a CSV.",
