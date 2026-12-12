@@ -1,10 +1,18 @@
+const demoAssets = [
+  { id: "gd30", name: "GD30", symbol: "GD", description: "Bono soberano", category: "Renta fija", units: 3840, value: 4820000, daily: 0.008, returns: { "1M": 0.019, "3M": 0.047, "6M": 0.082, "1A": 0.121 } },
+  { id: "al30", name: "AL30", symbol: "AL", description: "Bono soberano", category: "Renta fija", units: 2910, value: 3460000, daily: 0.011, returns: { "1M": 0.021, "3M": 0.061, "6M": 0.114, "1A": 0.167 } },
+  { id: "ypfd", name: "YPFD", symbol: "YP", description: "Acción argentina", category: "Acciones", units: 46, value: 2785000, daily: 0.018, returns: { "1M": 0.054, "3M": 0.118, "6M": 0.183, "1A": 0.252 } },
+  { id: "aapl", name: "AAPL", symbol: "AA", description: "CEDEAR", category: "CEDEARs", units: 138, value: 3245000, daily: 0.014, returns: { "1M": 0.027, "3M": 0.082, "6M": 0.125, "1A": 0.191 } },
+  { id: "spy", name: "SPY", symbol: "SP", description: "CEDEAR · S&P 500", category: "CEDEARs", units: 76, value: 3120000, daily: 0.009, returns: { "1M": 0.033, "3M": 0.078, "6M": 0.119, "1A": 0.185 } },
+  { id: "txar", name: "TXAR", symbol: "TX", description: "Acción argentina", category: "Acciones", units: 3650, value: 2040000, daily: -0.006, returns: { "1M": -0.009, "3M": 0.051, "6M": 0.087, "1A": 0.133 } },
+  { id: "fci", name: "FCI Pesos", symbol: "FC", description: "Fondo común · pesos", category: "Fondos", units: 1, value: 5346400, daily: 0.004, returns: { "1M": -0.001, "3M": 0.021, "6M": 0.046, "1A": 0.078 } },
+];
+
 let iolState = {
   connected: false,
-  loading: true,
-  error: null,
-  readOnly: true,
-  user: "Mercado Simulado IOL",
-  ccl: null, // lo completa la API del mercado simulado; mientras tanto se usa liveCclRate
+  readOnly: false,
+  user: null,
+  ccl: null, // lo completa IOL; mientras tanto se usa liveCclRate
   assets: [],
   balances: { disponible_ars: 0, disponible_usd: 0, cuentas: [] },
   aumHistory: [],
@@ -12,7 +20,7 @@ let iolState = {
   operations: [],
 };
 
-let assets = [];
+let assets = [...demoAssets];
 
 const categoryColors = {
   "Renta fija": "#2855d9",
@@ -173,26 +181,20 @@ function renderSummary() {
   const label = isSelection
     ? "Posición seleccionada"
     : state.category === "Todas" ? "Valor de la cartera" : `Valor · ${state.category}`;
-  const modeTag = iolState.connected
-    ? "Mercado Simulado IOL"
-    : iolState.loading ? "Cargando mercado simulado" : "Mercado Simulado IOL";
+  const modeTag = iolState.connected ? "Cuenta IOL en vivo" : "Valor ilustrativo";
   const caption = isSelection
     ? `${modeTag} · posición seleccionada`
     : state.category === "Todas" ? `${modeTag} · cartera completa` : `${modeTag} · filtro aplicado`;
 
   elements.totalLabel.textContent = label;
-  elements.totalValue.textContent = !iolState.connected && !assets.length ? "—" : formatCurrency(total);
-  elements.totalChange.textContent = !iolState.connected && !assets.length ? "—" : formatChange(yearlyReturn);
+  elements.totalValue.textContent = formatCurrency(total);
+  elements.totalChange.textContent = formatChange(yearlyReturn);
   elements.totalChange.className = yearlyReturn < 0 ? "negative-change" : "positive-change";
   elements.totalCaption.textContent = caption;
-  elements.dailyChange.textContent = !iolState.connected && !assets.length
-    ? "—"
-    : `${dailyValue < 0 ? "−" : "+"}${formatCurrency(Math.abs(dailyValue))}`;
+  elements.dailyChange.textContent = `${dailyValue < 0 ? "−" : "+"}${formatCurrency(Math.abs(dailyValue))}`;
   elements.dailyChange.className = dailyValue < 0 ? "negative-text" : "positive-text";
   elements.visibleCount.innerHTML = `${visibleAssets().length} <span class="stat-unit">${visibleAssets().length === 1 ? "activo" : "activos"}</span>`;
-  elements.visibleValue.textContent = !iolState.connected && !assets.length
-    ? "Esperando datos del mercado simulado"
-    : `${formatCurrency(sumValue(visibleAssets()))} en vista`;
+  elements.visibleValue.textContent = `${formatCurrency(sumValue(visibleAssets()))} en vista`;
 }
 
 function formatCompactAxis(arsValue) {
@@ -279,7 +281,7 @@ function renderChart() {
   const title = targetAsset
     ? `Rendimiento de ${targetAsset.name}`
     : state.category === "Todas"
-      ? (isRealSeries ? "Evolución del mercado simulado IOL" : "Rendimiento de cartera")
+      ? (isRealSeries ? "Evolución real de tu cartera IOL" : "Rendimiento de cartera")
       : `Rendimiento · ${state.category}`;
   const subject = targetAsset ? targetAsset.name : state.category === "Todas" ? "la cartera" : `la clase ${state.category}`;
   const periodLabel = periodData.title;
@@ -290,15 +292,15 @@ function renderChart() {
   elements.chartEndpoint.setAttribute("cy", String(coords[coords.length - 1][1]));
   elements.chartYLabels.innerHTML = yLabels;
   elements.chartXLabels.innerHTML = xLabels;
-  elements.chartReturn.textContent = !iolState.connected && !assets.length ? "—" : formatChange(change);
+  elements.chartReturn.textContent = formatChange(change);
   elements.chartReturn.className = change < 0 ? "chart-return negative-text" : "chart-return";
   elements.performanceTitle.textContent = title;
   elements.performanceSubtitle.textContent = isRealSeries
-    ? `Patrimonio histórico del mercado simulado IOL (AUM en ARS) · ${periodLabel}`
-    : `${iolState.connected ? "Estimación por tenencias del mercado simulado" : "Esperando datos del mercado simulado"} · ${periodLabel}`;
+    ? `Patrimonio histórico real IOL (AUM en ARS) · ${periodLabel}`
+    : `${iolState.connected ? "Estimación por tenencias" : "Evolución simulada"} · ${periodLabel}`;
   elements.chartFootnote.textContent = isRealSeries
-    ? `Datos de evolución patrimonial provistos por la API del mercado simulado IOL (${realSlice.length} ruedas).`
-    : iolState.connected ? `Serie estimada sobre tenencias de ${subject}.` : "Conectando con la API del mercado simulado...";
+    ? `Datos reales de evolución patrimonial provistos por IOL MCP (${realSlice.length} ruedas).`
+    : `Serie ilustrativa de ${subject}.`;
   elements.chartDescription.textContent = `${title}: variación de ${formatChange(change)} durante ${periodLabel}; valor final ${formatCurrency(total)}.`;
 }
 
@@ -342,30 +344,9 @@ function renderAllocation() {
 function renderPositions() {
   const list = visibleAssets();
   const allValue = sumValue(assets) || 1;
-  elements.positionsSummary.textContent = !iolState.connected && !assets.length
-    ? (iolState.loading ? "Cargando posiciones del mercado simulado..." : "Sin posiciones cargadas")
-    : `${list.length} ${list.length === 1 ? "activo" : "activos"} · ${formatCurrency(sumValue(list))}`;
-  elements.tableStatus.textContent = `Mostrando ${list.length} ${list.length === 1 ? "activo" : "activos"} · ${iolState.connected ? "Mercado Simulado IOL" : "sin conexión"}`;
+  elements.positionsSummary.textContent = `${list.length} ${list.length === 1 ? "activo" : "activos"} · ${formatCurrency(sumValue(list))}`;
+  elements.tableStatus.textContent = `Mostrando ${list.length} ${list.length === 1 ? "activo" : "activos"} · ${iolState.connected ? "IOL en vivo" : "datos sintéticos"}`;
   elements.emptyState.hidden = list.length > 0;
-  if (!list.length && elements.emptyState) {
-    const emptyTitle = elements.emptyState.querySelector("strong");
-    const emptySub = elements.emptyState.querySelector("span");
-    if (emptyTitle && emptySub) {
-      if (iolState.loading) {
-        emptyTitle.textContent = "Cargando cartera del mercado simulado...";
-        emptySub.textContent = "Consultando tenencias y saldos en vivo.";
-      } else if (!iolState.connected) {
-        emptyTitle.textContent = "No se pudo cargar la cartera del mercado simulado";
-        emptySub.textContent = iolState.error || "Reintentá en unos segundos.";
-      } else if (!assets.length) {
-        emptyTitle.textContent = "La cuenta del mercado simulado no tiene posiciones abiertas";
-        emptySub.textContent = "Cuando se carguen operaciones, aparecerán automáticamente acá.";
-      } else {
-        emptyTitle.textContent = "No hay posiciones para mostrar";
-        emptySub.textContent = "Probá otra clase de activo.";
-      }
-    }
-  }
   elements.positionsBody.innerHTML = list.map((asset) => {
     const yearlyReturn = asset.returns["1A"];
     return `
@@ -440,9 +421,11 @@ const tradePriceLabel = document.querySelector("#trade-price-label");
 const tradePreview = document.querySelector("#trade-preview");
 const tradePreviewState = document.querySelector("#trade-preview-state");
 const tradeModeBadge = document.querySelector("#trade-mode-badge");
+const tradeModeSimBtn = document.querySelector("#trade-mode-sim");
+const tradeModeRealBtn = document.querySelector("#trade-mode-real");
 const tradeSubmitBtn = document.querySelector("#trade-submit-btn");
 
-let tradeMode = "sim"; // Strictly simulation-only (read-only simulated market view)
+let tradeMode = "sim"; // "sim" | "real"
 let tradeQuoteCache = null;
 let tradePreviewHasRun = false;
 
@@ -472,13 +455,24 @@ function populateTradeSymbolOptions() {
   }
 }
 
-function setTradeMode() {
-  tradeMode = "sim";
-  if (tradeModeBadge) {
-    tradeModeBadge.classList.remove("is-live");
-    tradeModeBadge.innerHTML = '<span aria-hidden="true">●</span> SOLO SIMULACIÓN';
+function setTradeMode(mode) {
+  if (mode === "real" && iolState.readOnly) return;
+  if (mode === "real" && !iolState.connected) {
+    openIolLoginDialog();
+    return;
   }
-  if (tradeSubmitBtn) tradeSubmitBtn.textContent = "Previsualizar orden";
+  tradeMode = mode === "real" ? "real" : "sim";
+  tradeModeSimBtn.setAttribute("aria-pressed", String(tradeMode === "sim"));
+  tradeModeRealBtn.setAttribute("aria-pressed", String(tradeMode === "real"));
+  if (tradeMode === "real") {
+    tradeModeBadge.classList.add("is-live");
+    tradeModeBadge.innerHTML = '<span aria-hidden="true">●</span> CUENTA REAL IOL';
+    tradeSubmitBtn.textContent = "Previsualizar orden real";
+  } else {
+    tradeModeBadge.classList.remove("is-live");
+    tradeModeBadge.innerHTML = '<span aria-hidden="true">●</span> SIN EJECUCIÓN';
+    tradeSubmitBtn.textContent = "Previsualizar orden";
+  }
   tradePreviewHasRun = false;
   renderTradePlaceholder();
 }
@@ -688,6 +682,8 @@ tradeForm.addEventListener("reset", () => {
   });
 });
 document.querySelector("#btn-fetch-trade-quote").addEventListener("click", fetchLiveTradeQuote);
+tradeModeSimBtn.addEventListener("click", () => setTradeMode("sim"));
+tradeModeRealBtn.addEventListener("click", () => setTradeMode("real"));
 populateTradeSymbolOptions();
 updateTradePrice();
 
@@ -706,20 +702,8 @@ function syncRangeOutput(input, output, formatValue, ariaValue) {
 function syncMonteCarloControls() {
   syncRangeOutput(mcReturn, document.querySelector("#mc-return-output"), (value) => `${value}%`, (value) => `${value} por ciento anual hipotético`);
   syncRangeOutput(mcVolatility, document.querySelector("#mc-volatility-output"), (value) => `${value}%`, (value) => `${value} por ciento anual hipotético`);
-  syncRangeOutput(
-    mcRuns,
-    document.querySelector("#mc-runs-output"),
-    (value) => value,
-    (value) => `${value} escenarios ${mcMode === "live" ? "para la cartera IOL" : "sintéticos"}`,
-  );
+  syncRangeOutput(mcRuns, document.querySelector("#mc-runs-output"), (value) => value, (value) => `${value} escenarios sintéticos`);
 }
-
-let mcMode = "synthetic";
-const mcSyntheticButton = document.querySelector("#mc-mode-synthetic");
-const mcLiveButton = document.querySelector("#mc-mode-live");
-const mcLiveStatus = document.querySelector("#mc-live-status");
-const mcLiveDetails = document.querySelector("#mc-live-details");
-const mcRunButton = document.querySelector("#mc-run-button");
 
 function seededRandom(seed) {
   let value = seed >>> 0;
@@ -805,244 +789,13 @@ function renderMonteCarlo(event) {
     <div class="percentile-result"><span>Mediana</span><strong>${formatCurrency(medianSeries[horizon])}</strong></div>
     <div class="percentile-result"><span>Percentil 90</span><strong>${formatCurrency(upperSeries[horizon])}</strong></div>
   `;
-  document.querySelector("#mc-result-caption").textContent = `${runs.toLocaleString("es-AR")} escenarios sintéticos · horizonte ${formatHorizon}`;
-  document.querySelector("#mc-chart-description").textContent = `Rango entre los percentiles 10 y 90 y mediana de ${runs.toLocaleString("es-AR")} escenarios sintéticos en ${formatHorizon}.`;
-}
-
-function clearMonteCarloResults() {
-  document.querySelector("#mc-band").setAttribute("d", "");
-  document.querySelector("#mc-median").setAttribute("d", "");
-  document.querySelector("#mc-y-labels").textContent = "";
-  document.querySelector("#mc-x-labels").textContent = "";
-  document.querySelector("#mc-percentiles").textContent = "";
-  mcLiveDetails.hidden = true;
-}
-
-function setMonteCarloMode(mode) {
-  mcMode = mode;
-  const live = mode === "live";
-  mcSyntheticButton.setAttribute("aria-pressed", String(!live));
-  mcLiveButton.setAttribute("aria-pressed", String(live));
-  mcSyntheticButton.classList.toggle("is-active", !live);
-  mcLiveButton.classList.toggle("is-active", live);
-  ["mc-capital-field", "mc-return-field", "mc-volatility-field"].forEach((id) => {
-    document.getElementById(id).hidden = live;
-  });
-  document.querySelector("#mc-live-note").hidden = !live;
-  mcRunButton.textContent = live ? "Simular con cartera IOL" : "Ejecutar simulación";
-  mcLiveStatus.textContent = "";
-  document.querySelector("#mc-result-caption").textContent = live
-    ? "Esperando una simulación con el snapshot actual de IOL."
-    : "Rango central de resultados hipotéticos";
-  if (live) {
-    clearMonteCarloResults();
-    const disclaimer = document.querySelector("#mc-disclaimer");
-    if (disclaimer) disclaimer.textContent = "La simulación remuestrea historia observada de IOL. No es pronóstico ni recomendación; movimientos de dinero y variaciones cambiarias pueden alterar los resultados.";
-    if (!iolState.connected) {
-      mcLiveStatus.textContent = "Esperando la conexión con la API del mercado simulado para consultar posiciones e historial.";
-    }
-  } else {
-    const disclaimer = document.querySelector("#mc-disclaimer");
-    if (disclaimer) disclaimer.textContent = "Cálculo local con retornos aleatorios y supuestos elegidos por ti. No es pronóstico, garantía ni recomendación financiera.";
-    mcLiveDetails.hidden = true;
-    renderMonteCarlo();
-  }
-  syncMonteCarloControls();
-}
-
-function renderLiveMonteCarlo(data) {
-  const series = data.series || [];
-  if (series.length < 2) throw new Error("IOL no devolvió suficientes puntos para dibujar la simulación.");
-  const horizon = series.length - 1;
-  const start = Number(data.starting_value);
-  const chart = { left: 54, right: 704, top: 24, bottom: 220 };
-  const values = series.flatMap((point) => [Number(point.p10), Number(point.p90)]);
-  const low = Math.min(start, ...values);
-  const high = Math.max(start, ...values);
-  const padding = Math.max((high - low) * 0.12, start * 0.015);
-  const min = low - padding;
-  const max = high + padding;
-  const x = (index) => chart.left + (index / horizon) * (chart.right - chart.left);
-  const y = (value) => chart.bottom - ((value - min) / (max - min)) * (chart.bottom - chart.top);
-  const path = (points) => points.map(([xPoint, yPoint], index) => `${index ? "L" : "M"}${xPoint.toFixed(1)} ${yPoint.toFixed(1)}`).join(" ");
-  const upperPoints = series.map((point, index) => [x(index), y(Number(point.p90))]);
-  const lowerPoints = series.map((point, index) => [x(index), y(Number(point.p10))]).reverse();
-  const band = `${path(upperPoints)} ${lowerPoints.map(([xPoint, yPoint]) => `L${xPoint.toFixed(1)} ${yPoint.toFixed(1)}`).join(" ")} Z`;
-  const median = path(series.map((point, index) => [x(index), y(Number(point.p50))]));
-  const yLabels = Array.from({ length: 5 }, (_, index) => {
-    const value = max - (index / 4) * (max - min);
-    const yPoint = chart.top + (index / 4) * (chart.bottom - chart.top) + 4;
-    return `<text x="0" y="${yPoint.toFixed(1)}">${formatCompactAxis(value)}</text>`;
-  }).join("");
-  const xLabels = Array.from({ length: 5 }, (_, index) => {
-    const month = Math.round((index / 4) * horizon);
-    const xPoint = chart.left + (index / 4) * (chart.right - chart.left);
-    return `<text x="${xPoint.toFixed(1)}" y="243">${month === 0 ? "inicio" : `${month} m`}</text>`;
-  }).join("");
-  const finalPoint = series[series.length - 1];
-  const formatHorizon = horizon < 12 ? `${horizon} meses` : `${horizon / 12} ${horizon === 12 ? "año" : "años"}`;
-
-  document.querySelector("#mc-band").setAttribute("d", band);
-  document.querySelector("#mc-median").setAttribute("d", median);
-  document.querySelector("#mc-y-labels").innerHTML = yLabels;
-  document.querySelector("#mc-x-labels").innerHTML = xLabels;
-  document.querySelector("#mc-result-caption").textContent = `${Number(data.scenarios).toLocaleString("es-AR")} escenarios históricos · horizonte ${formatHorizon}`;
-  document.querySelector("#mc-chart-description").textContent = `Distribución de ${Number(data.scenarios).toLocaleString("es-AR")} escenarios remuestreados de retornos históricos de la cartera IOL en ${formatHorizon}; no es un pronóstico.`;
-  document.querySelector("#mc-percentiles").innerHTML = `
-    <div class="percentile-result"><span>Percentil 10</span><strong>${formatCurrency(finalPoint.p10)}</strong></div>
-    <div class="percentile-result"><span>Mediana</span><strong>${formatCurrency(finalPoint.p50)}</strong></div>
-    <div class="percentile-result"><span>Percentil 90</span><strong>${formatCurrency(finalPoint.p90)}</strong></div>
-  `;
-  const snapshot = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(data.snapshot_at));
-  document.querySelector("#mc-live-meta").textContent = `Snapshot: ${snapshot} · Datos: ${data.data_from} a ${data.data_to} · ${data.observations} retornos diarios · Inicio: ${formatCurrency(start)} ARS`;
-  document.querySelector("#mc-live-assumptions").replaceChildren(
-    ...data.assumptions.map((assumption) => {
-      const item = document.createElement("li");
-      item.textContent = assumption;
-      return item;
-    }),
-  );
-  mcLiveDetails.hidden = false;
-  mcLiveStatus.textContent = `Simulación completada con ${data.method === "aum_history" ? "historial agregado de IOL" : "historial conjunto de precios IOL"}.`;
-}
-
-async function runLiveMonteCarlo() {
-  if (!iolState.connected) {
-    mcLiveStatus.textContent = "Conectá tu cuenta IOL antes de simular la cartera actual.";
-    return;
-  }
-  mcLiveStatus.textContent = "Consultando un snapshot y el historial de tu cuenta IOL…";
-  mcRunButton.disabled = true;
-  clearMonteCarloResults();
-  try {
-    const response = await fetch("/api/portfolio/monte-carlo/current", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        horizon_months: Number(mcHorizon.value),
-        scenarios: Number(mcRuns.value),
-      }),
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "No se pudo leer el historial de IOL.");
-    renderLiveMonteCarlo(data);
-  } catch (error) {
-    mcLiveStatus.textContent = error instanceof Error
-      ? error.message
-      : "No se pudo completar la simulación de IOL. Reintentá más tarde.";
-  } finally {
-    mcRunButton.disabled = false;
-  }
 }
 
 monteCarloForm.addEventListener("input", syncMonteCarloControls);
 monteCarloForm.addEventListener("change", syncMonteCarloControls);
-monteCarloForm.addEventListener("submit", (event) => {
-  if (mcMode === "live") {
-    event.preventDefault();
-    runLiveMonteCarlo();
-    return;
-  }
-  renderMonteCarlo(event);
-});
-mcSyntheticButton.addEventListener("click", () => setMonteCarloMode("synthetic"));
-mcLiveButton.addEventListener("click", () => setMonteCarloMode("live"));
+monteCarloForm.addEventListener("submit", renderMonteCarlo);
 syncMonteCarloControls();
 renderMonteCarlo();
-
-const grokChatForm = document.querySelector("#grok-chat-form");
-const grokMessage = document.querySelector("#grok-message");
-const grokConsent = document.querySelector("#grok-consent");
-const grokSendButton = document.querySelector("#grok-send");
-const grokChatLog = document.querySelector("#grok-chat-log");
-const grokChatStatus = document.querySelector("#grok-chat-status");
-const grokConfigStatus = document.querySelector("#grok-config-status");
-let grokConfigured = false;
-
-function appendGrokMessage(text, role, pending = false) {
-  const item = document.createElement("li");
-  item.className = `chat-message ${role === "user" ? "user-message" : "assistant-message"}`;
-  const label = document.createElement("span");
-  label.className = "message-label";
-  label.textContent = role === "user" ? "Tú" : "Grok";
-  const content = document.createElement("p");
-  content.textContent = text;
-  item.append(label, content);
-  if (pending) item.dataset.pending = "true";
-  grokChatLog.append(item);
-  item.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  return content;
-}
-
-async function checkGrokConfiguration() {
-  try {
-    const response = await fetch("/api/grok/status");
-    if (!response.ok) throw new Error("No se pudo verificar la configuración de Grok.");
-    const status = await response.json();
-    grokConfigured = Boolean(status.configured);
-    grokConfigStatus.textContent = grokConfigured ? `xAI · ${status.model}` : "Grok no configurado";
-    grokChatStatus.textContent = grokConfigured
-      ? "Grok está disponible en el servidor. El texto se enviará solo después de tu consentimiento."
-      : "El servidor no tiene XAI_API_KEY. No se enviará ningún mensaje; la clave debe configurarse en el entorno del servidor.";
-    grokSendButton.disabled = !grokConfigured;
-  } catch (error) {
-    grokConfigured = false;
-    grokConfigStatus.textContent = "Sin conexión al servidor";
-    grokChatStatus.textContent = error instanceof Error ? error.message : "No se pudo verificar la configuración.";
-    grokSendButton.disabled = true;
-  }
-}
-
-grokChatForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const message = grokMessage.value.trim();
-  if (!message) return;
-  if (!grokConsent.checked) {
-    grokChatStatus.textContent = "Confirmá que tu mensaje se compartirá con xAI antes de enviarlo.";
-    grokConsent.focus();
-    return;
-  }
-  if (!grokConfigured) {
-    grokChatStatus.textContent = "Grok no está configurado en el servidor; tu mensaje no fue enviado.";
-    return;
-  }
-  appendGrokMessage(message, "user");
-  grokMessage.value = "";
-  const pendingContent = appendGrokMessage("Esperando respuesta…", "assistant");
-  pendingContent.parentElement.dataset.pending = "true";
-  grokChatStatus.textContent = "Enviando solo el texto de este mensaje a xAI…";
-  grokSendButton.disabled = true;
-  try {
-    const response = await fetch("/api/grok/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, consent: true }),
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "xAI no pudo responder.");
-    pendingContent.textContent = data.answer;
-    pendingContent.parentElement.dataset.pending = "false";
-    grokChatStatus.textContent = `Respuesta recibida de ${data.model || "xAI"}.`;
-  } catch (error) {
-    pendingContent.textContent = error instanceof Error ? error.message : "No se pudo obtener una respuesta.";
-    pendingContent.parentElement.dataset.pending = "false";
-    grokChatStatus.textContent = "El envío no se completó. Revisá el estado del servidor antes de reintentar.";
-  } finally {
-    grokSendButton.disabled = !grokConfigured;
-  }
-});
-
-let grokCompositionEndedAt = 0;
-grokMessage.addEventListener("compositionend", () => {
-  grokCompositionEndedAt = performance.now();
-});
-grokMessage.addEventListener("keydown", (event) => {
-  if (event.key !== "Enter" || event.shiftKey) return;
-  event.preventDefault();
-  if (event.isComposing || event.keyCode === 229 || performance.now() - grokCompositionEndedAt < 50) return;
-  grokChatForm.requestSubmit();
-});
-checkGrokConfiguration();
 
 const assistantForm = document.querySelector("#assistant-form");
 const assistantInput = document.querySelector("#assistant-input");
@@ -1082,14 +835,8 @@ function formatAssistantMarkdown(text) {
 
 function getClaraAiHeaders() {
   const headers = { "Content-Type": "application/json" };
-  let key = (localStorage.getItem("iol_ai_api_key") || "").trim();
-  let prov = (localStorage.getItem("iol_ai_provider") || "").trim().toLowerCase();
-  if (key.toLowerCase().startsWith("xai-") || prov === "grok" || prov === "xai") {
-    localStorage.removeItem("iol_ai_api_key");
-    localStorage.removeItem("iol_ai_provider");
-    key = "";
-    prov = "";
-  }
+  const key = (localStorage.getItem("iol_ai_api_key") || "").trim();
+  const prov = (localStorage.getItem("iol_ai_provider") || "").trim();
   if (key) headers["X-AI-Api-Key"] = key;
   if (prov) headers["X-AI-Provider"] = prov;
   return headers;
@@ -1098,32 +845,22 @@ function getClaraAiHeaders() {
 function syncClaraAiKeyUi() {
   const stEl = document.querySelector("#clara-ai-status");
   const inp = document.querySelector("#clara-ai-key-input");
-  let key = (localStorage.getItem("iol_ai_api_key") || "").trim();
-  const prov = (localStorage.getItem("iol_ai_provider") || "").trim().toLowerCase();
-  if (key.toLowerCase().startsWith("xai-") || prov === "grok" || prov === "xai") {
-    localStorage.removeItem("iol_ai_api_key");
-    localStorage.removeItem("iol_ai_provider");
-    key = "";
-  }
+  const sel = document.querySelector("#clara-ai-provider");
+  const key = (localStorage.getItem("iol_ai_api_key") || "").trim();
+  const prov = (localStorage.getItem("iol_ai_provider") || "nvidia").trim();
+  if (sel) sel.value = prov;
   if (inp && key) inp.value = key;
-  if (stEl) stEl.textContent = key ? "NVIDIA NIM activo" : "Sin clave opcional";
+  if (stEl) stEl.textContent = key ? (prov === "grok" ? "xAI Grok activo" : "NVIDIA NIM activo") : "Sin key (clic para pegar)";
 }
 
 document.querySelector("#clara-ai-key-form")?.addEventListener("submit", (e) => {
   e.preventDefault();
+  const prov = document.querySelector("#clara-ai-provider")?.value || "nvidia";
   const key = (document.querySelector("#clara-ai-key-input")?.value || "").trim();
   if (!key) return;
-  if (key.toLowerCase().startsWith("xai-")) {
-    localStorage.removeItem("iol_ai_api_key");
-    localStorage.removeItem("iol_ai_provider");
-    const input = document.querySelector("#clara-ai-key-input");
-    if (input) input.value = "";
-    const status = document.querySelector("#clara-ai-status");
-    if (status) status.textContent = "xAI solo se configura en el servidor";
-    return;
-  }
+  const detectedProv = key.startsWith("xai-") ? "grok" : (key.startsWith("nvapi-") ? "nvidia" : prov);
   localStorage.setItem("iol_ai_api_key", key);
-  localStorage.setItem("iol_ai_provider", "nvidia");
+  localStorage.setItem("iol_ai_provider", detectedProv);
   syncClaraAiKeyUi();
   const det = document.querySelector("#clara-ai-key-details");
   if (det) det.open = false;
@@ -1151,7 +888,7 @@ assistantForm.addEventListener("submit", async (event) => {
   if (!message) return;
   appendChatMessage(message, "user");
   assistantInput.value = "";
-  const pendingEl = appendChatMessage("Analizando la información disponible en esta página...", "assistant");
+  const pendingEl = appendChatMessage("Analizando tus posiciones, QuantStats y dólar MEP/CCL en vivo...", "assistant");
 
   const holdings = (assets || [])
     .filter((a) => Number(a.value) > 0)
@@ -1412,10 +1149,7 @@ if (window.location.protocol.startsWith("http")) {
     .then((data) => { if (data && data.quote) renderLiveResearch(data.quote); })
     .catch(() => {});
 }
-const posBreadthInit = document.querySelector("#positive-breadth");
-if (posBreadthInit) {
-  posBreadthInit.textContent = `${assets.filter((asset) => (asset.returns?.["1A"] || 0) > 0).length} de ${assets.length}`;
-}
+document.querySelector("#positive-breadth").textContent = `${assets.filter((asset) => asset.returns["1A"] > 0).length} de ${assets.length}`;
 
 document.querySelectorAll(".period-button").forEach((button) => {
   button.addEventListener("click", () => {
@@ -1456,19 +1190,14 @@ document.querySelector("#export-csv").addEventListener("click", exportCsv);
 
 const CLARA_VIEWS = {
   resumen: {
-    title: "Cartera del mercado simulado",
-    subtitle: "Resumen patrimonial, evolución y distribución de la cuenta del mercado simulado IOL en ARS o USD CCL.",
-    blocks: ["overview", "analysis", "posiciones", "grok-chat"],
+    title: "Tu cartera, en contexto",
+    subtitle: "Resumen patrimonial, evolución y distribución por clase de activo en ARS o USD CCL.",
+    blocks: ["overview", "analysis", "posiciones"],
   },
   posiciones: {
     title: "Posiciones y tenencias",
-    subtitle: "Detalle completo de activos en cartera, exportación CSV y valuación cripto en vivo.",
-    blocks: ["overview", "posiciones", "grok-chat", "cripto"],
-  },
-  cripto: {
-    title: "Mis Criptomonedas",
-    subtitle: "Valuación en tiempo real en USD y ARS integrada a tu patrimonio total.",
-    blocks: ["overview", "cripto"],
+    subtitle: "Detalle completo de activos en cartera, con exportación a CSV.",
+    blocks: ["overview", "posiciones"],
   },
   noticias: {
     title: "Noticias de tu cartera",
@@ -1481,8 +1210,8 @@ const CLARA_VIEWS = {
     blocks: ["riesgo", "quantstats"],
   },
   operar: {
-    title: "Simulador de órdenes",
-    subtitle: "Previsualización teórica de impacto sin ejecución sobre la cuenta del mercado simulado.",
+    title: "Operar en IOL",
+    subtitle: "Simulación de impacto o envío de órdenes reales a tu cuenta de InvertirOnline.",
     blocks: ["operar"],
   },
   montecarlo: {
@@ -1512,8 +1241,6 @@ function getClaraBlocksMap() {
     overview: document.querySelector(".overview"),
     analysis: document.querySelector(".analysis-grid"),
     posiciones: document.querySelector("#posiciones"),
-    "grok-chat": document.querySelector("#grok-chat"),
-    cripto: document.querySelector("#cripto"),
     noticias: document.querySelector("#noticias"),
     riesgo: document.querySelector("#riesgo-wrap"),
     operar: document.querySelector("#operar"),
@@ -1606,26 +1333,47 @@ function updateNavigation() {
 render();
 updateNavigation();
 
-// --- SIMULATED MARKET IOL ACCOUNT & PORTFOLIO NEWS DIGEST ---
+// --- IOL ACCOUNT CONNECTION & PORTFOLIO NEWS DIGEST ---
+const iolLoginDialog = document.querySelector("#iol-login-dialog");
+const iolLoginForm = document.querySelector("#iol-login-form");
+const iolLoginError = document.querySelector("#iol-login-error");
+const btnOpenIolLogin = document.querySelector("#btn-open-iol-login");
 const iolBalancesBar = document.querySelector("#iol-balances-bar");
 const iolOrdersPanel = document.querySelector("#iol-orders-panel");
 const iolOrdersList = document.querySelector("#iol-orders-list");
-const btnRetrySimulated = document.querySelector("#btn-retry-simulated");
 
 let digestState = { data: null, filter: "all" };
 
+// Light-dismiss Safari fallback for <dialog closedby="any">
+if (iolLoginDialog && !("closedBy" in HTMLDialogElement.prototype)) {
+  iolLoginDialog.addEventListener("click", (event) => {
+    if (event.target !== iolLoginDialog) return;
+    const rect = iolLoginDialog.getBoundingClientRect();
+    const inside =
+      rect.top <= event.clientY &&
+      event.clientY <= rect.top + rect.height &&
+      rect.left <= event.clientX &&
+      event.clientX <= rect.left + rect.width;
+    if (!inside) iolLoginDialog.close();
+  });
+}
+
+function openIolLoginDialog() {
+  if (!iolLoginDialog) return;
+  iolLoginError.hidden = true;
+  iolLoginError.textContent = "";
+  iolLoginDialog.showModal();
+}
+
 function rebuildActiveAssets() {
-  assets = iolState.connected ? [...iolState.assets] : [];
+  assets = iolState.connected ? [...iolState.assets] : [...demoAssets];
   if (state.selectedId && !assets.some((a) => a.id === state.selectedId)) {
     state.selectedId = null;
   }
   populateTradeSymbolOptions();
   updateTradePrice();
   render();
-  const breadthEl = document.querySelector("#positive-breadth");
-  if (breadthEl) {
-    breadthEl.textContent = `${assets.filter((a) => (a.returns?.["1A"] || 0) > 0).length} de ${assets.length}`;
-  }
+  document.querySelector("#positive-breadth").textContent = `${assets.filter((a) => (a.returns["1A"] || 0) > 0).length} de ${assets.length}`;
 }
 
 function syncIolHeaderUi() {
@@ -1636,76 +1384,62 @@ function syncIolHeaderUi() {
   const noticeBanner = document.querySelector("#demo-notice-banner");
   const noticeText = document.querySelector("#demo-notice-text");
   const noticeTail = document.querySelector("#demo-notice-tail");
-  const accountLabel = document.querySelector("#iol-account-label");
 
-  if (accountLabel) accountLabel.textContent = "Mercado Simulado IOL · solo lectura";
+  const logoutBtn = document.querySelector("#btn-logout-iol");
+  const accountLabel = document.querySelector("#iol-account-label");
+  logoutBtn.hidden = iolState.readOnly;
+  accountLabel.textContent = iolState.readOnly ? "Cuenta HackaIOL · solo lectura" : "Cuenta IOL conectada";
+  tradeModeRealBtn.disabled = iolState.readOnly;
+  tradeModeRealBtn.title = iolState.readOnly ? "En la cuenta simulada las órdenes las ejecuta el bot del equipo" : "";
 
   if (iolState.connected) {
-    if (dot) dot.classList.add("is-live");
-    if (sLabel) sLabel.textContent = "Mercado Simulado IOL";
-    if (topNote) topNote.textContent = "API del mercado simulado activa (solo lectura)";
-    if (pill) {
-      pill.classList.add("is-live");
-      pill.innerHTML = '<span aria-hidden="true">●</span> MERCADO SIMULADO · EN VIVO';
+    dot.classList.add("is-live");
+    sLabel.textContent = `IOL: ${iolState.user || "Conectado"}`;
+    topNote.textContent = `Cuenta IOL activa (${iolState.user || ""})`;
+    btnOpenIolLogin.classList.add("is-connected");
+    btnOpenIolLogin.textContent = `● IOL (${iolState.user || "Conectado"})`;
+    pill.classList.add("is-live");
+    pill.innerHTML = '<span aria-hidden="true">●</span> CUENTA IOL EN VIVO';
+    noticeBanner.hidden = true;
+    iolBalancesBar.hidden = false;
+    iolOrdersPanel.hidden = false;
+    document.querySelector("#iol-user-label").textContent = iolState.user || "Cuenta IOL";
+    document.querySelector("#iol-avail-ars").textContent = formatCurrency(iolState.balances.disponible_ars || 0);
+    document.querySelector("#iol-avail-usd").textContent = `US$ ${(iolState.balances.disponible_usd || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    document.querySelector("#iol-ccl-ref").textContent = `$ ${Math.round(getEffectiveCcl()).toLocaleString("es-AR")}`;
+    if (iolState.readOnly) {
+      sLabel.textContent = "Cuenta simulada (HackaIOL)";
+      topNote.textContent = "Cuenta simulada IOL del equipo";
+      btnOpenIolLogin.classList.remove("is-connected");
+      btnOpenIolLogin.textContent = "Conectar mi IOL";
+      pill.innerHTML = '<span aria-hidden="true">●</span> CUENTA SIMULADA IOL · EN VIVO';
+      noticeBanner.hidden = false;
+      noticeText.innerHTML = '<strong>Cuenta simulada de IOL en vivo.</strong> El bot del equipo opera sobre ella y esta vista se actualiza sola. Para ver tu propia cartera, usá <strong>Conectar mi IOL</strong>.';
+      noticeTail.textContent = "Solo lectura";
+      if (tradeMode === "real") setTradeMode("sim");
     }
-    if (noticeBanner) noticeBanner.hidden = false;
-    if (noticeText) {
-      noticeText.innerHTML = '<strong>Mercado Simulado IOL en vivo.</strong> Esta vista muestra únicamente la cartera del mercado simulado (solo lectura) y se actualiza automáticamente.';
-    }
-    if (noticeTail) noticeTail.textContent = "Solo lectura";
-    if (btnRetrySimulated) btnRetrySimulated.hidden = true;
-    if (iolBalancesBar) iolBalancesBar.hidden = false;
-    if (iolOrdersPanel) iolOrdersPanel.hidden = false;
-    const userLabel = document.querySelector("#iol-user-label");
-    if (userLabel) userLabel.textContent = iolState.user || "Mercado Simulado IOL";
-    const availArs = document.querySelector("#iol-avail-ars");
-    if (availArs) availArs.textContent = formatCurrency(iolState.balances.disponible_ars || 0);
-    const availUsd = document.querySelector("#iol-avail-usd");
-    if (availUsd) availUsd.textContent = `US$ ${(iolState.balances.disponible_usd || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    const cclRef = document.querySelector("#iol-ccl-ref");
-    if (cclRef) cclRef.textContent = `$ ${Math.round(getEffectiveCcl()).toLocaleString("es-AR")}`;
-  } else if (iolState.loading) {
-    if (dot) dot.classList.remove("is-live");
-    if (sLabel) sLabel.textContent = "Cargando mercado simulado...";
-    if (topNote) topNote.textContent = "Consultando API del mercado simulado...";
-    if (pill) {
-      pill.classList.remove("is-live");
-      pill.innerHTML = '<span aria-hidden="true">●</span> MERCADO SIMULADO · CARGANDO';
-    }
-    if (noticeBanner) noticeBanner.hidden = false;
-    if (noticeText) {
-      noticeText.innerHTML = '<strong>Mercado Simulado IOL.</strong> Consultando posiciones y saldos desde la API del mercado simulado...';
-    }
-    if (noticeTail) noticeTail.textContent = "Solo lectura";
-    if (btnRetrySimulated) btnRetrySimulated.hidden = true;
-    if (iolBalancesBar) iolBalancesBar.hidden = true;
-    if (iolOrdersPanel) iolOrdersPanel.hidden = true;
   } else {
-    if (dot) dot.classList.remove("is-live");
-    if (sLabel) sLabel.textContent = "Mercado Simulado (sin respuesta)";
-    if (topNote) topNote.textContent = "Error al consultar la API del mercado simulado";
-    if (pill) {
-      pill.classList.remove("is-live");
-      pill.innerHTML = '<span aria-hidden="true">●</span> MERCADO SIMULADO · OFFLINE';
-    }
-    if (noticeBanner) noticeBanner.hidden = false;
-    if (noticeText) {
-      noticeText.innerHTML = `<strong>No se pudo leer la cartera del mercado simulado.</strong> ${escHtml(iolState.error || "Verificá la configuración del mercado simulado y reintentá.")}`;
-    }
-    if (noticeTail) noticeTail.textContent = "Solo lectura";
-    if (btnRetrySimulated) btnRetrySimulated.hidden = false;
-    if (iolBalancesBar) iolBalancesBar.hidden = true;
-    if (iolOrdersPanel) iolOrdersPanel.hidden = true;
+    dot.classList.remove("is-live");
+    sLabel.textContent = "Modo demostración";
+    topNote.textContent = "Sin cuenta IOL conectada";
+    btnOpenIolLogin.classList.remove("is-connected");
+    btnOpenIolLogin.textContent = "Conectar mi IOL";
+    pill.classList.remove("is-live");
+    pill.innerHTML = '<span aria-hidden="true">●</span> DEMO · DATOS SINTÉTICOS';
+    noticeBanner.hidden = false;
+    noticeText.innerHTML = '<strong>Escenario de demostración.</strong> Hacé clic en <strong>Conectar mi IOL</strong> arriba para sincronizar tus posiciones reales de InvertirOnline, ver saldo disponible y habilitar trading.';
+    noticeTail.textContent = "Modo simulación activo";
+    iolBalancesBar.hidden = true;
+    iolOrdersPanel.hidden = true;
+    if (tradeMode === "real") setTradeMode("sim");
   }
 }
 
 function applyIolPortfolioPayload(payload, { quiet = false } = {}) {
   if (!payload) return;
-  iolState.loading = false;
-  iolState.error = null;
   iolState.connected = Boolean(payload.status && payload.status.connected);
-  iolState.user = (payload.status && payload.status.user) || "Mercado Simulado IOL";
-  iolState.readOnly = true;
+  iolState.user = payload.status ? payload.status.user : null;
+  iolState.readOnly = Boolean(payload.status && payload.status.read_only);
   iolState.ccl = payload.ccl || iolState.ccl;
   iolState.assets = Array.isArray(payload.assets) ? payload.assets : [];
   iolState.balances = payload.balances || { disponible_ars: 0, disponible_usd: 0, cuentas: [] };
@@ -1723,37 +1457,22 @@ function applyIolPortfolioPayload(payload, { quiet = false } = {}) {
   loadPortfolioNewsDigest();
 }
 
-async function refreshIolPortfolio(options = {}) {
+async function refreshIolPortfolio(options) {
   if (!window.location.protocol.startsWith("http")) return;
-  const quiet = Boolean(options && options.quiet);
-  if (!quiet && !iolState.connected) {
-    iolState.loading = true;
-    iolState.error = null;
-    syncIolHeaderUi();
-  }
   try {
     const res = await fetch("/api/iol/portfolio");
-    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      iolState.loading = false;
-      if (!quiet || !iolState.connected) {
+      if (res.status === 401) {
         iolState.connected = false;
-        iolState.error = data.error || `Error HTTP ${res.status} al consultar el mercado simulado.`;
+        iolState.readOnly = false;
         syncIolHeaderUi();
         rebuildActiveAssets();
       }
       return;
     }
+    const data = await res.json();
     applyIolPortfolioPayload(data, options);
-  } catch {
-    iolState.loading = false;
-    if (!quiet || !iolState.connected) {
-      iolState.connected = false;
-      iolState.error = "No se pudo conectar con el servidor del mercado simulado.";
-      syncIolHeaderUi();
-      rebuildActiveAssets();
-    }
-  }
+  } catch {}
 }
 
 async function loadIolOperations() {
@@ -1919,21 +1638,98 @@ async function loadPortfolioNewsDigest() {
   }
 }
 
-// Event bindings for Simulated Market Refresh, Orders & Digest
-document.querySelector("#btn-refresh-iol")?.addEventListener("click", () => {
+// Event bindings for IOL Login (MCP OAuth + Classic REST), Logout, Orders & Digest
+const btnConnectIolMcp = document.querySelector("#btn-connect-iol-mcp");
+if (btnConnectIolMcp) {
+  btnConnectIolMcp.addEventListener("click", async () => {
+    iolLoginError.hidden = true;
+    btnConnectIolMcp.disabled = true;
+    btnConnectIolMcp.textContent = "Preparando autorización oficial de IOL...";
+    try {
+      const res = await fetch("/api/iol/mcp/start");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.authorize_url) {
+        iolLoginError.textContent = data.error || "No se pudo iniciar la autorización OAuth con IOL MCP.";
+        iolLoginError.hidden = false;
+        btnConnectIolMcp.disabled = false;
+        btnConnectIolMcp.textContent = "Conectar con MCP de IOL (OAuth + 2FA) →";
+        return;
+      }
+      window.location.href = data.authorize_url;
+    } catch {
+      iolLoginError.textContent = "No se pudo conectar con el servidor local (¿está corriendo terminal_server.py?).";
+      iolLoginError.hidden = false;
+      btnConnectIolMcp.disabled = false;
+      btnConnectIolMcp.textContent = "Conectar con MCP de IOL (OAuth + 2FA) →";
+    }
+  });
+}
+
+btnOpenIolLogin.addEventListener("click", () => {
+  if (iolState.connected && !iolState.readOnly) {
+    iolBalancesBar.scrollIntoView({ behavior: "smooth", block: "center" });
+  } else {
+    openIolLoginDialog();
+  }
+});
+
+iolLoginForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submitBtn = document.querySelector("#iol-login-submit");
+  const username = document.querySelector("#iol-username").value.trim();
+  const password = document.querySelector("#iol-password").value;
+  iolLoginError.hidden = true;
+  submitBtn.disabled = true;
+  submitBtn.textContent = "Conectando con IOL...";
+  try {
+    const res = await fetch("/api/iol/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      iolLoginError.textContent = data.error || "Error al iniciar sesión en IOL.";
+      iolLoginError.hidden = false;
+      return;
+    }
+    document.querySelector("#iol-password").value = "";
+    iolLoginDialog.close();
+    applyIolPortfolioPayload(data.portfolio);
+    setTradeMode("real");
+    loadIolOperations();
+  } catch {
+    iolLoginError.textContent = "No se pudo conectar con el servidor local (¿está corriendo terminal_server.py?).";
+    iolLoginError.hidden = false;
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = "Conectar y sincronizar cartera";
+  }
+});
+
+document.querySelector("#btn-refresh-iol").addEventListener("click", () => {
   refreshIolPortfolio();
   loadIolOperations();
 });
 
-btnRetrySimulated?.addEventListener("click", async () => {
-  await refreshIolPortfolio();
-  if (iolState.connected) {
-    await loadIolOperations();
-    loadQuantStatsTearSheet();
-  }
+document.querySelector("#btn-logout-iol").addEventListener("click", async () => {
+  try { await fetch("/api/iol/logout", { method: "POST" }); } catch {}
+  // Reloading boots back into the shared simulated account (or the offline demo).
+  window.location.reload();
 });
 
-document.querySelector("#btn-refresh-orders")?.addEventListener("click", loadIolOperations);
+document.querySelector("#btn-refresh-orders").addEventListener("click", loadIolOperations);
+iolOrdersList.addEventListener("click", async (event) => {
+  const btn = event.target.closest("[data-cancel-op]");
+  if (!btn) return;
+  const num = btn.dataset.cancelOp;
+  btn.disabled = true;
+  btn.textContent = "Cancelando...";
+  try {
+    const res = await fetch(`/api/iol/operations/${encodeURIComponent(num)}`, { method: "DELETE" });
+    if (res.ok) await Promise.all([loadIolOperations(), refreshIolPortfolio()]);
+  } catch {}
+});
 
 document.querySelector("#btn-refresh-digest").addEventListener("click", loadPortfolioNewsDigest);
 document.querySelector("#digest-filters").addEventListener("click", (event) => {
@@ -2183,35 +1979,49 @@ document.querySelector("#qs-period")?.addEventListener("change", loadQuantStatsT
 
 const SIMULATED_REFRESH_MS = 30000;
 
-// Keeps the simulated market portfolio current without reloading.
+// Keeps the shared account current so the bot's orders show up without reloading.
 function startSimulatedAccountPolling() {
   window.setInterval(async () => {
-    if (document.hidden) return;
+    const ownAccount = iolState.connected && !iolState.readOnly;
+    if (document.hidden || ownAccount) return;
     await refreshIolPortfolio({ quiet: true });
-    if (iolState.connected) await loadIolOperations();
+    await loadIolOperations();
   }, SIMULATED_REFRESH_MS);
 }
 
-// Boot sequence: exclusively load the simulated market API portfolio, then news and analytics
+// Boot sequence: render the portfolio, check for an active IOL session, then load news and analytics
 (async function bootLiveClara() {
   if (!window.location.protocol.startsWith("http")) {
-    iolState.loading = false;
-    iolState.error = "Abrí la aplicación desde el servidor web para consultar la API del mercado simulado.";
-    syncIolHeaderUi();
     rebuildActiveAssets();
     return;
   }
   loadLiveMarketIndicators();
-  syncIolHeaderUi();
   rebuildActiveAssets();
-  startSimulatedAccountPolling();
-
-  await refreshIolPortfolio();
-  if (iolState.connected) {
-    await loadIolOperations();
-    loadQuantStatsTearSheet();
-    return;
+  const urlParams = new URLSearchParams(window.location.search);
+  const mcpErr = urlParams.get("iol_mcp_error");
+  const mcpJustConnected = urlParams.get("iol_mcp") === "connected";
+  if (mcpErr || mcpJustConnected) {
+    window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
   }
+  if (mcpErr) {
+    openIolLoginDialog();
+    iolLoginError.textContent = `IOL MCP: ${mcpErr}`;
+    iolLoginError.hidden = false;
+  }
+  try {
+    const stRes = await fetch("/api/iol/status");
+    if (stRes.ok) {
+      const st = await stRes.json();
+      if (st.mode === "demo") startSimulatedAccountPolling();
+      if (st.connected) {
+        await refreshIolPortfolio();
+        await loadIolOperations();
+        loadQuantStatsTearSheet();
+        if (mcpJustConnected) setTradeMode("real");
+        if (iolState.connected) return;
+      }
+    }
+  } catch {}
   syncIolHeaderUi();
   loadPortfolioNewsDigest();
   loadQuantStatsTearSheet();

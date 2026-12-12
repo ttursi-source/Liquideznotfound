@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import math
-import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
@@ -369,71 +367,6 @@ class IOLSessionClient:
             }
         except Exception:
             return None
-
-    async def get_historical_prices(
-        self,
-        mercado: str,
-        simbolo: str,
-        fecha_desde: str,
-        fecha_hasta: str,
-    ) -> List[Dict[str, Any]]:
-        """Fetch adjusted daily closes from IOL's historical-quote endpoint."""
-        if not self.is_connected:
-            raise PermissionError("Cuenta IOL no conectada.")
-
-        symbol = (simbolo or "").strip().upper()
-        if not re.fullmatch(r"[A-Z0-9._-]{1,24}", symbol):
-            raise ValueError("Símbolo IOL inválido.")
-        market_code = {
-            "bcba": "bCBA",
-            "bue": "bCBA",
-            "nyse": "nYSE",
-        }.get((mercado or "").strip().lower())
-        if not market_code:
-            raise ValueError(f"No se reconoce el mercado IOL de {symbol}.")
-        try:
-            start = datetime.strptime(fecha_desde, "%Y-%m-%d").date()
-            end = datetime.strptime(fecha_hasta, "%Y-%m-%d").date()
-        except ValueError as exc:
-            raise ValueError("El período histórico de IOL no es válido.") from exc
-        if end < start:
-            raise ValueError("La fecha final debe ser posterior a la inicial.")
-
-        path = (
-            f"/api/{market_code}/Titulos/{symbol}/Cotizacion/seriehistorica/"
-            f"{start.isoformat()}/{end.isoformat()}/ajustada"
-        )
-        response = await self._request("GET", path)
-        if response.status_code != 200:
-            raise RuntimeError(f"IOL no devolvió el historial de {symbol} (HTTP {response.status_code}).")
-        try:
-            payload = response.json()
-        except ValueError as exc:
-            raise RuntimeError(f"IOL devolvió un historial inválido para {symbol}.") from exc
-        if isinstance(payload, dict):
-            payload = payload.get("serie") or payload.get("data") or payload.get("cotizaciones")
-        if not isinstance(payload, list):
-            raise RuntimeError(f"IOL no devolvió una serie histórica para {symbol}.")
-
-        points: List[Dict[str, Any]] = []
-        for item in payload:
-            if not isinstance(item, dict):
-                continue
-            day_value = item.get("fecha") or item.get("fechaHora") or item.get("date")
-            close_value = item.get("cierre")
-            if close_value is None:
-                close_value = item.get("close")
-            if close_value is None:
-                close_value = item.get("ultimoPrecio")
-            try:
-                close = float(close_value)
-                day = str(day_value or "")[:10]
-                datetime.strptime(day, "%Y-%m-%d")
-            except (TypeError, ValueError):
-                continue
-            if close > 0 and math.isfinite(close):
-                points.append({"date": day, "close": close})
-        return points
 
     async def place_order(
         self,

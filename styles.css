@@ -609,26 +609,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .percentile-result span { color: var(--slate-600); font-size: 9px; }
 .percentile-result strong { overflow-wrap: anywhere; color: var(--slate-950); font-size: 12px; font-variant-numeric: tabular-nums; }
 .mc-disclaimer, .indicator-disclaimer, .research-disclaimer { margin-block-start: 12px; color: var(--slate-600); font-size: 9px; line-height: 1.5; }
-.mc-mode-controls { display: flex; flex-wrap: wrap; gap: 6px; }
-.mc-mode-button {
-  min-block-size: 38px;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--paper);
-  color: var(--slate-800);
-  cursor: pointer;
-  font-size: 10px;
-  font-weight: 650;
-}
-.mc-mode-button:hover { background: var(--slate-50); }
-.mc-mode-button.is-active { border-color: var(--cobalt); background: var(--cobalt-soft); color: var(--cobalt-dark); }
-.mc-synthetic-field[hidden], .mc-live-note[hidden], .mc-live-details[hidden] { display: none; }
-.mc-live-note { color: var(--slate-600); font-size: 10px; line-height: 1.5; }
-.mc-live-status:not(:empty) { margin-block-start: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 5px; background: var(--slate-50); color: var(--slate-700); font-size: 10px; }
-.mc-live-details { margin-block-start: 12px; padding-block-start: 10px; border-block-start: 1px solid var(--border); color: var(--slate-600); font-size: 9px; line-height: 1.55; }
-.mc-live-details ul { display: grid; gap: 4px; margin: 7px 0 0; padding-inline-start: 17px; }
-.mc-live-details li::marker { color: var(--cobalt); }
 
 .assistant-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(225px, .75fr); gap: 14px; align-items: start; }
 .assistant-panel { min-inline-size: 0; }
@@ -651,40 +631,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .assistant-context ul { display: grid; gap: 8px; margin: 13px 0 0; padding-inline-start: 17px; color: #435166; font-size: 10px; }
 .assistant-context li::marker { color: var(--cobalt); }
 .assistant-context .context-limit { margin-block-start: 13px; padding-block-start: 11px; border-block-start: 1px solid #e9edf2; color: #435166; font-weight: 620; }
-.grok-chat-panel { display: grid; gap: 12px; padding: 18px 19px; }
-.grok-privacy-note { padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--slate-50); color: var(--slate-700); font-size: 12px; line-height: 1.55; }
-.grok-chat-log { max-block-size: 240px; margin-block-start: 0; }
-#grok-chat-form { display: grid; gap: 8px; }
-#grok-chat-form > label:first-child { color: var(--slate-700); font-size: 12px; font-weight: 650; }
-#grok-message {
-  inline-size: 100%;
-  min-block-size: 88px;
-  padding: 9px 10px;
-  border: 1px solid var(--slate-600);
-  border-radius: 5px;
-  background: var(--paper);
-  color: var(--slate-950);
-  font: inherit;
-  font-size: max(1rem, 1em);
-  resize: vertical;
-}
-.grok-consent { display: flex; align-items: start; gap: 9px; color: var(--slate-700); font-size: 12px; line-height: 1.5; cursor: pointer; }
-.grok-consent input { flex: 0 0 auto; inline-size: 17px; block-size: 17px; margin: 1px 0 0; accent-color: var(--cobalt); }
-.grok-form-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.grok-form-actions .primary-button { min-block-size: 42px; }
-.grok-form-actions .field-help { font-size: 11px; }
-.grok-form-actions .primary-button:disabled { border-color: var(--slate-300); background: var(--slate-300); color: var(--slate-700); cursor: not-allowed; }
-.grok-chat-status { min-block-size: 1.5em; color: var(--slate-600); font-size: 11px; }
-.grok-chat-status:empty { display: none; }
-.chat-message[data-pending="true"] p { color: var(--slate-500); }
-.mc-mode-controls .mc-mode-button { white-space: nowrap; }
-
-@media (pointer: coarse) {
-  .mc-mode-button { min-block-size: 48px; }
-  .grok-consent { min-block-size: 40px; align-items: center; }
-  .grok-consent input { inline-size: 20px; block-size: 20px; }
-  .grok-form-actions .primary-button { min-block-size: 48px; }
-}
 
 .indicator-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 14px; align-items: stretch; }
 .sentiment-panel .panel-heading { align-items: center; }

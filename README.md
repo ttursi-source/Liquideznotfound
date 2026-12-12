@@ -57,15 +57,3 @@ python -m http.server 4173 --bind 127.0.0.1
 ```
 
 Abrí <http://127.0.0.1:4173>.
-
-## Integraciones opcionales de cartera
-
-La Estación Clara mantiene su cartera sintética para la demo y ofrece un modo Monte Carlo separado que lee el snapshot y el historial de una cuenta IOL conectada. El modo IOL no usa datos sintéticos como fallback; el prototipo necesita historial suficiente y muestra un error si no está disponible. La historia agregada del MCP puede incluir flujos de dinero, por lo que se presenta como referencia y no como pronóstico.
-
-El chat Grok aparece debajo de **Posiciones** en Resumen. Requiere consentimiento explícito para cada envío y solo transmite el mensaje escrito; no adjunta posiciones, saldos, órdenes ni historial. Si no está configurado, la interfaz explica que el servidor necesita `XAI_API_KEY`. Definí esa variable únicamente en el entorno del backend o en la configuración de variables de entorno server-side de la plataforma de despliegue. No la agregues a `app.js`, almacenamiento del navegador ni archivos versionados.
-
-Pruebas enfocadas de simulación, integración IOL y privacidad:
-
-```powershell
-& "antigravity IDE\.venv\Scripts\python.exe" -m pytest "antigravity IDE\iol_terminal\test_finance_features.py"
-```

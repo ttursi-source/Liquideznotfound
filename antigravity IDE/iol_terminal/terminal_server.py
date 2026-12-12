@@ -3,11 +3,10 @@ import math
 import re
 import sys
 import xml.etree.ElementTree as ET
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-from urllib.parse import parse_qs
 
 import httpx
 import numpy as np
@@ -16,7 +15,7 @@ from curl_cffi.requests import AsyncSession
 from fastapi import FastAPI, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel
 
 try:
     import scipy.optimize as sco
@@ -39,7 +38,6 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 import ta_compat as ta
-from portfolio_monte_carlo import PortfolioSimulationError, simulate_portfolio as simulate_iol_portfolio
 from investing_catalog import (
     get_alternate_yahoo_symbols,
     get_catalog_summary,
@@ -1648,16 +1646,6 @@ async def light_station_favicon():
     return FileResponse(ROOT_DIR / "favicon.svg", media_type="image/svg+xml")
 
 
-@app.get("/favicon-32.png")
-async def light_station_favicon_32():
-    return FileResponse(ROOT_DIR / "favicon-32.png", media_type="image/png")
-
-
-@app.get("/favicon-128.png")
-async def light_station_favicon_128():
-    return FileResponse(ROOT_DIR / "favicon-128.png", media_type="image/png")
-
-
 @app.get("/terminal-static/terminal.css")
 async def terminal_static_css():
     return FileResponse(BASE_DIR / "static" / "terminal.css", media_type="text/css", headers={"Cache-Control": "no-store"})
@@ -1667,15 +1655,6 @@ async def terminal_static_css():
 async def terminal_static_js():
     return FileResponse(
         BASE_DIR / "static" / "terminal.js",
-        media_type="application/javascript",
-        headers={"Cache-Control": "no-store"},
-    )
-
-
-@app.get("/terminal-static/ticker-marquee.js")
-async def terminal_static_ticker_marquee():
-    return FileResponse(
-        BASE_DIR / "static" / "ticker-marquee.js",
         media_type="application/javascript",
         headers={"Cache-Control": "no-store"},
     )
@@ -1741,23 +1720,11 @@ async def get_investing_page_quotes(symbols: str = Query(default="", max_length=
     raw_list = [s.strip().upper() for s in symbols.split(",") if s.strip()]
     deduped = list(dict.fromkeys(raw_list))[:50]
     if not deduped:
-        return JSONResponse(
-            {
-                "quotes": {},
-                "source": "Yahoo Finance",
-                "queried_at": datetime.now().astimezone().isoformat(timespec="seconds"),
-            }
-        )
+        return JSONResponse({"quotes": {}})
     dolar = await fetch_dolar_rates()
     ccl = float(dolar.get("ccl") or 1200.0)
     quotes = await _fetch_batch_quotes(deduped, ccl)
-    return JSONResponse(
-        {
-            "quotes": quotes,
-            "source": "Yahoo Finance",
-            "queried_at": datetime.now().astimezone().isoformat(timespec="seconds"),
-        }
-    )
+    return JSONResponse({"quotes": quotes})
 
 
 @app.get("/api/iol/suggestions")
@@ -1909,62 +1876,61 @@ def _public_base_url(request: Request) -> str:
 
 
 def _get_request_iol_clients(request: Request) -> tuple:
-    """Portfolio visualization is strictly locked to the shared simulated IOL market account.
+    """Hydrate request-scoped IOL clients from this browser's encrypted HttpOnly cookie.
 
-    Personal user sessions are never hydrated from browser cookies.
+    Visitors without their own session get the shared, read-only simulated account.
     """
-    mcp_cli = IOLMCPClient()
-    if demo_account.is_configured():
+    sess_data = read_encrypted_cookie(request, SESSION_COOKIE_NAME)
+    mcp_cli = IOLMCPClient.from_session(sess_data)
+    rest_cli = IOLSessionClient.from_session(sess_data)
+    if not mcp_cli.is_connected and not rest_cli.is_connected and demo_account.is_configured():
         return mcp_cli, demo_account.SHARED
-    return mcp_cli, IOLSessionClient()
+    return mcp_cli, rest_cli
 
 
 def _read_only_response() -> JSONResponse:
     return JSONResponse(
-        {"error": "La cuenta del mercado simulado es de solo lectura. No se permite enviar ni cancelar órdenes."},
+        {"error": "La cuenta simulada es de solo lectura. Las órdenes las ejecuta el bot del equipo."},
         status_code=403,
     )
-
-
-def _personal_login_disabled_response(request: Request) -> JSONResponse:
-    resp = JSONResponse(
-        {
-            "error": "La conexión de cuentas personales está deshabilitada. Esta estación muestra únicamente la cartera del mercado simulado."
-        },
-        status_code=403,
-    )
-    clear_cookie(resp, request, SESSION_COOKIE_NAME)
-    clear_cookie(resp, request, OAUTH_STATE_COOKIE_NAME)
-    return resp
 
 
 def _sync_iol_cookie(response: JSONResponse, request: Request, mcp_cli: IOLMCPClient, rest_cli: IOLSessionClient) -> JSONResponse:
-    # Never issue or persist personal IOL session cookies when locked to the simulated market account.
+    if demo_account.is_shared(rest_cli):
+        # Never hand the team's tokens to a visitor.
+        return response
+    exported = mcp_cli.export_session() or rest_cli.export_session()
+    if exported:
+        set_encrypted_cookie(response, request, SESSION_COOKIE_NAME, exported)
+    else:
+        clear_cookie(response, request, SESSION_COOKIE_NAME)
     return response
 
 
 @app.get("/api/iol/status")
 async def get_iol_status(request: Request):
     mcp_cli, rest_cli = _get_request_iol_clients(request)
-    if demo_account.is_shared(rest_cli):
-        return JSONResponse(demo_account.status_dict())
     if mcp_cli.is_connected:
         return JSONResponse(mcp_cli.status_dict())
-    return JSONResponse(
-        {
-            "connected": False,
-            "mode": "demo",
-            "read_only": True,
-            "user": demo_account.DISPLAY_USER,
-            "connected_at": None,
-            "configured": demo_account.is_configured(),
-        }
-    )
+    if demo_account.is_shared(rest_cli):
+        return JSONResponse(demo_account.status_dict())
+    st = rest_cli.status_dict()
+    st["mode"] = "rest" if st["connected"] else None
+    return JSONResponse(st)
 
 
 @app.get("/api/iol/mcp/start")
 async def start_iol_mcp_oauth(request: Request):
-    return _personal_login_disabled_response(request)
+    try:
+        base = _public_base_url(request)
+        redirect_uri = f"{base}/api/iol/mcp/callback"
+        mcp_cli = IOLMCPClient()
+        flow = await mcp_cli.start_oauth_flow_stateless(redirect_uri)
+        resp = JSONResponse({"authorize_url": flow["authorize_url"], "state": flow["state"]})
+        set_encrypted_cookie(resp, request, OAUTH_STATE_COOKIE_NAME, flow["cookie_payload"], max_age=900)
+        return resp
+    except Exception as exc:
+        return JSONResponse({"error": f"No se pudo iniciar OAuth con IOL MCP: {exc}"}, status_code=502)
 
 
 @app.get("/api/iol/mcp/callback")
@@ -1975,25 +1941,69 @@ async def iol_mcp_oauth_callback(
     error: Optional[str] = Query(default=None),
     error_description: Optional[str] = Query(default=None),
 ):
-    resp = RedirectResponse(url="/clara", status_code=302)
-    clear_cookie(resp, request, SESSION_COOKIE_NAME)
-    clear_cookie(resp, request, OAUTH_STATE_COOKIE_NAME)
-    return resp
+    from urllib.parse import quote
+
+    if error:
+        msg = error_description or error
+        resp = RedirectResponse(url=f"/clara?iol_mcp_error={quote(msg)}", status_code=302)
+        clear_cookie(resp, request, OAUTH_STATE_COOKIE_NAME)
+        return resp
+    if not code or not state:
+        resp = RedirectResponse(url="/clara?iol_mcp_error=Faltan+parametros+OAuth", status_code=302)
+        clear_cookie(resp, request, OAUTH_STATE_COOKIE_NAME)
+        return resp
+    try:
+        oauth_cookie = read_encrypted_cookie(request, OAUTH_STATE_COOKIE_NAME, max_age=900)
+        mcp_cli = IOLMCPClient()
+        await mcp_cli.complete_oauth_callback_stateless(code, state, oauth_cookie)
+        resp = RedirectResponse(url="/clara?iol_mcp=connected", status_code=302)
+        clear_cookie(resp, request, OAUTH_STATE_COOKIE_NAME)
+        exported = mcp_cli.export_session()
+        if exported:
+            set_encrypted_cookie(resp, request, SESSION_COOKIE_NAME, exported)
+        return resp
+    except Exception as exc:
+        resp = RedirectResponse(url=f"/clara?iol_mcp_error={quote(str(exc))}", status_code=302)
+        clear_cookie(resp, request, OAUTH_STATE_COOKIE_NAME)
+        return resp
 
 
 @app.get("/api/iol/mcp/tools")
 async def get_iol_mcp_tools(request: Request):
-    return JSONResponse({"connected": False, "tools": [], "mode": "demo", "read_only": True})
+    mcp_cli, _ = _get_request_iol_clients(request)
+    if not mcp_cli.is_connected:
+        return JSONResponse({"connected": False, "tools": []})
+    try:
+        tools = await mcp_cli.initialize_session()
+        return JSONResponse({"connected": True, "tools": tools})
+    except Exception as exc:
+        return JSONResponse({"connected": False, "error": str(exc), "tools": []}, status_code=401)
 
 
 @app.post("/api/iol/login")
 async def login_iol(req: IOLLoginRequest, request: Request):
-    return _personal_login_disabled_response(request)
+    rest_cli = IOLSessionClient()
+    try:
+        status = await rest_cli.login(req.username, req.password)
+        dolar = await fetch_dolar_rates()
+        ccl = float(dolar.get("ccl") or 1200.0)
+        portfolio = await rest_cli.get_portfolio_and_balances(ccl)
+        resp = JSONResponse({"ok": True, "status": status, "portfolio": portfolio})
+        exported = rest_cli.export_session()
+        if exported:
+            set_encrypted_cookie(resp, request, SESSION_COOKIE_NAME, exported)
+        return resp
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except RuntimeError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=401)
+    except Exception as exc:
+        return JSONResponse({"error": f"Error conectando con IOL: {exc}"}, status_code=502)
 
 
 @app.post("/api/iol/logout")
 async def logout_iol(request: Request):
-    resp = JSONResponse({"ok": True, "status": demo_account.status_dict() if demo_account.is_configured() else {"connected": False, "mode": "demo", "read_only": True, "user": demo_account.DISPLAY_USER, "connected_at": None}})
+    resp = JSONResponse({"ok": True, "status": {"connected": False, "mode": None, "user": None, "connected_at": None}})
     clear_cookie(resp, request, SESSION_COOKIE_NAME)
     clear_cookie(resp, request, OAUTH_STATE_COOKIE_NAME)
     return resp
@@ -2078,7 +2088,39 @@ async def get_iol_symbol_quote(
 
 @app.post("/api/iol/order")
 async def execute_iol_order(req: IOLOrderRequest, request: Request):
-    return _read_only_response()
+    mcp_cli, rest_cli = _get_request_iol_clients(request)
+    if demo_account.is_shared(rest_cli):
+        return _read_only_response()
+    if not mcp_cli.is_connected and not rest_cli.is_connected:
+        return JSONResponse({"error": "Conectá tu cuenta IOL antes de enviar una orden real."}, status_code=401)
+    if not req.confirmed:
+        return JSONResponse(
+            {"error": "Debés confirmar explícitamente el envío de la orden real."},
+            status_code=400,
+        )
+    try:
+        client_impl = mcp_cli if mcp_cli.is_connected else rest_cli
+        result = await client_impl.place_order(
+            side=req.side,
+            mercado=req.mercado,
+            simbolo=req.simbolo,
+            cantidad=req.cantidad,
+            precio=req.precio,
+            plazo=req.plazo,
+            tipo_orden=req.tipo_orden,
+        )
+        resp = JSONResponse(result)
+        return _sync_iol_cookie(resp, request, mcp_cli, rest_cli)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except PermissionError as exc:
+        resp = JSONResponse({"error": str(exc)}, status_code=401)
+        clear_cookie(resp, request, SESSION_COOKIE_NAME)
+        return resp
+    except RuntimeError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except Exception as exc:
+        return JSONResponse({"error": f"Error enviando orden a IOL: {exc}"}, status_code=502)
 
 
 @app.get("/api/iol/operations")
@@ -2100,7 +2142,17 @@ async def list_iol_operations(request: Request):
 
 @app.delete("/api/iol/operations/{numero}")
 async def cancel_iol_operation(numero: int, request: Request):
-    return _read_only_response()
+    mcp_cli, rest_cli = _get_request_iol_clients(request)
+    if demo_account.is_shared(rest_cli):
+        return _read_only_response()
+    if not mcp_cli.is_connected and not rest_cli.is_connected:
+        return JSONResponse({"error": "Cuenta IOL no conectada."}, status_code=401)
+    try:
+        client_impl = mcp_cli if mcp_cli.is_connected else rest_cli
+        res = await client_impl.cancel_operation(numero)
+        return JSONResponse(res)
+    except Exception as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
 
 
 @app.get("/api/crypto/quotes")
@@ -2394,8 +2446,7 @@ async def _fetch_batch_quotes(symbols: List[str], ccl: float) -> Dict[str, Dict[
                 if not sym or price is None or price <= 0:
                     continue
                 currency = str(item.get("currency") or "USD").upper()
-                daily_change_pct = _safe_finite(item.get("regularMarketChangePercent"))
-                chg_1d = daily_change_pct if daily_change_pct is not None else 0.0
+                chg_1d = _safe_finite(item.get("regularMarketChangePercent"), 0.0) or 0.0
                 chg_50d_raw = _safe_finite(item.get("fiftyDayAverageChangePercent"))
                 chg_50d = round(chg_50d_raw * 100.0, 2) if chg_50d_raw is not None else 0.0
                 chg_1y = _safe_finite(item.get("fiftyTwoWeekChangePercent"))
@@ -2414,8 +2465,6 @@ async def _fetch_batch_quotes(symbols: List[str], ccl: float) -> Dict[str, Dict[
                     "price": round(price, 2),
                     "currency": currency,
                     "change_1d": round(chg_1d, 2),
-                    "daily_change_available": daily_change_pct is not None,
-                    "market_time": _safe_finite(item.get("regularMarketTime")),
                     "change_50d": round(chg_50d, 2),
                     "change_1y": round(chg_1y, 2),
                     "market_cap_usd": round(float(mcap_usd), 0),
@@ -3978,28 +4027,22 @@ async def api_dexter_research(req: DexterResearchRequest, request: Request):
 async def api_portfolio_quantstats(request: Request, req: QuantStatsRequest):
     holdings_list = [h.model_dump() for h in req.holdings if h.value > 0]
     if not holdings_list:
-        # Try extracting directly from simulated/active IOL session
+        # Try extracting directly from active IOL session if connected
         mcp_cli, rest_cli = _get_request_iol_clients(request)
-        shared = demo_account.is_shared(rest_cli)
-        if shared or mcp_cli.is_connected or rest_cli.is_connected:
+        if mcp_cli.is_connected or rest_cli.is_connected:
             try:
                 dolar = await fetch_dolar_rates()
                 ccl = float(dolar.get("ccl") or 1200.0)
-                if shared:
-                    port = await demo_account.get_portfolio(ccl)
-                elif mcp_cli.is_connected:
-                    port = await mcp_cli.get_portfolio_and_balances(ccl)
-                else:
-                    port = await rest_cli.get_portfolio_and_balances(ccl)
-                for p in port.get("assets") or port.get("activos") or []:
-                    val = float(p.get("value") or p.get("valorizado_ars") or p.get("valorizado") or 0.0)
+                port = await (mcp_cli.get_portfolio_and_balances(ccl) if mcp_cli.is_connected else rest_cli.get_portfolio_and_balances(ccl))
+                for p in port.get("activos") or []:
+                    val = float(p.get("valorizado_ars") or p.get("valorizado") or 0.0)
                     if val > 0:
                         holdings_list.append(
                             {
-                                "symbol": str(p.get("name") or p.get("simbolo") or ""),
+                                "symbol": str(p.get("simbolo") or ""),
                                 "value": val,
-                                "asset_class": str(p.get("category") or p.get("clase") or p.get("tipo") or "Acciones"),
-                                "currency": str(p.get("currency") or p.get("moneda") or "ARS"),
+                                "asset_class": str(p.get("clase") or p.get("tipo") or "Acciones"),
+                                "currency": str(p.get("moneda") or "ARS"),
                             }
                         )
             except Exception:
@@ -4027,209 +4070,6 @@ class PortfolioAssistantRequest(BaseModel):
     holdings: List[QuantStatsHolding] = []
     balances: Optional[Dict[str, Any]] = None
     is_live_iol: bool = False
-
-
-class PortfolioMonteCarloRequest(BaseModel):
-    horizon_months: int = Field(default=12, ge=1, le=60)
-    scenarios: int = Field(default=500, ge=100, le=1500)
-
-    class Config:
-        extra = "forbid"
-
-
-class GrokChatRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=2000)
-    consent: bool = False
-
-    class Config:
-        extra = "forbid"
-
-
-@app.post("/api/portfolio/monte-carlo/current")
-async def api_portfolio_monte_carlo_current(req: PortfolioMonteCarloRequest, request: Request):
-    mcp_cli, rest_cli = _get_request_iol_clients(request)
-    shared = demo_account.is_shared(rest_cli)
-    if not shared and not mcp_cli.is_connected and not rest_cli.is_connected:
-        return JSONResponse({"error": "Conectá tu cuenta IOL para simular la cartera actual."}, status_code=401)
-
-    snapshot_at = datetime.now(timezone.utc).isoformat()
-    try:
-        dolar = await fetch_dolar_rates()
-        ccl = float((dolar or {}).get("ccl") or 0)
-        if shared or mcp_cli.is_connected:
-            portfolio = await (demo_account.get_portfolio(ccl) if shared else mcp_cli.get_portfolio_and_balances(ccl))
-            balances = portfolio.get("balances") or {}
-            snapshot_ccl = float(portfolio.get("ccl") or ccl)
-            cash_ars = float(balances.get("total_cash_ars") or 0)
-            cash_usd = float(balances.get("total_cash_usd") or 0)
-            if cash_usd != 0 and snapshot_ccl <= 0:
-                raise PortfolioSimulationError("IOL no informó una cotización CCL para valuar el efectivo en USD.")
-            raw_assets = portfolio.get("assets") or []
-            if any(float(asset.get("value") or 0) < 0 for asset in raw_assets):
-                raise PortfolioSimulationError("La cartera incluye posiciones de valor negativo que este simulador no puede representar.")
-            cash_value = cash_ars + cash_usd * snapshot_ccl
-            if cash_value < 0:
-                raise PortfolioSimulationError("El saldo neto en efectivo es negativo y este simulador no puede representarlo.")
-            non_cash_assets = [a for a in raw_assets if not str(a.get("id") or "").startswith("cash-")]
-            starting_value = (
-                sum(float(asset.get("value") or 0) for asset in non_cash_assets)
-                + cash_value
-            )
-            if shared and starting_value <= 0 and float(portfolio.get("total_valuation") or 0) > 0:
-                starting_value = float(portfolio["total_valuation"])
-            aum_history = portfolio.get("aum_history") or []
-            if not aum_history:
-                raise PortfolioSimulationError(
-                    "IOL MCP no devolvió historial de valuación de la cartera. "
-                    "No se reemplazó por datos sintéticos."
-                )
-            result = simulate_iol_portfolio(
-                [{"symbol": "CARTERA IOL", "value": starting_value}],
-                {
-                    "CARTERA IOL": [
-                        {"date": point.get("date"), "close": point.get("valuation_ars")}
-                        for point in aum_history
-                    ]
-                },
-                horizon_months=req.horizon_months,
-                scenarios=req.scenarios,
-                snapshot_at=snapshot_at,
-                method="aum_history",
-            )
-        else:
-            portfolio = await rest_cli.get_portfolio_and_balances(ccl)
-            account_assets = portfolio.get("assets") or []
-            if any(float(asset.get("value") or 0) < 0 for asset in account_assets):
-                raise PortfolioSimulationError("La cartera incluye posiciones de valor negativo que este simulador no puede representar.")
-            assets = [
-                asset
-                for asset in account_assets
-                if float(asset.get("value") or 0) > 0
-            ]
-            if not assets:
-                raise PortfolioSimulationError("La cuenta IOL no tiene posiciones con historial para simular.")
-            if ccl <= 0 and any(str(asset.get("currency") or "").upper() == "USD" for asset in assets):
-                raise PortfolioSimulationError("No hay una cotización CCL disponible para valuar las posiciones en USD.")
-
-            histories: dict[str, list[dict[str, Any]]] = {}
-            symbols: list[str] = []
-            start_date = (datetime.now(timezone.utc) - timedelta(days=365)).strftime("%Y-%m-%d")
-            end_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-            history_results = await asyncio.gather(
-                *[
-                    rest_cli.get_historical_prices(
-                        str(asset.get("market") or ""),
-                        str(asset.get("name") or asset.get("symbol") or ""),
-                        start_date,
-                        end_date,
-                    )
-                    for asset in assets
-                ],
-                return_exceptions=True,
-            )
-            for asset, history in zip(assets, history_results):
-                symbol = str(asset.get("name") or asset.get("symbol") or "").strip().upper()
-                if isinstance(history, Exception):
-                    raise PortfolioSimulationError(
-                        f"No se pudo obtener el historial IOL de {symbol}: {history}"
-                    )
-                symbols.append(symbol)
-                histories[symbol] = history
-
-            balances = portfolio.get("balances") or {}
-            cash_ars = 0.0
-            cash_usd = 0.0
-            accounts = balances.get("cuentas") or []
-            if accounts:
-                for account in accounts:
-                    currency = str(account.get("moneda") or "").upper()
-                    amount = float(account.get("saldo") or 0)
-                    if amount == 0:
-                        amount = float(account.get("disponible") or 0) + float(account.get("comprometido") or 0)
-                    if currency == "USD":
-                        cash_usd += amount
-                    else:
-                        cash_ars += amount
-            else:
-                cash_ars = float(balances.get("total_cash_ars") or balances.get("disponible_ars") or 0)
-                cash_usd = float(balances.get("total_cash_usd") or balances.get("disponible_usd") or 0)
-            if cash_usd != 0 and ccl <= 0:
-                raise PortfolioSimulationError("No hay una cotización CCL disponible para valuar el efectivo en USD.")
-
-            holdings = [
-                {"symbol": symbol, "value": float(asset.get("value") or 0)}
-                for symbol, asset in zip(symbols, assets)
-            ]
-            cash_value = cash_ars + cash_usd * ccl
-            if cash_value < 0:
-                raise PortfolioSimulationError("El saldo neto en efectivo es negativo y este simulador no puede representarlo.")
-            if cash_value > 0:
-                common_dates = sorted({point["date"] for history in histories.values() for point in history})
-                histories["EFECTIVO"] = [{"date": day, "close": 1.0} for day in common_dates]
-                holdings.append({"symbol": "EFECTIVO", "value": cash_value})
-            result = simulate_iol_portfolio(
-                holdings,
-                histories,
-                horizon_months=req.horizon_months,
-                scenarios=req.scenarios,
-                snapshot_at=snapshot_at,
-                method="joint_prices",
-            )
-
-        response = JSONResponse(result)
-        return _sync_iol_cookie(response, request, mcp_cli, rest_cli)
-    except PermissionError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=401)
-    except PortfolioSimulationError as exc:
-        return JSONResponse({"error": str(exc)}, status_code=422)
-    except Exception as exc:
-        return JSONResponse(
-            {"error": f"No se pudo completar la simulación con datos IOL: {exc}"},
-            status_code=502,
-        )
-
-
-@app.get("/api/grok/status")
-async def api_grok_chat_status():
-    return JSONResponse(ai_agents.get_grok_chat_status())
-
-
-@app.post("/api/grok/chat")
-async def api_grok_chat(request: Request):
-    content_type = request.headers.get("content-type", "")
-    try:
-        if "application/json" in content_type:
-            payload = await request.json()
-        else:
-            form_data = parse_qs((await request.body()).decode("utf-8", errors="replace"), keep_blank_values=True)
-            payload = {key: values[-1] for key, values in form_data.items() if values}
-            payload["consent"] = str(payload.get("consent") or "").lower() in ("true", "1", "on", "yes")
-        req = GrokChatRequest(**payload)
-    except (ValueError, ValidationError, TypeError):
-        return JSONResponse(
-            {"error": "El mensaje debe tener hasta 2.000 caracteres y la solicitud no admite datos de cartera."},
-            status_code=422,
-        )
-    message = req.message.strip()
-    if not message:
-        return JSONResponse({"error": "Escribí un mensaje antes de enviarlo."}, status_code=422)
-    if not req.consent:
-        return JSONResponse(
-            {"error": "Confirmá que tu mensaje se enviará a xAI antes de continuar."},
-            status_code=403,
-        )
-    if not ai_agents.get_grok_chat_status()["configured"]:
-        return JSONResponse(
-            {"error": "Grok no está configurado. El servidor necesita XAI_API_KEY; no se envió tu mensaje."},
-            status_code=503,
-        )
-    answer, model, error = await ai_agents.run_grok_chat(message)
-    if not answer:
-        return JSONResponse(
-            {"error": error or "xAI no pudo responder. Reintentá más tarde."},
-            status_code=502,
-        )
-    return JSONResponse({"answer": answer, "model": model})
 
 
 @app.get("/api/argentina/cedear-arbitrage")
@@ -4392,27 +4232,21 @@ async def api_portfolio_assistant(request: Request, req: PortfolioAssistantReque
     is_live = req.is_live_iol
     if not holdings_list:
         mcp_cli, rest_cli = _get_request_iol_clients(request)
-        shared = demo_account.is_shared(rest_cli)
-        if shared or mcp_cli.is_connected or rest_cli.is_connected:
+        if mcp_cli.is_connected or rest_cli.is_connected:
             is_live = True
             try:
                 dolar = await fetch_dolar_rates()
                 ccl = float(dolar.get("ccl") or 1200.0)
-                if shared:
-                    port = await demo_account.get_portfolio(ccl)
-                elif mcp_cli.is_connected:
-                    port = await mcp_cli.get_portfolio_and_balances(ccl)
-                else:
-                    port = await rest_cli.get_portfolio_and_balances(ccl)
-                for p in port.get("assets") or port.get("activos") or []:
-                    val = float(p.get("value") or p.get("valorizado_ars") or p.get("valorizado") or 0.0)
+                port = await (mcp_cli.get_portfolio_and_balances(ccl) if mcp_cli.is_connected else rest_cli.get_portfolio_and_balances(ccl))
+                for p in port.get("activos") or []:
+                    val = float(p.get("valorizado_ars") or p.get("valorizado") or 0.0)
                     if val > 0:
                         holdings_list.append(
                             {
-                                "symbol": str(p.get("name") or p.get("simbolo") or ""),
+                                "symbol": str(p.get("simbolo") or ""),
                                 "value": val,
-                                "asset_class": str(p.get("category") or p.get("clase") or p.get("tipo") or "Acciones"),
-                                "currency": str(p.get("currency") or p.get("moneda") or "ARS"),
+                                "asset_class": str(p.get("clase") or p.get("tipo") or "Acciones"),
+                                "currency": str(p.get("moneda") or "ARS"),
                             }
                         )
             except Exception:

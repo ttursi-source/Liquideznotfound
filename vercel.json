@@ -3,7 +3,7 @@
   "functions": {
     "main.py": {
       "maxDuration": 30,
-      "includeFiles": "{index.html,styles.css,app.js,favicon.svg,favicon-32.png,favicon-128.png,antigravity IDE/iol_terminal/**}"
+      "includeFiles": "{index.html,styles.css,app.js,favicon.svg,antigravity IDE/iol_terminal/**}"
     }
   }
 }
