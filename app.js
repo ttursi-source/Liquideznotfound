@@ -39,8 +39,18 @@ const periods = {
   "1A": { title: "último año", labels: ["dic 25", "mar 26", "jun 26", "sep 26", "fin"], shape: [0, .08, .04, .14, .12, .27, .23, .37, .33, .45, .49, .46, .61, .57, .7, .68, .84, 1] },
 };
 
-const state = { period: "1A", category: "Todas", selectedId: null };
+const state = {
+  period: "1A",
+  category: "Todas",
+  selectedId: null,
+  displayCurrency: localStorage.getItem("hackiol_display_currency") === "USD" ? "USD" : "ARS",
+  activeView: "resumen",
+  showAllSections: false,
+};
+let liveCclRate = 1650;
+let liveMepRate = 1640;
 const currency = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
+const usdDecimal = new Intl.NumberFormat("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const percent = new Intl.NumberFormat("es-AR", { style: "percent", maximumFractionDigits: 1, signDisplay: "always" });
 const ratioPercent = new Intl.NumberFormat("es-AR", { style: "percent", maximumFractionDigits: 1 });
 const compactMillions = new Intl.NumberFormat("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -78,8 +88,47 @@ const elements = {
   clearSelection: document.querySelector("#clear-selection"),
 };
 
-function formatCurrency(value) {
-  return `$ ${currency.format(Math.round(value))}`;
+function getEffectiveCcl() {
+  const c = Number(iolState.ccl || liveCclRate || 1650);
+  return Number.isFinite(c) && c > 10 ? c : 1650;
+}
+
+function toDisplayAmount(arsValue) {
+  const v = Number(arsValue) || 0;
+  return state.displayCurrency === "USD" ? v / getEffectiveCcl() : v;
+}
+
+function formatCurrency(arsValue, { alreadyConverted = false } = {}) {
+  const val = alreadyConverted ? (Number(arsValue) || 0) : toDisplayAmount(arsValue);
+  if (state.displayCurrency === "USD") {
+    const abs = Math.abs(val);
+    return abs < 1000 && abs > 0
+      ? `US$ ${usdDecimal.format(val)}`
+      : `US$ ${currency.format(Math.round(val))}`;
+  }
+  return `$ ${currency.format(Math.round(val))}`;
+}
+
+function syncCurrencyUi() {
+  const isUsd = state.displayCurrency === "USD";
+  const ccl = getEffectiveCcl();
+  document.querySelectorAll(".currency-btn").forEach((btn) => {
+    const active = btn.dataset.currency === state.displayCurrency;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  const rateNote = document.querySelector("#currency-rate-note");
+  if (rateNote) {
+    rateNote.textContent = `CCL ref. $ ${currency.format(Math.round(ccl))}${liveMepRate ? ` · MEP $ ${currency.format(Math.round(liveMepRate))}` : ""}`;
+  }
+  const chartLeg = document.querySelector("#chart-currency-legend");
+  if (chartLeg) chartLeg.textContent = isUsd ? "Valor de cartera (USD · CCL)" : "Valor de cartera (ARS)";
+  const posTh = document.querySelector("#positions-value-th");
+  if (posTh) posTh.textContent = isUsd ? "Valor actual (USD)" : "Valor actual (ARS)";
+  const footCur = document.querySelector("#table-currency-foot");
+  if (footCur) footCur.textContent = isUsd ? `Valores convertidos a USD (CCL $ ${currency.format(Math.round(ccl))})` : "Valores expresados en ARS";
+  const mcLabel = document.querySelector("#mc-capital-label");
+  if (mcLabel) mcLabel.textContent = isUsd ? "Capital inicial (ARS base · salida en USD)" : "Capital inicial (ARS)";
 }
 
 function formatChange(value) {
@@ -147,11 +196,13 @@ function renderSummary() {
   elements.visibleValue.textContent = `${formatCurrency(sumValue(visibleAssets()))} en vista`;
 }
 
-function formatCompactAxis(value) {
+function formatCompactAxis(arsValue) {
+  const value = toDisplayAmount(arsValue);
+  const prefix = state.displayCurrency === "USD" ? "US$ " : "$ ";
   const abs = Math.abs(value);
-  if (abs >= 1_000_000) return `${compactMillions.format(value / 1_000_000)}M`;
-  if (abs >= 1_000) return `${Math.round(value / 1_000)}K`;
-  return String(Math.round(value));
+  if (abs >= 1_000_000) return `${prefix}${compactMillions.format(value / 1_000_000)}M`;
+  if (abs >= 1_000) return `${prefix}${compactMillions.format(value / 1_000)}K`;
+  return `${prefix}${Math.round(value)}`;
 }
 
 function getRealAumSlice(periodCode) {
@@ -324,6 +375,7 @@ function renderPositions() {
 }
 
 function render() {
+  syncCurrencyUi();
   renderFilters();
   renderPositions();
   renderSummary();
@@ -338,15 +390,17 @@ function setCategory(category) {
 }
 
 function exportCsv() {
-  const rows = [["Activo", "Clase", "Unidades", "Valor ilustrativo (ARS)", "Rendimiento sintético 1A"]];
+  const curCode = state.displayCurrency;
+  const rows = [["Activo", "Clase", "Unidades", `Valor (${curCode})`, "Rendimiento 1A"]];
   for (const asset of visibleAssets()) {
-    rows.push([asset.name, asset.description, asset.units, asset.value, `${(asset.returns["1A"] * 100).toFixed(1)}%`]);
+    const val = curCode === "USD" ? (asset.value / getEffectiveCcl()).toFixed(2) : Math.round(asset.value);
+    rows.push([asset.name, asset.description, asset.units, val, `${(asset.returns["1A"] * 100).toFixed(1)}%`]);
   }
   const csv = `\uFEFF${rows.map((row) => row.map((field) => `"${String(field).replaceAll('"', '""')}"`).join(";")).join("\r\n")}`;
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = "hackiol-posiciones-demo.csv";
+  link.download = `hackiol-posiciones-${curCode.toLowerCase()}.csv`;
   document.body.append(link);
   link.click();
   link.remove();
@@ -711,7 +765,7 @@ function renderMonteCarlo(event) {
   const yLabels = Array.from({ length: 5 }, (_, index) => {
     const value = max - (index / 4) * (max - min);
     const yPoint = chart.top + (index / 4) * (chart.bottom - chart.top) + 4;
-    return `<text x="0" y="${yPoint.toFixed(1)}">${compactMillions.format(value / 1_000_000)}M</text>`;
+    return `<text x="0" y="${yPoint.toFixed(1)}">${formatCompactAxis(value)}</text>`;
   }).join("");
   const xLabels = Array.from({ length: 5 }, (_, index) => {
     const month = Math.round((index / 4) * horizon);
@@ -878,7 +932,7 @@ function renderResearchChart(asset) {
   const yLabels = Array.from({ length: 5 }, (_, index) => {
     const value = max - (index / 4) * (max - min);
     const yPoint = chart.top + (index / 4) * (chart.bottom - chart.top) + 4;
-    return `<text x="0" y="${yPoint.toFixed(1)}">${compactMillions.format(value / 1_000_000)}M</text>`;
+    return `<text x="0" y="${yPoint.toFixed(1)}">${formatCompactAxis(value)}</text>`;
   }).join("");
   const xLabels = periods["1A"].labels.map((label, index) => {
     const xPoint = chart.left + (index / (periods["1A"].labels.length - 1)) * (chart.right - chart.left);
@@ -1096,23 +1150,168 @@ elements.clearSelection.addEventListener("click", () => {
 
 document.querySelector("#export-csv").addEventListener("click", exportCsv);
 
-function updateNavigation() {
-  const sections = [...document.querySelectorAll("main [id]")].filter((section) => section.matches("section[id]"));
-  const links = [...document.querySelectorAll(".primary-nav a, .mobile-nav a")];
-  const observer = new IntersectionObserver((entries) => {
-    const active = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-    if (!active) return;
-    links.forEach((link) => {
-      if (link.hash === `#${active.target.id}`) link.setAttribute("aria-current", "page");
+const CLARA_VIEWS = {
+  resumen: {
+    title: "Tu cartera, en contexto",
+    subtitle: "Resumen patrimonial, evolución y distribución por clase de activo en ARS o USD CCL.",
+    blocks: ["overview", "analysis", "posiciones"],
+  },
+  rendimiento: {
+    title: "Rendimiento y evolución",
+    subtitle: "Curva histórica patrimonial y variación por período.",
+    blocks: ["overview", "analysis"],
+  },
+  asignacion: {
+    title: "Asignación por clase",
+    subtitle: "Distribución porcentual entre renta fija, CEDEARs, acciones, fondos y cripto.",
+    blocks: ["overview", "analysis", "posiciones"],
+  },
+  posiciones: {
+    title: "Posiciones y tenencias",
+    subtitle: "Detalle completo de activos en cartera, exportación CSV y valuación cripto en vivo.",
+    blocks: ["overview", "posiciones", "cripto"],
+  },
+  cripto: {
+    title: "Mis Criptomonedas",
+    subtitle: "Valuación en tiempo real en USD y ARS integrada a tu patrimonio total.",
+    blocks: ["overview", "cripto"],
+  },
+  noticias: {
+    title: "Noticias de tu cartera",
+    subtitle: "Titulares y catalizadores en tiempo real filtrados para tus activos.",
+    blocks: ["noticias"],
+  },
+  riesgo: {
+    title: "Riesgo y Salud de Cartera",
+    subtitle: "Volatilidad real, Max Drawdown, cobertura cambiaria y Tear Sheet QuantStats.",
+    blocks: ["riesgo", "quantstats"],
+  },
+  quantstats: {
+    title: "QuantStats & Salud Ghostfolio",
+    subtitle: "Métricas institucionales (Sharpe, Sortino, VaR 95%, mapa mensual) y auditoría de cartera.",
+    blocks: ["quantstats", "riesgo"],
+  },
+  operar: {
+    title: "Operar en IOL",
+    subtitle: "Simulación de impacto o envío de órdenes reales a tu cuenta de InvertirOnline.",
+    blocks: ["operar"],
+  },
+  montecarlo: {
+    title: "Simulaciones Monte Carlo",
+    subtitle: "Proyección probabilística editable de escenarios de capital y volatilidad.",
+    blocks: ["montecarlo"],
+  },
+  asistente: {
+    title: "Asistente IA de Cartera",
+    subtitle: "Consultor en vivo conectado a tus posiciones, QuantStats y macro argentina.",
+    blocks: ["asistente"],
+  },
+  indicadores: {
+    title: "Indicadores de Mercado en Vivo",
+    subtitle: "Sentimiento global (VIX, S&P 500, US 10Y, Brent) y termómetro macro argentino.",
+    blocks: ["indicadores"],
+  },
+  openbb: {
+    title: "Investigación Global · OpenBB",
+    subtitle: "Explorá más de 45.000 acciones globales con múltiplos e indicadores técnicos en vivo.",
+    blocks: ["openbb"],
+  },
+};
+
+function getClaraBlocksMap() {
+  return {
+    overview: document.querySelector(".overview"),
+    analysis: document.querySelector(".analysis-grid"),
+    posiciones: document.querySelector("#posiciones"),
+    cripto: document.querySelector("#cripto"),
+    noticias: document.querySelector("#noticias"),
+    riesgo: document.querySelector("#riesgo-wrap"),
+    operar: document.querySelector("#operar"),
+    montecarlo: document.querySelector("#montecarlo"),
+    quantstats: document.querySelector("#quantstats"),
+    asistente: document.querySelector("#asistente"),
+    indicadores: document.querySelector("#indicadores"),
+    openbb: document.querySelector("#openbb"),
+  };
+}
+
+function setClaraView(viewId, { updateHash = false } = {}) {
+  const key = CLARA_VIEWS[viewId] ? viewId : "resumen";
+  state.activeView = key;
+  const meta = CLARA_VIEWS[key];
+  const blocksMap = getClaraBlocksMap();
+
+  const applyDom = () => {
+    const titleEl = document.querySelector("#page-title");
+    const subEl = document.querySelector("#page-subtitle");
+    if (titleEl && !state.showAllSections) titleEl.textContent = meta.title;
+    if (subEl && !state.showAllSections) subEl.textContent = meta.subtitle;
+
+    for (const [bKey, el] of Object.entries(blocksMap)) {
+      if (!el) continue;
+      el.hidden = state.showAllSections ? false : !meta.blocks.includes(bKey);
+    }
+
+    document.querySelectorAll(".primary-nav a, .mobile-nav a").forEach((link) => {
+      if (link.hash === `#${key}`) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     });
-  }, { rootMargin: "-18% 0px -70% 0px", threshold: [0, .1, .35, .65] });
-  sections.forEach((section) => observer.observe(section));
-  document.querySelectorAll(".mobile-more a").forEach((link) => {
-    link.addEventListener("click", () => {
-      link.closest("details").open = false;
+
+    if (updateHash && history.replaceState) {
+      history.replaceState(null, "", `#${key}`);
+    }
+    if (!state.showAllSections) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  };
+
+  const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (document.startViewTransition && !prefersReduced && !state.showAllSections) {
+    document.startViewTransition(applyDom);
+  } else {
+    applyDom();
+  }
+}
+
+function updateNavigation() {
+  const allLinks = [...document.querySelectorAll(".primary-nav a, .mobile-nav a")];
+  allLinks.forEach((link) => {
+    link.addEventListener("click", (event) => {
+      const targetId = (link.getAttribute("href") || "").replace(/^#/, "");
+      if (!targetId || !CLARA_VIEWS[targetId]) return;
+      const moreDetails = link.closest("details");
+      if (moreDetails) moreDetails.open = false;
+      if (!state.showAllSections) {
+        event.preventDefault();
+        setClaraView(targetId, { updateHash: true });
+      }
     });
   });
+
+  const modeBtn = document.querySelector("#btn-toggle-all-sections");
+  if (modeBtn) {
+    modeBtn.addEventListener("click", () => {
+      state.showAllSections = !state.showAllSections;
+      modeBtn.setAttribute("aria-pressed", String(state.showAllSections));
+      modeBtn.textContent = state.showAllSections ? "Todo visible" : "Vista enfocada";
+      setClaraView(state.activeView, { updateHash: false });
+    });
+  }
+
+  document.querySelector("#currency-toggle")?.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-currency]");
+    if (!btn) return;
+    const nextCur = btn.dataset.currency === "USD" ? "USD" : "ARS";
+    if (nextCur === state.displayCurrency) return;
+    state.displayCurrency = nextCur;
+    localStorage.setItem("hackiol_display_currency", nextCur);
+    render();
+    renderCryptoSection();
+    renderMonteCarlo();
+  });
+
+  const initialHash = (window.location.hash || "").replace(/^#/, "");
+  setClaraView(CLARA_VIEWS[initialHash] ? initialHash : "resumen", { updateHash: false });
 }
 
 render();
@@ -1679,6 +1878,24 @@ async function loadQuantStatsTearSheet() {
     document.querySelector("#qs-health-grade").textContent = `${h.score ?? "—"} / 100 · Nota ${h.grade || "—"}`;
     document.querySelector("#qs-metrics-sub").textContent = `Benchmark: ${d.benchmark_label} · Período: ${d.period.toUpperCase()} · Activos: ${(d.tickers_analyzed || []).slice(0, 8).join(", ")}`;
 
+    // Sync live Risk Card (#riesgo) with real QuantStats metrics
+    const volPct = Number(m.annual_volatility_pct || 0);
+    const mddPct = Number(m.max_drawdown_pct || 0);
+    const varPct = Number(m.var_95_pct || 0);
+    const rVolEl = document.querySelector("#live-risk-vol");
+    const rMddEl = document.querySelector("#live-risk-mdd");
+    const rVarEl = document.querySelector("#live-risk-var");
+    const rFillEl = document.querySelector("#live-risk-fill");
+    const rMarkEl = document.querySelector("#live-risk-marker");
+    if (rVolEl) rVolEl.textContent = `${volPct.toFixed(1).replace(".", ",")}%`;
+    if (rMddEl) rMddEl.textContent = `${mddPct.toFixed(1).replace(".", ",")}%`;
+    if (rVarEl) rVarEl.textContent = `VaR 95% diario: ${varPct.toFixed(2).replace(".", ",")}% · Sharpe ${Number(m.sharpe || 0).toFixed(2).replace(".", ",")}`;
+    const meterPct = Math.max(4, Math.min(96, ((volPct - 5) / 35) * 100));
+    if (rFillEl) rFillEl.style.width = `${meterPct}%`;
+    if (rMarkEl) rMarkEl.style.left = `${meterPct}%`;
+    const covEl = document.querySelector("#fx-pulse-cov");
+    if (covEl) covEl.textContent = `Cobertura moneda dura (USD/CCL/Cripto): ${Number(exp.usd_hard_pct || 0).toFixed(1)}% · ARS: ${Number(exp.ars_local_pct || 0).toFixed(1)}%`;
+
     const fmtS = (v, suf = "%") => `${Number(v) > 0 ? "+" : ""}${Number(v || 0).toFixed(2).replace(".", ",")}${suf}`;
     const clsVal = (v) => (Number(v) >= 0 ? "color:#15803d;" : "color:#b91c1c;");
 
@@ -1776,6 +1993,80 @@ async function loadQuantStatsTearSheet() {
   }
 }
 
+async function loadLiveMarketIndicators() {
+  try {
+    const [argRes, wmRes] = await Promise.all([
+      fetch("/api/argentina/macro"),
+      fetch("/api/world/monitor"),
+    ]);
+    const arg = argRes.ok ? await argRes.json() : null;
+    const wm = wmRes.ok ? await wmRes.json() : null;
+
+    if (arg && arg.summary) {
+      const s = arg.summary;
+      if (Number(s.ccl_venta) > 10) liveCclRate = Number(s.ccl_venta);
+      if (Number(s.mep_venta) > 10) liveMepRate = Number(s.mep_venta);
+      syncCurrencyUi();
+      if (state.displayCurrency === "USD") {
+        render();
+        renderMonteCarlo();
+      }
+
+      const rpVal = s.riesgo_pais?.valor;
+      const rpDelta = s.riesgo_pais?.delta_bps;
+      const ipcM = s.ultimo_ipc_mensual?.valor;
+      const ipcY = s.ipc_interanual?.valor ?? s.ipc_12m_acum_pct;
+
+      const mepCclEl = document.querySelector("#ind-mep-ccl");
+      if (mepCclEl) mepCclEl.textContent = `MEP $ ${currency.format(Math.round(s.mep_venta || 0))} · CCL $ ${currency.format(Math.round(s.ccl_venta || 0))}`;
+      const ofBrechaEl = document.querySelector("#ind-oficial-brecha");
+      if (ofBrechaEl) ofBrechaEl.textContent = `$ ${currency.format(Math.round(s.oficial_venta || 0))} · Brecha ${Number(s.brecha_ccl_pct || 0).toFixed(1).replace(".", ",")}%`;
+      const rpEl = document.querySelector("#ind-riesgo-pais");
+      if (rpEl) rpEl.textContent = rpVal ? `${currency.format(Math.round(rpVal))} bps (${rpDelta >= 0 ? "+" : ""}${Math.round(rpDelta || 0)} bps)` : "—";
+      const ipcEl = document.querySelector("#ind-ipc");
+      if (ipcEl) ipcEl.textContent = `${ipcM != null ? `${Number(ipcM).toFixed(1).replace(".", ",")}% mensual` : "—"} · ${ipcY != null ? `${Number(ipcY).toFixed(1).replace(".", ",")}% anual` : "—"}`;
+
+      const pulseMep = document.querySelector("#fx-pulse-mep");
+      if (pulseMep) pulseMep.textContent = `Dólar MEP: $ ${currency.format(Math.round(s.mep_venta || 0))} · CCL: $ ${currency.format(Math.round(s.ccl_venta || 0))} (Brecha ${Number(s.brecha_ccl_pct || 0).toFixed(1)}%)`;
+      const pulseRp = document.querySelector("#fx-pulse-rp");
+      if (pulseRp) pulseRp.textContent = `Riesgo País: ${rpVal ? currency.format(Math.round(rpVal)) : "—"} bps · Inflación 12M: ${ipcY != null ? `${Number(ipcY).toFixed(1)}%` : "—"}`;
+    }
+
+    if (wm) {
+      const bySym = Object.fromEntries((wm.macro_assets || []).map((a) => [a.symbol, a]));
+      const vix = bySym["^VIX"]?.price;
+      const us10y = bySym["^TNX"]?.price;
+      const brent = bySym["BZ=F"]?.price;
+      const spChg = Number(bySym["^GSPC"]?.change_pct || 0);
+
+      const gEl = document.querySelector("#ind-global-vix");
+      if (gEl) {
+        gEl.textContent = `VIX ${vix != null ? vix.toFixed(1) : "—"} · US10Y ${us10y != null ? `${us10y.toFixed(2)}%` : "—"} · Brent ${brent != null ? `US$ ${brent.toFixed(1)}` : "—"}`;
+      }
+
+      // Sentiment score (0 = Extreme Fear, 100 = Extreme Greed): inverse of WorldMonitor tension index + S&P momentum
+      const riskIdx = Number(wm.global_risk_index || 45);
+      const fgScore = Math.max(8, Math.min(94, Math.round(100 - riskIdx + spChg * 3)));
+      const fgState =
+        fgScore <= 25 ? "Miedo Extremo · cautela alta"
+        : fgScore <= 42 ? "Miedo · aversión al riesgo"
+        : fgScore <= 58 ? "Neutral · equilibrio de flujos"
+        : fgScore <= 75 ? "Codicia · apetito por riesgo (Risk-On)"
+        : "Codicia Extrema · euforia de mercado";
+
+      const scoreEl = document.querySelector("#live-fg-score");
+      const stateEl = document.querySelector("#live-fg-state");
+      const markerEl = document.querySelector("#live-fg-marker");
+      const meterEl = document.querySelector("#live-fg-meter");
+      if (scoreEl) scoreEl.innerHTML = `${fgScore}<span>/100</span>`;
+      if (stateEl) stateEl.textContent = fgState;
+      if (markerEl) markerEl.style.left = `${fgScore}%`;
+      if (meterEl) meterEl.setAttribute("aria-label", `Índice de sentimiento en vivo: ${fgScore} de 100, ${fgState}`);
+    }
+  } catch {}
+}
+
+document.querySelector("#btn-refresh-indicators")?.addEventListener("click", loadLiveMarketIndicators);
 document.querySelector("#btn-refresh-quantstats")?.addEventListener("click", loadQuantStatsTearSheet);
 document.querySelector("#qs-benchmark")?.addEventListener("change", loadQuantStatsTearSheet);
 document.querySelector("#qs-period")?.addEventListener("change", loadQuantStatsTearSheet);
@@ -1787,6 +2078,7 @@ loadCryptoFromStorage();
     rebuildActiveAssets();
     return;
   }
+  loadLiveMarketIndicators();
   await refreshCryptoQuotes();
   const urlParams = new URLSearchParams(window.location.search);
   const mcpErr = urlParams.get("iol_mcp_error");

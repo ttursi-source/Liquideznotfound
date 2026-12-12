@@ -4,11 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#eef1f5">
-    <meta name="description" content="Demo local de análisis de cartera con datos sintéticos.">
-    <title>HACKIOL · Visualizador de cartera</title>
+    <meta name="description" content="Estación de cartera y análisis financiero en vivo conectada a IOL, BYMA y mercados globales.">
+    <title>HACKIOL · Estación de Cartera</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="stylesheet" href="styles.css?v=7">
-    <script src="app.js?v=7" defer></script>
+    <link rel="stylesheet" href="styles.css?v=8">
+    <script src="app.js?v=8" defer></script>
   </head>
   <body>
     <!--
@@ -81,8 +81,13 @@
         </nav>
 
         <div class="sidebar-foot">
-          <span class="connection-dot" id="sidebar-conn-dot" aria-hidden="true"></span>
-          <span id="sidebar-conn-label">Modo demostración</span>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="connection-dot" id="sidebar-conn-dot" aria-hidden="true"></span>
+            <span id="sidebar-conn-label">Modo demostración</span>
+          </div>
+          <button type="button" class="layout-mode-btn" id="btn-toggle-all-sections" aria-pressed="false" title="Alternar entre vista enfocada por sección o página completa">
+            Vista enfocada
+          </button>
         </div>
       </aside>
 
@@ -113,9 +118,12 @@
               <h1 id="page-title">Tu cartera, en contexto</h1>
               <p id="page-subtitle">Conectá tu cuenta de IOL para ver tus acciones, CEDEARs, bonos y criptomonedas en vivo, operar y leer noticias de tu cartera.</p>
             </div>
-            <div class="currency-select" aria-label="Moneda de visualización">
-              <span class="currency-label">Moneda</span>
-              <span class="currency-value">ARS</span>
+            <div class="currency-switcher-wrap">
+              <div class="currency-toggle" id="currency-toggle" role="group" aria-label="Moneda de visualización">
+                <button type="button" class="currency-btn is-active" data-currency="ARS" aria-pressed="true">ARS</button>
+                <button type="button" class="currency-btn" data-currency="USD" aria-pressed="false">USD · CCL</button>
+              </div>
+              <span class="currency-rate-note" id="currency-rate-note">CCL ref. cargando...</span>
             </div>
           </section>
 
@@ -187,7 +195,7 @@
               </div>
               <div class="chart-summary">
                 <div><strong class="chart-return" id="chart-return">+14,8%</strong><span>en el período</span></div>
-                <span class="chart-legend"><i aria-hidden="true"></i>Valor de cartera (ARS)</span>
+                <span class="chart-legend"><i aria-hidden="true"></i><span id="chart-currency-legend">Valor de cartera (ARS)</span></span>
               </div>
               <div class="chart-frame">
                 <svg id="performance-chart" class="performance-chart" viewBox="0 0 720 248" role="img" aria-labelledby="chart-svg-title chart-svg-desc">
@@ -267,7 +275,7 @@
                     <th scope="col">Activo</th>
                     <th scope="col">Clase</th>
                     <th scope="col" class="numeric-cell">Unidades</th>
-                    <th scope="col" class="numeric-cell">Valor ilustrativo</th>
+                    <th scope="col" class="numeric-cell" id="positions-value-th">Valor actual (ARS)</th>
                     <th scope="col" class="numeric-cell">Rend. 1A</th>
                   </tr>
                 </thead>
@@ -279,8 +287,8 @@
               </div>
             </div>
             <div class="table-foot">
-              <span id="table-status" aria-live="polite">Mostrando 7 activos · datos sintéticos</span>
-              <span>Valores expresados en ARS</span>
+              <span id="table-status" aria-live="polite">Mostrando 7 activos</span>
+              <span id="table-currency-foot">Valores expresados en ARS</span>
             </div>
           </section>
 
@@ -375,28 +383,28 @@
             <div id="digest-news-grid" class="digest-news-grid"></div>
           </section>
 
-          <div class="lower-grid">
+          <div class="lower-grid" id="riesgo-wrap">
             <section class="panel risk-panel" id="riesgo" aria-labelledby="risk-title">
               <div class="panel-heading">
                 <div>
                   <h2 id="risk-title">Lectura de riesgo</h2>
-                  <p>Indicadores de un escenario sintético</p>
+                  <p id="risk-subtitle">Calculada con series históricas reales de tus activos (QuantStats)</p>
                 </div>
-                <span class="risk-tag">SOLO ILUSTRATIVO</span>
+                <span class="risk-tag" id="risk-mode-tag">QUANTSTATS 1A</span>
               </div>
               <div class="risk-content">
                 <div class="risk-meter-wrap">
-                  <div class="risk-meter-label"><span>Volatilidad anualizada</span><strong>13,6%</strong></div>
-                  <div class="risk-meter" role="img" aria-label="Volatilidad sintética: 13,6 por ciento">
-                    <span class="risk-meter-fill"></span>
-                    <span class="risk-meter-marker"></span>
+                  <div class="risk-meter-label"><span>Volatilidad anualizada</span><strong id="live-risk-vol">—</strong></div>
+                  <div class="risk-meter" id="live-risk-meter" role="img" aria-label="Volatilidad anualizada de la cartera">
+                    <span class="risk-meter-fill" id="live-risk-fill"></span>
+                    <span class="risk-meter-marker" id="live-risk-marker"></span>
                   </div>
-                  <div class="meter-scale"><span>Menor</span><span>Mayor</span></div>
+                  <div class="meter-scale"><span>Baja (5%)</span><span>Alta (40%+)</span></div>
                 </div>
                 <div class="risk-stat">
-                  <span>Retroceso máximo</span>
-                  <strong class="negative-text">−4,8%</strong>
-                  <small>En la serie simulada</small>
+                  <span>Max Drawdown (1A)</span>
+                  <strong class="negative-text" id="live-risk-mdd">—</strong>
+                  <small id="live-risk-var">VaR 95% diario: —</small>
                 </div>
                 <div class="risk-stat">
                   <span>Mayor posición</span>
@@ -404,14 +412,15 @@
                   <small id="largest-position-label">FCI Pesos · del total</small>
                 </div>
               </div>
-              <p class="risk-disclaimer">Las métricas no describen riesgos reales ni sugieren una decisión de inversión.</p>
+              <p class="risk-disclaimer">Métricas calculadas sobre precios históricos reales de mercado. No constituyen recomendación de inversión.</p>
             </section>
 
             <section class="panel methodology-panel" aria-labelledby="method-title">
-              <h2 id="method-title">Sobre esta vista</h2>
-              <p>Un conjunto de posiciones ficticias sirve para explorar controles y gráficos sin conectar cuentas ni consultar precios externos.</p>
-              <div class="method-meta"><span class="method-icon" aria-hidden="true">✓</span><span>Funciona sin credenciales ni conexión</span></div>
-              <div class="method-meta"><span class="method-icon" aria-hidden="true">✓</span><span>El filtro y la selección recalculan la vista</span></div>
+              <h2 id="method-title">Pulso Cambiario y Cobertura</h2>
+              <p id="fx-pulse-desc">Referencias macro argentinas en tiempo real para evaluar tu exposición en pesos y moneda dura.</p>
+              <div class="method-meta"><span class="method-icon" aria-hidden="true">$</span><span id="fx-pulse-mep">Dólar MEP / CCL: consultando...</span></div>
+              <div class="method-meta"><span class="method-icon" aria-hidden="true">▲</span><span id="fx-pulse-rp">Riesgo País &amp; IPC: consultando...</span></div>
+              <div class="method-meta"><span class="method-icon" aria-hidden="true">●</span><span id="fx-pulse-cov">Cobertura USD/CCL en cartera: calculando...</span></div>
             </section>
           </div>
 
@@ -534,8 +543,8 @@
               <form id="montecarlo-form" class="mc-controls" action="#montecarlo" method="get" aria-labelledby="mc-controls-title">
                 <h3 id="mc-controls-title">Supuestos del escenario</h3>
                 <div class="form-field">
-                  <label for="mc-capital">Capital inicial (ARS)</label>
-                  <input id="mc-capital" name="capital" type="number" min="100000" max="1000000000" step="100000" value="10000000" inputmode="numeric" required>
+                  <label for="mc-capital" id="mc-capital-label">Capital inicial (ARS)</label>
+                  <input id="mc-capital" name="capital" type="number" min="1000" max="1000000000" step="any" value="10000000" inputmode="numeric" required>
                 </div>
                 <div class="form-field">
                   <label for="mc-return">Retorno anual supuesto <output id="mc-return-output" for="mc-return">6%</output></label>
@@ -716,38 +725,44 @@
           <section class="work-section" id="indicadores" aria-labelledby="indicators-title">
             <div class="section-heading">
               <div>
-                <h2 id="indicators-title">Indicadores de mercado · demo</h2>
-                <p>Lecturas ficticias para explorar cómo se presentaría el contexto.</p>
+                <h2 id="indicators-title">Indicadores de Mercado y Macro en Vivo</h2>
+                <p>Pulso real de sentimiento global (VIX, S&amp;P 500, US 10Y, Brent) y macroeconomía argentina (MEP, CCL, Riesgo País e Inflación).</p>
               </div>
-              <span class="demo-pill"><span aria-hidden="true">●</span> NO SON VALORES ACTUALES</span>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <button type="button" class="export-button" id="btn-refresh-indicators">↻ Actualizar</button>
+                <span class="demo-pill is-live"><span aria-hidden="true">●</span> MERCADO EN VIVO</span>
+              </div>
             </div>
             <div class="indicator-layout">
               <section class="panel sentiment-panel" aria-labelledby="sentiment-title">
                 <div class="panel-heading">
                   <div>
-                    <h3 id="sentiment-title">Fear &amp; Greed · índice sintético</h3>
-                    <p>Escala de ejemplo inspirada en indicadores de sentimiento.</p>
+                    <h3 id="sentiment-title">Pulso de Sentimiento (Fear &amp; Greed Compuesto)</h3>
+                    <p id="sentiment-sub">Calculado en vivo desde VIX, S&amp;P 500, Oro y Riesgo País</p>
                   </div>
-                  <span class="indicator-mark">F&amp;G</span>
+                  <span class="indicator-mark">LIVE</span>
                 </div>
                 <div class="sentiment-reading">
-                  <strong>54<span>/100</span></strong>
-                  <span class="sentiment-state">Neutral · escenario ficticio</span>
+                  <strong id="live-fg-score">—<span>/100</span></strong>
+                  <span class="sentiment-state" id="live-fg-state">Consultando mercado...</span>
                 </div>
-                <div class="sentiment-meter" role="img" aria-label="Índice sintético de sentimiento: 54 de 100, zona neutral">
-                  <div class="sentiment-track"><span class="sentiment-marker"></span></div>
-                  <div class="sentiment-labels"><span>Miedo</span><span>Neutral</span><span>Codicia</span></div>
+                <div class="sentiment-meter" id="live-fg-meter" role="img" aria-label="Índice de sentimiento en vivo">
+                  <div class="sentiment-track"><span class="sentiment-marker" id="live-fg-marker"></span></div>
+                  <div class="sentiment-labels"><span>Miedo (Risk-Off)</span><span>Neutral</span><span>Codicia (Risk-On)</span></div>
                 </div>
-                <p class="indicator-disclaimer">No replica una fuente externa; no representa el sentimiento actual del mercado.</p>
+                <p class="indicator-disclaimer" id="live-fg-caption">Combina volatilidad implícita (VIX), apetito por refugio y prima soberana emergente.</p>
               </section>
               <section class="panel indicator-data-panel" aria-labelledby="indicator-data-title">
-                <h3 id="indicator-data-title">Contexto del escenario</h3>
-                <dl class="indicator-list">
-                  <div><dt>Volatilidad simulada</dt><dd>13,6%</dd></div>
-                  <div><dt>Activos con retorno hipotético positivo (1A)</dt><dd id="positive-breadth">6 de 7</dd></div>
-                  <div><dt>Origen</dt><dd>Datos locales ficticios</dd></div>
+                <h3 id="indicator-data-title">Termómetro Macro Argentina &amp; Global</h3>
+                <dl class="indicator-list" id="live-macro-indicators-list">
+                  <div><dt>Dólar MEP / CCL</dt><dd id="ind-mep-ccl">Cargando...</dd></div>
+                  <div><dt>Dólar Oficial / Brecha CCL</dt><dd id="ind-oficial-brecha">Cargando...</dd></div>
+                  <div><dt>Riesgo País (EMBI ARG)</dt><dd id="ind-riesgo-pais">Cargando...</dd></div>
+                  <div><dt>Inflación ARG (Últ. mes / Interanual)</dt><dd id="ind-ipc">Cargando...</dd></div>
+                  <div><dt>VIX / Tasa US 10Y / Brent</dt><dd id="ind-global-vix">Cargando...</dd></div>
+                  <div><dt>Activos en cartera con rend. 1A (+)</dt><dd id="positive-breadth">—</dd></div>
                 </dl>
-                <p class="indicator-disclaimer">Estos indicadores no son señales de compra o venta.</p>
+                <p class="indicator-disclaimer">Fuentes en tiempo real: DolarAPI, ArgentinaDatos y Yahoo Finance.</p>
               </section>
             </div>
           </section>
@@ -758,7 +773,7 @@
                 <h2 id="openbb-title">OpenBB · investigación</h2>
                 <p>Buscá cualquier ticker o empresa para ver su cotización y serie en vivo.</p>
               </div>
-              <span class="demo-pill" id="research-mode-pill"><span aria-hidden="true">●</span> MERCADO EN VIVO</span>
+              <span class="demo-pill is-live" id="research-mode-pill"><span aria-hidden="true">●</span> MERCADO EN VIVO</span>
             </div>
             <section class="panel research-panel" aria-labelledby="research-heading">
               <div class="research-topline">
@@ -783,27 +798,27 @@
                 <section class="research-summary" aria-labelledby="research-symbol-title">
                   <div class="research-symbol-heading">
                     <span class="research-symbol-badge" id="research-symbol-badge">AA</span>
-                    <div><h3 id="research-symbol-title">AAPL</h3><span id="research-instrument-type">CEDEAR</span></div>
+                    <div><h3 id="research-symbol-title">AAPL</h3><span id="research-instrument-type">NASDAQ · Equity</span></div>
                   </div>
                   <dl class="research-facts">
-                    <div><dt>Valor sintético por unidad</dt><dd id="research-unit-value">—</dd></div>
-                    <div><dt>Valor en el escenario</dt><dd id="research-total-value">—</dd></div>
-                    <div><dt>Unidades de ejemplo</dt><dd id="research-units">—</dd></div>
-                    <div><dt>Retorno hipotético · 1A</dt><dd id="research-return">—</dd></div>
+                    <div><dt>Cotización actual</dt><dd id="research-unit-value">—</dd></div>
+                    <div><dt>Capitalización / Ref. ARS</dt><dd id="research-total-value">—</dd></div>
+                    <div><dt>Volumen diario</dt><dd id="research-units">—</dd></div>
+                    <div><dt>Retorno · 1A</dt><dd id="research-return">—</dd></div>
                   </dl>
                   <div class="research-context-box">
-                    <strong>Contexto disponible</strong>
-                    <p id="research-context">Datos ficticios de cartera para demostrar navegación e investigación local.</p>
+                    <strong>Indicadores técnicos y fundamentales</strong>
+                    <p id="research-context">Consultando cotización, múltiplos e indicadores técnicos en vivo...</p>
                   </div>
                 </section>
                 <section class="research-chart-panel" aria-labelledby="research-chart-heading">
                   <div class="panel-heading">
-                    <div><h3 id="research-chart-heading">Serie sintética</h3><p id="research-chart-caption">Variación hipotética · 1 año</p></div>
+                    <div><h3 id="research-chart-heading">Serie histórica</h3><p id="research-chart-caption">Evolución real · 1 año</p></div>
                     <strong id="research-chart-return" class="chart-return">—</strong>
                   </div>
                   <svg id="research-chart" class="research-chart" viewBox="0 0 720 250" role="img" aria-labelledby="research-chart-title research-chart-description">
-                    <title id="research-chart-title">Serie sintética del símbolo</title>
-                    <desc id="research-chart-description">Evolución hipotética de un activo incluido en el escenario.</desc>
+                    <title id="research-chart-title">Serie histórica del símbolo</title>
+                    <desc id="research-chart-description">Evolución de cierre durante el último año.</desc>
                     <g class="mc-grid" aria-hidden="true">
                       <line x1="54" y1="24" x2="704" y2="24"/>
                       <line x1="54" y1="73" x2="704" y2="73"/>
@@ -818,13 +833,13 @@
                   </svg>
                 </section>
               </div>
-              <p class="research-disclaimer">Este panel no ofrece datos actuales, noticias, perfiles verificados ni una conexión a proveedores financieros.</p>
+              <p class="research-disclaimer">Datos en tiempo real provistos por el catálogo global Investing.com (45.223 acciones), Yahoo Finance y OpenBB Technical Analysis.</p>
             </section>
           </section>
 
           <footer class="page-footer">
-            <span>HACKIOL · prototipo de visualización</span>
-            <span>Demostración local · no es asesoramiento financiero</span>
+            <span>HACKIOL · Estación de Cartera &amp; Terminal</span>
+            <span>Información de mercado en vivo · no constituye asesoramiento financiero</span>
           </footer>
         </main>
       </div>
@@ -844,6 +859,7 @@
           <a href="#cripto">Criptomonedas</a>
           <a href="#noticias">Noticias cartera</a>
           <a href="#riesgo">Riesgo</a>
+          <a href="#quantstats">QuantStats · Salud</a>
           <a href="#indicadores">Indicadores</a>
           <a href="#openbb">OpenBB · investigación</a>
         </div>

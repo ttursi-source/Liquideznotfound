@@ -1500,3 +1500,85 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   border-radius: 6px;
   font-weight: 700;
 }
+
+/* Live ARS ⇄ USD (CCL) Segmented Switch & Focused View Navigation */
+.currency-switcher-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.currency-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: #e9eef5;
+  border: 1px solid var(--line);
+  gap: 2px;
+}
+
+.currency-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--slate-600);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.currency-btn:hover {
+  color: var(--slate-950);
+}
+
+.currency-btn[aria-pressed="true"],
+.currency-btn.is-active {
+  background: #ffffff;
+  color: #1f46bd;
+  border-color: #cbd5e1;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.currency-rate-note {
+  font-size: 11px;
+  color: var(--slate-500);
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar-foot {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.layout-mode-btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  color: var(--slate-600);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.layout-mode-btn:hover {
+  border-color: #94a3b8;
+  color: var(--slate-900);
+}
+
+.layout-mode-btn[aria-pressed="true"] {
+  background: #eaf0ff;
+  border-color: #bfd0fb;
+  color: #1f46bd;
+}
+
+.workspace [hidden] {
+  display: none !important;
+}

@@ -1644,6 +1644,20 @@ async def light_station_favicon():
     return FileResponse(ROOT_DIR / "favicon.svg", media_type="image/svg+xml")
 
 
+@app.get("/terminal-static/terminal.css")
+async def terminal_static_css():
+    return FileResponse(BASE_DIR / "static" / "terminal.css", media_type="text/css", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/terminal-static/terminal.js")
+async def terminal_static_js():
+    return FileResponse(
+        BASE_DIR / "static" / "terminal.js",
+        media_type="application/javascript",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 # --- LIVE MARKET ENDPOINTS ---
 @app.get("/api/news/top")
 async def get_top_market_news():
