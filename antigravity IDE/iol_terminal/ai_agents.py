@@ -95,25 +95,34 @@ def _strip_think_and_fences(raw: str) -> str:
     return txt.strip()
 
 
-def _resolve_key_and_provider(api_key: str | None = None, provider: str | None = None) -> tuple[str, str]:
+def _resolve_key_and_provider(
+    api_key: str | None = None,
+    provider: str | None = None,
+    *,
+    allow_grok: bool = True,
+) -> tuple[str, str]:
     k = (api_key or "").strip()
     p = (provider or "").strip().lower()
     if k:
+        resolved_provider = ""
         if p in ("nvidia", "grok", "xai", "gemini"):
-            return k, ("grok" if p == "xai" else p)
-        if k.startswith("xai-"):
-            return k, "grok"
-        if k.startswith("nvapi-"):
-            return k, "nvidia"
-        if k.startswith("AIza"):
-            return k, "gemini"
-        return k, "nvidia"
+            resolved_provider = "grok" if p == "xai" else p
+        elif k.startswith("xai-"):
+            resolved_provider = "grok"
+        elif k.startswith("nvapi-"):
+            resolved_provider = "nvidia"
+        elif k.startswith("AIza"):
+            resolved_provider = "gemini"
+        else:
+            resolved_provider = "nvidia"
+        if resolved_provider != "grok" or allow_grok:
+            return k, resolved_provider
 
     nv = (os.environ.get("NVIDIA_API_KEY") or os.environ.get("NGC_API_KEY") or "").strip()
     if nv:
         return nv, "nvidia"
     xai = (os.environ.get("XAI_API_KEY") or os.environ.get("GROK_API_KEY") or "").strip()
-    if xai:
+    if xai and allow_grok:
         return xai, "grok"
     gem = (os.environ.get("GEMINI_API_KEY") or "").strip()
     if gem:
@@ -171,12 +180,13 @@ async def _call_llm(
     api_key: str | None = None,
     provider: str | None = None,
     expect_json: bool = False,
+    allow_grok: bool = True,
 ) -> tuple[Any, str | None, str | None]:
     """
     Unified LLM caller prioritizing NVIDIA NIM and xAI Grok.
     Returns (parsed_or_text, engine_label, error_msg).
     """
-    key, prov = _resolve_key_and_provider(api_key, provider)
+    key, prov = _resolve_key_and_provider(api_key, provider, allow_grok=allow_grok)
     if not key:
         return None, None, None
 
@@ -247,6 +257,34 @@ async def _call_llm(
             except Exception:
                 pass
     return None, engine_label, None
+
+
+def get_grok_chat_status() -> dict[str, Any]:
+    configured = bool((os.environ.get("XAI_API_KEY") or "").strip())
+    return {
+        "configured": configured,
+        "provider": "xai" if configured else None,
+        "model": XAI_MODELS[0] if configured else None,
+    }
+
+
+async def run_grok_chat(message: str) -> tuple[str | None, str | None, str | None]:
+    """Send only an explicitly supplied message to Grok using the server-side key."""
+    api_key = (os.environ.get("XAI_API_KEY") or "").strip()
+    if not api_key:
+        return None, None, "El servidor no tiene configurada XAI_API_KEY."
+    system_prompt = (
+        "Sos Grok, un asistente conversacional. Respondé en español claro y conciso. "
+        "No afirmes tener acceso a cuentas, carteras, mercados en vivo ni datos que no estén en el mensaje."
+    )
+    answer, model, error = await _call_openai_compat(
+        XAI_CHAT_URL,
+        api_key,
+        XAI_MODELS,
+        system_prompt,
+        message,
+    )
+    return answer, model, error
 
 
 def _build_quantitative_trading_agents(
@@ -876,7 +914,7 @@ async def run_portfolio_assistant(
             parts.append(f"**Macro ARG hoy:** MEP ARS {_fmt_num(mep, 0)} · CCL ARS {_fmt_num(ccl, 0)} · Riesgo País {_fmt_num(riesgo_val, 0)} bps.")
 
     answer = "\n\n".join(parts)
-    engine = "Consultor Cuantitativo (Conectá API Key NVIDIA NIM o Grok para IA generativa libre)"
+    engine = "Consultor Cuantitativo (NVIDIA NIM o motor local)"
 
     if _is_offtopic_non_financial(q_text, "cartera"):
         answer = (
@@ -896,7 +934,12 @@ async def run_portfolio_assistant(
         f"MACRO ARG: MEP={mep}, CCL={ccl}, RiesgoPais={riesgo_val}, IPC12M={ipc_12m}"
     )
     ai_text, engine_label, err_msg = await _call_llm(
-        sys_prompt, user_prompt, api_key=api_key, provider=provider, expect_json=False
+        sys_prompt,
+        user_prompt,
+        api_key=api_key,
+        provider=provider,
+        expect_json=False,
+        allow_grok=False,
     )
     if isinstance(ai_text, str) and ai_text.strip():
         answer = ai_text.strip()

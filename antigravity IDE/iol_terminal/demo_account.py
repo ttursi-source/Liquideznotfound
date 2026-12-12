@@ -13,6 +13,7 @@ import asyncio
 import hashlib
 import json
 import os
+import tempfile
 import time
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
@@ -23,18 +24,20 @@ from iol_client import IOLSessionClient
 from iol_mcp_client import MCP_ORIGIN, IOLMCPClient
 from session_crypto import seal_payload, unseal_payload
 
-DISPLAY_USER = "Cuenta simulada del equipo"
+DISPLAY_USER = "Mercado Simulado IOL"
 CACHE_SECONDS = 20.0
 STATE_KEY = "hackiol:demo:mcp"
 ROOT = Path(__file__).resolve().parents[2]
 SEED_FILE = ROOT / ".env.demo"
 STATE_FILE = ROOT / ".demo_state.json"
+TMP_STATE_FILE = Path(tempfile.gettempdir()) / "hackiol_demo_state.json"
 
 # Placeholder that marks a request as belonging to the shared account. It never logs in.
 SHARED = IOLSessionClient()
 
 _cache: Dict[str, Tuple[float, Any]] = {}
 _locks: Dict[int, asyncio.Lock] = {}
+_mem_state: Optional[Dict[str, Any]] = None
 
 
 def _seed() -> Tuple[str, str]:
@@ -83,19 +86,39 @@ async def _redis_cmd(*command: str) -> Any:
 async def _load_state() -> Optional[Dict[str, Any]]:
     if _redis():
         raw = await _redis_cmd("GET", STATE_KEY)
-    else:
-        raw = STATE_FILE.read_text(encoding="utf-8") if STATE_FILE.exists() else None
-    if not raw:
+        if not raw:
+            return _mem_state
+        # Redis holds it encrypted.
+        return unseal_payload(raw, max_age=None)
+    candidates: List[Dict[str, Any]] = []
+    if _mem_state:
+        candidates.append(_mem_state)
+    for path in (TMP_STATE_FILE, STATE_FILE):
+        try:
+            if path.exists():
+                parsed = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(parsed, dict):
+                    candidates.append(parsed)
+        except Exception:
+            continue
+    if not candidates:
         return None
-    # Redis holds it encrypted; the local file is plain so it survives restarts without SESSION_SECRET.
-    return unseal_payload(raw, max_age=None) if _redis() else json.loads(raw)
+    return max(candidates, key=lambda item: float(item.get("expires_at") or 0.0))
 
 
 async def _save_state(state: Dict[str, Any]) -> None:
+    global _mem_state
+    _mem_state = dict(state)
     if _redis():
         await _redis_cmd("SET", STATE_KEY, seal_payload(state))
-    else:
-        STATE_FILE.write_text(json.dumps(state), encoding="utf-8")
+        return
+    serialized = json.dumps(state)
+    for path in (STATE_FILE, TMP_STATE_FILE):
+        try:
+            path.write_text(serialized, encoding="utf-8")
+            return
+        except OSError:
+            continue
 
 
 def _lock() -> asyncio.Lock:

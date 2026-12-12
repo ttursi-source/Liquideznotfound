@@ -6,9 +6,10 @@
     <meta name="theme-color" content="#eef1f5">
     <meta name="description" content="Estación de cartera y análisis financiero en vivo conectada a IOL, BYMA y mercados globales.">
     <title>Estación de Cartera</title>
-    <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="stylesheet" href="styles.css?v=10">
-    <script src="app.js?v=10" defer></script>
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+    <link rel="icon" type="image/png" sizes="128x128" href="favicon-128.png">
+    <link rel="stylesheet" href="styles.css?v=11">
+    <script src="app.js?v=12" defer></script>
   </head>
   <body>
     <div class="app-shell">
@@ -40,7 +41,7 @@
           </a>
           <a class="nav-link" href="#operar">
             <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 5.5h12M4 10h8M4 14.5h6"/><path d="m14 11 3 3-3 3"/></svg>
-            <span>Operar en IOL</span>
+            <span>Simulador de órdenes</span>
           </a>
           <a class="nav-link" href="#montecarlo">
             <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 16.5h14M4 14l3-4 3 2 5-7"/><path d="M12 5h3v3"/></svg>
@@ -67,7 +68,7 @@
         <div class="sidebar-foot">
           <div class="inline-row">
             <span class="connection-dot" id="sidebar-conn-dot" aria-hidden="true"></span>
-            <span id="sidebar-conn-label">Modo demostración</span>
+            <span id="sidebar-conn-label">Mercado Simulado IOL</span>
           </div>
           <button type="button" class="layout-mode-btn" id="btn-toggle-all-sections" aria-pressed="false" title="Alternar entre vista enfocada por sección o página completa">
             Vista enfocada
@@ -79,24 +80,23 @@
         <header class="topbar">
           <div class="topbar-context">
             <span class="context-dot" aria-hidden="true"></span>
-            <span id="topbar-env-label">Entorno local</span>
+            <span id="topbar-env-label">Mercado Simulado</span>
             <span class="topbar-divider" aria-hidden="true"></span>
-            <span class="topbar-note" id="topbar-conn-note">Sin cuenta IOL conectada</span>
+            <span class="topbar-note" id="topbar-conn-note">Cargando cartera del mercado simulado...</span>
           </div>
           <div class="inline-row">
-            <button type="button" class="iol-connect-btn" id="btn-open-iol-login">Conectar mi IOL</button>
             <a class="export-button" href="/terminal">
               <span>⇄ Terminal</span>
             </a>
-            <span class="demo-pill" id="header-mode-pill"><span aria-hidden="true">●</span> DEMO · DATOS SINTÉTICOS</span>
+            <span class="demo-pill" id="header-mode-pill"><span aria-hidden="true">●</span> MERCADO SIMULADO · EN VIVO</span>
           </div>
         </header>
 
         <main class="workspace" id="resumen">
           <section class="page-heading" aria-labelledby="page-title">
             <div>
-              <h1 id="page-title">Tu cartera, en contexto</h1>
-              <p id="page-subtitle">Conectá tu cuenta de IOL para ver tus acciones, CEDEARs y bonos en vivo, operar y leer noticias de tu cartera.</p>
+              <h1 id="page-title">Cartera del mercado simulado</h1>
+              <p id="page-subtitle">Visualización en vivo y solo lectura de la cuenta del mercado simulado de IOL, sus tenencias, saldos y noticias relevantes.</p>
             </div>
             <div class="currency-switcher-wrap">
               <div class="currency-toggle" id="currency-toggle" role="group" aria-label="Moneda de visualización">
@@ -107,17 +107,18 @@
             </div>
           </section>
 
-          <aside class="demo-notice" id="demo-notice-banner" aria-label="Estado de conexión con IOL">
+          <aside class="demo-notice" id="demo-notice-banner" aria-label="Estado de la API del mercado simulado">
             <span class="notice-symbol" aria-hidden="true">i</span>
-            <p id="demo-notice-text"><strong>Escenario de demostración.</strong> Hacé clic en <strong>Conectar mi IOL</strong> arriba para sincronizar tus posiciones reales de InvertirOnline, ver saldo disponible y habilitar trading.</p>
-            <span class="notice-tail" id="demo-notice-tail">Modo simulación activo</span>
+            <p id="demo-notice-text"><strong>Mercado simulado IOL.</strong> Consultando posiciones y saldos desde la API del mercado simulado...</p>
+            <button type="button" class="export-button" id="btn-retry-simulated" hidden>↻ Reintentar</button>
+            <span class="notice-tail" id="demo-notice-tail">Solo lectura</span>
           </aside>
 
-          <section class="iol-balances-bar" id="iol-balances-bar" aria-label="Saldos disponibles en tu cuenta IOL" hidden>
+          <section class="iol-balances-bar" id="iol-balances-bar" aria-label="Saldos disponibles en la cuenta del mercado simulado" hidden>
             <div class="iol-balance-items">
               <div class="iol-balance-stat">
-                <span id="iol-account-label">Cuenta IOL conectada</span>
-                <strong id="iol-user-label">—</strong>
+                <span id="iol-account-label">Mercado Simulado · solo lectura</span>
+                <strong id="iol-user-label">Mercado Simulado IOL</strong>
               </div>
               <div class="iol-balance-stat">
                 <span>Disponible ARS</span>
@@ -133,8 +134,7 @@
               </div>
             </div>
             <div class="iol-balance-actions">
-              <button type="button" class="export-button" id="btn-refresh-iol">↻ Actualizar IOL</button>
-              <button type="button" class="secondary-button btn-compact" id="btn-logout-iol">Desconectar</button>
+              <button type="button" class="export-button" id="btn-refresh-iol">↻ Actualizar cartera</button>
             </div>
           </section>
 
@@ -142,20 +142,20 @@
             <div class="portfolio-total">
               <span class="metric-label" id="total-label">Valor de la cartera</span>
               <div class="total-line">
-                <span class="total-value" id="total-value">$ 24.816.400</span>
-                <span class="positive-change" id="total-change">+2,8%</span>
+                <span class="total-value" id="total-value">—</span>
+                <span class="positive-change" id="total-change">—</span>
               </div>
-              <span class="metric-caption" id="total-caption">Valor ilustrativo · escenario completo</span>
+              <span class="metric-caption" id="total-caption">Mercado Simulado IOL · cargando...</span>
             </div>
             <div class="overview-stat">
               <span class="metric-label">Variación del día</span>
-              <strong class="positive-text" id="daily-change">+$ 186.240</strong>
-              <span class="metric-caption">Cambio simulado</span>
+              <strong class="positive-text" id="daily-change">—</strong>
+              <span class="metric-caption">Mercado simulado</span>
             </div>
             <div class="overview-stat">
               <span class="metric-label">Posiciones visibles</span>
-              <strong id="visible-count">7 <span class="stat-unit">activos</span></strong>
-              <span class="metric-caption" id="visible-value">$ 24.816.400 en vista</span>
+              <strong id="visible-count">0 <span class="stat-unit">activos</span></strong>
+              <span class="metric-caption" id="visible-value">— en vista</span>
             </div>
           </section>
 
@@ -237,7 +237,7 @@
             <div class="panel-heading positions-heading">
               <div>
                 <h2 id="positions-title">Posiciones</h2>
-                <p id="positions-summary">7 activos en el escenario</p>
+                <p id="positions-summary">Cargando posiciones del mercado simulado...</p>
               </div>
               <div class="positions-actions">
                 <div class="filter-control" id="class-filters" role="group" aria-label="Filtrar posiciones por clase"></div>
@@ -249,7 +249,7 @@
             </div>
             <div class="table-scroll" tabindex="0" role="region" aria-label="Tabla de posiciones. Desliza horizontalmente para ver todas las columnas.">
               <table class="positions-table">
-                <caption class="visually-hidden">Activos sintéticos y valores ilustrativos de la cartera.</caption>
+                <caption class="visually-hidden">Activos y valores de la cartera del mercado simulado IOL.</caption>
                 <thead>
                   <tr>
                     <th scope="col">Activo</th>
@@ -267,8 +267,91 @@
               </div>
             </div>
             <div class="table-foot">
-              <span id="table-status" aria-live="polite">Mostrando 7 activos</span>
+              <span id="table-status" aria-live="polite">Cargando activos...</span>
               <span id="table-currency-foot">Valores expresados en ARS</span>
+            </div>
+          </section>
+
+          <section class="work-section" id="grok-chat" aria-labelledby="grok-chat-title">
+            <div class="section-heading">
+              <div>
+                <h2 id="grok-chat-title">Hablar con Grok</h2>
+                <p>Asistente opcional de xAI. El servidor debe tener configurada la clave para habilitarlo.</p>
+              </div>
+              <span class="demo-pill" id="grok-config-status">Verificando configuración…</span>
+            </div>
+            <section class="panel grok-chat-panel" aria-label="Chat con Grok">
+              <p class="grok-privacy-note" id="grok-privacy-note">
+                Solo se envía el mensaje que escribas y tu confirmación. No se adjuntan posiciones, saldos, órdenes,
+                historial ni mensajes anteriores. Evitá incluir credenciales o información sensible.
+              </p>
+              <ol class="chat-log grok-chat-log" id="grok-chat-log" aria-label="Mensajes del chat con Grok" aria-live="polite"></ol>
+              <form id="grok-chat-form" method="post" action="/api/grok/chat" aria-labelledby="grok-chat-title">
+                <label for="grok-message">Tu mensaje</label>
+                <textarea id="grok-message" name="message" rows="3" maxlength="2000" required
+                  aria-describedby="grok-privacy-note"
+                  placeholder="Escribí una pregunta general. No pegues datos de tu cuenta."></textarea>
+                <label class="grok-consent">
+                  <input id="grok-consent" name="consent" type="checkbox" required>
+                  <span>Entiendo que al enviar este texto se compartirá con xAI para generar una respuesta.</span>
+                </label>
+                <div class="grok-form-actions">
+                  <button class="primary-button" id="grok-send" type="submit">Enviar mensaje</button>
+                  <span class="field-help">La respuesta es informativa y puede contener errores.</span>
+                </div>
+              </form>
+              <p id="grok-chat-status" class="grok-chat-status" role="status" aria-live="polite"></p>
+            </section>
+          </section>
+
+          <section class="work-section" id="cripto" aria-labelledby="crypto-title">
+            <div class="section-heading">
+              <div>
+                <h2 id="crypto-title">Mis Criptomonedas (IOL Cripto · valuación en vivo)</h2>
+                <p>Agregá tus tenencias cripto (BTC, ETH, SOL, USDT, USDC, DAI, etc.) para valuarlas en vivo en USD y ARS dentro de tu cartera total.</p>
+              </div>
+              <button type="button" class="export-button" id="btn-refresh-crypto">↻ Actualizar precios cripto</button>
+            </div>
+            <div class="crypto-layout">
+              <section class="panel" aria-labelledby="crypto-holdings-heading">
+                <div class="panel-heading">
+                  <div>
+                    <h3 id="crypto-holdings-heading">Tenencias Cripto en Cartera</h3>
+                    <p id="crypto-summary-text">Sin criptomonedas cargadas todavía · se suman automáticamente al total y gráfico de asignación.</p>
+                  </div>
+                </div>
+                <div id="crypto-list" class="crypto-list-grid"></div>
+                <p class="risk-disclaimer" style="margin-block-start:10px;">
+                  Nota: la API bursátil de IOL (<code>api.invertironline.com</code>) expone títulos de BYMA/EE.UU. y no incluye endpoint público de IOL Cripto; tus saldos cripto cargados acá se guardan en tu navegador y se cotizan en vivo al CCL actual.
+                </p>
+              </section>
+              <section class="panel" aria-labelledby="crypto-add-heading">
+                <h3 id="crypto-add-heading">Agregar / actualizar cripto</h3>
+                <form id="crypto-form" style="display:flex; flex-direction:column; gap:10px; margin-block-start:10px;">
+                  <div class="form-field">
+                    <label for="crypto-symbol">Criptomoneda</label>
+                    <select id="crypto-symbol" name="symbol" required>
+                      <option value="BTC">BTC · Bitcoin</option>
+                      <option value="ETH">ETH · Ethereum</option>
+                      <option value="SOL">SOL · Solana</option>
+                      <option value="USDT">USDT · Tether USD</option>
+                      <option value="USDC">USDC · USD Coin</option>
+                      <option value="DAI">DAI · Dai Stablecoin</option>
+                      <option value="ADA">ADA · Cardano</option>
+                      <option value="XRP">XRP · Ripple</option>
+                      <option value="BNB">BNB · BNB</option>
+                      <option value="DOGE">DOGE · Dogecoin</option>
+                      <option value="AVAX">AVAX · Avalanche</option>
+                      <option value="LINK">LINK · Chainlink</option>
+                    </select>
+                  </div>
+                  <div class="form-field">
+                    <label for="crypto-units">Cantidad que poseés</label>
+                    <input id="crypto-units" name="units" type="number" min="0.000001" step="any" placeholder="Ej. 0.05 o 250" required>
+                  </div>
+                  <button type="submit" class="primary-button">Sumar a mi cartera</button>
+                </form>
+              </section>
             </div>
           </section>
 
@@ -337,8 +420,8 @@
                 </div>
                 <div class="risk-stat">
                   <span>Mayor posición</span>
-                  <strong id="largest-position">21,5%</strong>
-                  <small id="largest-position-label">FCI Pesos · del total</small>
+                  <strong id="largest-position">—</strong>
+                  <small id="largest-position-label">Esperando posiciones</small>
                 </div>
               </div>
               <p class="risk-disclaimer">Métricas calculadas sobre precios históricos reales de mercado. No constituyen recomendación de inversión.</p>
@@ -356,15 +439,11 @@
           <section class="work-section" id="operar" aria-labelledby="trade-title">
             <div class="section-heading">
               <div>
-                <h2 id="trade-title">Operar · Simulación o cuenta real IOL</h2>
-                <p id="trade-subtitle">Previsualizá operaciones localmente o enviá órdenes reales a tu cuenta de InvertirOnline con confirmación explícita.</p>
+                <h2 id="trade-title">Simulador de órdenes (sin ejecución)</h2>
+                <p id="trade-subtitle">Previsualizá el impacto teórico sobre la cartera del mercado simulado. Esta estación es estrictamente de solo lectura y no envía órdenes.</p>
               </div>
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <div class="mode-switch" role="group" aria-label="Modo de operación">
-                  <button type="button" class="mode-switch-btn" id="trade-mode-sim" data-trade-mode="sim" aria-pressed="true">Simulación</button>
-                  <button type="button" class="mode-switch-btn is-real" id="trade-mode-real" data-trade-mode="real" aria-pressed="false">Orden Real IOL</button>
-                </div>
-                <span class="demo-pill" id="trade-mode-badge"><span aria-hidden="true">●</span> SIN EJECUCIÓN</span>
+                <span class="demo-pill" id="trade-mode-badge"><span aria-hidden="true">●</span> SOLO SIMULACIÓN</span>
               </div>
             </div>
             <div class="trade-grid">
@@ -451,8 +530,8 @@
             <section class="panel iol-orders-box" id="iol-orders-panel" aria-labelledby="iol-orders-title" hidden>
               <div class="panel-heading">
                 <div>
-                  <h3 id="iol-orders-title">Órdenes recientes en tu cuenta IOL</h3>
-                  <p>Estado en vivo de tus operaciones enviadas en InvertirOnline</p>
+                  <h3 id="iol-orders-title">Órdenes recientes del mercado simulado</h3>
+                  <p>Registro en vivo de solo lectura de las operaciones en la cuenta del mercado simulado</p>
                 </div>
                 <button type="button" class="export-button" id="btn-refresh-orders">↻ Actualizar órdenes</button>
               </div>
@@ -464,22 +543,25 @@
             <div class="section-heading">
               <div>
                 <h2 id="montecarlo-title">Simulaciones Monte Carlo</h2>
-                <p>Explora resultados posibles a partir de supuestos editables, no de datos históricos.</p>
+                <p>Compara una simulación sintética con un cálculo histórico de tu cartera IOL conectada.</p>
               </div>
-              <span class="demo-pill"><span aria-hidden="true">●</span> MODELO SINTÉTICO</span>
+              <div class="mc-mode-controls" role="group" aria-label="Elegir origen de la simulación">
+                <button class="mc-mode-button is-active" id="mc-mode-synthetic" type="button" aria-pressed="true">Escenario sintético</button>
+                <button class="mc-mode-button" id="mc-mode-live" type="button" aria-pressed="false">Cartera IOL actual</button>
+              </div>
             </div>
             <div class="panel montecarlo-panel">
               <form id="montecarlo-form" class="mc-controls" action="#montecarlo" method="get" aria-labelledby="mc-controls-title">
                 <h3 id="mc-controls-title">Supuestos del escenario</h3>
-                <div class="form-field">
+                <div class="form-field mc-synthetic-field" id="mc-capital-field">
                   <label for="mc-capital" id="mc-capital-label">Capital inicial (ARS)</label>
                   <input id="mc-capital" name="capital" type="number" min="1000" max="1000000000" step="any" value="10000000" inputmode="numeric" required>
                 </div>
-                <div class="form-field">
+                <div class="form-field mc-synthetic-field" id="mc-return-field">
                   <label for="mc-return">Retorno anual supuesto <output id="mc-return-output" for="mc-return">6%</output></label>
                   <input id="mc-return" name="annualReturn" type="range" min="-10" max="20" step="1" value="6" aria-valuetext="6 por ciento anual hipotético">
                 </div>
-                <div class="form-field">
+                <div class="form-field mc-synthetic-field" id="mc-volatility-field">
                   <label for="mc-volatility">Volatilidad anual supuesta <output id="mc-volatility-output" for="mc-volatility">16%</output></label>
                   <input id="mc-volatility" name="annualVolatility" type="range" min="5" max="40" step="1" value="16" aria-valuetext="16 por ciento anual hipotético">
                 </div>
@@ -496,7 +578,8 @@
                   <label for="mc-runs">Escenarios <output id="mc-runs-output" for="mc-runs">500</output></label>
                   <input id="mc-runs" name="runs" type="range" min="100" max="1500" step="100" value="500" aria-valuetext="500 escenarios sintéticos">
                 </div>
-                <button class="primary-button" type="submit">Ejecutar simulación</button>
+                <p class="mc-live-note" id="mc-live-note" hidden>Se consultará un snapshot nuevo de la cuenta del mercado simulado. Si faltan datos históricos, verás un error; no se usarán datos sintéticos.</p>
+                <button class="primary-button" id="mc-run-button" type="submit">Ejecutar simulación</button>
               </form>
               <div class="mc-results">
                 <div class="mc-result-heading">
@@ -506,6 +589,7 @@
                   </div>
                   <span class="mc-legend"><i aria-hidden="true"></i>Mediana</span>
                 </div>
+                <p class="mc-live-status" id="mc-live-status" role="status" aria-live="polite"></p>
                 <svg id="mc-chart" class="mc-chart" viewBox="0 0 720 250" role="img" aria-labelledby="mc-chart-title mc-chart-description">
                   <title id="mc-chart-title">Resultados hipotéticos de simulación Monte Carlo</title>
                   <desc id="mc-chart-description">Distribución sintética de resultados, no una proyección.</desc>
@@ -522,7 +606,11 @@
                   <g id="mc-x-labels" class="chart-x-labels" aria-hidden="true"></g>
                 </svg>
                 <div class="mc-percentiles" id="mc-percentiles" aria-live="polite"></div>
-                <p class="mc-disclaimer">Cálculo local con retornos aleatorios y supuestos elegidos por ti. No es pronóstico, garantía ni recomendación financiera.</p>
+                <div class="mc-live-details" id="mc-live-details" hidden>
+                  <p id="mc-live-meta"></p>
+                  <ul id="mc-live-assumptions"></ul>
+                </div>
+                <p class="mc-disclaimer" id="mc-disclaimer">Cálculo local con retornos aleatorios y supuestos elegidos por ti. No es pronóstico, garantía ni recomendación financiera.</p>
               </div>
             </div>
           </section>
@@ -603,30 +691,26 @@
           <section class="work-section" id="asistente" aria-labelledby="assistant-title">
             <div class="section-heading">
               <div>
-                <h2 id="assistant-title">Asistente IA de cartera</h2>
-                <p>Analiza tus tenencias reales de IOL (o simulación), métricas QuantStats, cobertura USD/ARS y macro argentina en vivo.</p>
+                <h2 id="assistant-title">Asistente IA de Cartera</h2>
+                <p>Analiza el contexto de cartera que comparte esta vista. Este asistente no usa Grok; el chat de arriba es independiente.</p>
               </div>
-              <span class="demo-pill is-live" id="assistant-live-pill"><span aria-hidden="true">●</span> IA CONECTADA EN VIVO</span>
+              <span class="demo-pill" id="assistant-live-pill"><span aria-hidden="true">●</span> ASISTENTE DE CARTERA</span>
             </div>
             <div class="assistant-layout">
               <section class="panel assistant-panel" aria-labelledby="assistant-chat-title">
                 <div class="panel-heading assistant-heading">
                   <div>
-                    <h3 id="assistant-chat-title">Consultor IA de cartera</h3>
-                    <p id="assistant-engine-note">Motor IA: NVIDIA NIM / xAI Grok · Conectado a tu cartera y macro en vivo</p>
+                    <h3 id="assistant-chat-title">Consultor IA de Cartera</h3>
+                    <p id="assistant-engine-note">Motor local o NVIDIA NIM opcional · No usa xAI Grok</p>
                   </div>
                   <span class="assistant-status"><i aria-hidden="true"></i> En vivo</span>
                 </div>
-                <details id="clara-ai-key-details" class="ai-key-details">
-                  <summary>
-                    ⚡ Configurar API Key IA (NVIDIA NIM Gratis o xAI Grok) · <span id="clara-ai-status">Seleccionar</span>
+                <details id="clara-ai-key-details" style="margin-block-end:12px; padding:9px 12px; border:1px solid var(--line); border-radius:9px; background:#f8fafc;">
+                  <summary style="cursor:pointer; font-size:12.5px; font-weight:700; color:var(--slate-800);">
+                    Configurar NVIDIA NIM opcional · <span id="clara-ai-status" style="color:#1e40af;">Seleccionar</span>
                   </summary>
-                  <form id="clara-ai-key-form" class="ai-key-form">
-                    <select id="clara-ai-provider" class="qs-select">
-                      <option value="nvidia">NVIDIA NIM (Nemotron 3.5 · Gratis)</option>
-                      <option value="grok">xAI Grok (grok-4.7)</option>
-                    </select>
-                    <input id="clara-ai-key-input" type="password" placeholder="nvapi-... (build.nvidia.com) o xai-... (xAI)" autocomplete="off">
+                  <form id="clara-ai-key-form" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px;">
+                    <input id="clara-ai-key-input" type="password" placeholder="Clave NVIDIA NIM (opcional)" style="flex:1; min-inline-size:200px; padding:6px 10px; border:1px solid var(--line); border-radius:7px; font-size:12.5px;" autocomplete="off">
                     <button type="submit" class="export-button">Guardar Key</button>
                   </form>
                 </details>
@@ -659,7 +743,7 @@
                   <li><strong>Riesgo institucional:</strong> Sharpe, Max Drawdown y puntaje Ghostfolio desde QuantStats.</li>
                   <li><strong>Macro Argentina:</strong> Dólar MEP, CCL, Riesgo País e inflación acumulada 12M.</li>
                 </ul>
-                <p class="context-limit">Herramienta de análisis informativo; no constituye asesoramiento financiero regulado.</p>
+                <p class="context-limit">Este asistente puede recibir el contexto mostrado por la página en su proveedor configurado; no usa Grok. No constituye asesoramiento financiero.</p>
               </aside>
             </div>
           </section>
@@ -780,8 +864,8 @@
           </section>
 
           <footer class="page-footer">
-            <span>Estación de Cartera y Terminal</span>
-            <span>Información de mercado en vivo · no constituye asesoramiento financiero</span>
+            <span>Estación de Cartera &amp; Terminal</span>
+            <span>Cartera conectada exclusivamente a la API del mercado simulado IOL (solo lectura) · no constituye asesoramiento financiero</span>
           </footer>
         </main>
       </div>
@@ -789,8 +873,8 @@
 
     <nav class="mobile-nav" aria-label="Navegación inferior">
       <a href="#resumen" aria-current="page"><span aria-hidden="true">⌂</span>Resumen</a>
-      <a href="#operar"><span aria-hidden="true">↗</span>Operar</a>
-      <a href="#montecarlo"><span aria-hidden="true">⌁</span>Simular</a>
+      <a href="#operar"><span aria-hidden="true">↗</span>Simular orden</a>
+      <a href="#montecarlo"><span aria-hidden="true">⌁</span>Monte Carlo</a>
       <a href="#asistente"><span aria-hidden="true">◌</span>Asistente</a>
       <details class="mobile-more">
         <summary><span aria-hidden="true">···</span>Más</summary>
@@ -806,53 +890,5 @@
         </div>
       </details>
     </nav>
-
-    <!-- NATIVE LIGHT-DISMISS DIALOG FOR IOL ACCOUNT CONNECTION -->
-    <dialog id="iol-login-dialog" class="iol-dialog" closedby="any" aria-labelledby="iol-dialog-title">
-      <div class="iol-dialog-head">
-        <h2 id="iol-dialog-title">Conectar cuenta de IOL Inversiones</h2>
-        <form method="dialog">
-          <button type="submit" class="secondary-button btn-compact">Cerrar</button>
-        </form>
-      </div>
-      <div class="iol-dialog-body">
-        <p class="iol-form-error" id="iol-login-error" role="alert" hidden></p>
-
-        <div class="mcp-option">
-          <div class="mcp-option-head">
-            <strong>Opción recomendada · MCP oficial de IOL</strong>
-            <span class="sentiment-pill positivo">OAuth + 2FA</span>
-          </div>
-          <p>
-            Iniciás sesión directamente en la página oficial de <code>mcp.invertironline.com</code> con tu código <strong>2FA</strong>. No requiere pedir habilitación previa de API ni escribir tu contraseña acá.
-          </p>
-          <button type="button" class="primary-button" id="btn-connect-iol-mcp">
-            Conectar con MCP de IOL (OAuth + 2FA) →
-          </button>
-        </div>
-
-        <details class="rest-option">
-          <summary>
-            Alternativa: conectar por API REST clásica (usuario y contraseña)
-          </summary>
-          <p class="iol-dialog-note">
-            Solo si ya tenés habilitada la API clásica en <em>IOL → Mi Cuenta → Personalización → APIs</em>. El token vive solo en memoria RAM local.
-          </p>
-          <form id="iol-login-form">
-            <div class="form-field">
-              <label for="iol-username">Usuario o email de IOL</label>
-              <input id="iol-username" name="username" type="text" autocomplete="username" required placeholder="tu.email@ejemplo.com">
-            </div>
-            <div class="form-field">
-              <label for="iol-password">Contraseña de IOL</label>
-              <input id="iol-password" name="password" type="password" autocomplete="current-password" required placeholder="••••••••">
-            </div>
-            <div class="form-actions">
-              <button type="submit" class="secondary-button" id="iol-login-submit">Conectar vía API REST</button>
-            </div>
-          </form>
-        </details>
-      </div>
-    </dialog>
   </body>
 </html>

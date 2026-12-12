@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Terminal de Mercado</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="128x128" href="/favicon-128.png" />
   <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js" defer></script>
   <link rel="stylesheet" href="/terminal-static/terminal.css?v=2" />
 </head>
@@ -52,7 +53,7 @@
   <nav class="primary-nav-bar" aria-label="Secciones principales">
     <div class="primary-nav-tabs scroller">
       <button type="button" class="primary-tab" id="nav-view-stock" data-view="stock" aria-current="page">Análisis</button>
-      <button type="button" class="primary-tab" id="nav-view-suggestions" data-view="suggestions">Sugerencias IOL</button>
+      <button type="button" class="primary-tab" id="nav-view-suggestions" data-view="suggestions">Oportunidades</button>
       <button type="button" class="primary-tab" id="nav-view-argentina" data-view="argentina">Argentina &amp; BYMA</button>
       <button type="button" class="primary-tab" id="nav-view-investing" data-view="investing">
         Catálogo Global <span class="nav-count-badge" id="nav-inv-badge">45K</span>
@@ -63,13 +64,24 @@
     </div>
   </nav>
 
+  <section class="market-ticker" id="market-ticker" aria-labelledby="market-ticker-heading">
+    <div class="market-ticker-meta">
+      <h2 id="market-ticker-heading">Mercado</h2>
+      <p id="market-ticker-status" role="status" aria-live="polite">Consultando cotizaciones…</p>
+    </div>
+    <div class="market-ticker-window" id="market-ticker-window" role="region" aria-label="Cotizaciones destacadas; desplazamiento horizontal para ver más" tabindex="0">
+      <div id="market-ticker-react-root"></div>
+    </div>
+    <button class="market-ticker-control" id="market-ticker-control" type="button" hidden aria-label="Pausar movimiento de cotizaciones">Pausar</button>
+  </section>
+
   <main class="main-shell" id="main-shell">
     <section id="empty-view" class="empty-view">
       <div class="empty-box">
         <h2>Buscá cualquier acción de Investing.com o explorá el mapa</h2>
         <p>Escribí un ticker, empresa o ISIN arriba —o explorá las más de 45.000 acciones listadas en Investing.com en 91 países— para ver gráficos por período, consenso, fundamentales, relaciones y flujo institucional.</p>
         <div style="margin-block-start: 16px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;">
-          <button type="button" class="btn-search" id="btn-empty-open-sug">Sugerencias IOL</button>
+          <button type="button" class="btn-search" id="btn-empty-open-sug">Oportunidades</button>
           <button type="button" class="btn-secondary" id="btn-empty-open-arg">Argentina &amp; BYMA</button>
           <button type="button" class="btn-secondary" id="btn-empty-open-map" command="show-modal" commandfor="map-dialog">Mapa Sectorial S&amp;P 500</button>
           <button type="button" class="btn-secondary" id="btn-empty-open-inv">Catálogo Global (45K)</button>
@@ -386,23 +398,19 @@
           <details class="terminal-box" id="ai-provider-details">
             <summary class="box-header" style="cursor:pointer; list-style:none;">
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <h2>⚡ Motor IA · NVIDIA NIM (Nemotron 3.5) / xAI Grok</h2>
+                <h2>Motor IA · NVIDIA NIM / Grok del servidor</h2>
                 <span id="ai-key-status-badge" class="nav-count-badge">Configurar API Key</span>
               </div>
-              <span style="color:var(--text-2); font-size:11px;">Clic para elegir proveedor o pegar tu API Key ▾</span>
+              <span style="color:var(--text-2); font-size:11px;">Configurar NVIDIA NIM opcional ▾</span>
             </summary>
             <div class="box-body" style="display:flex; flex-direction:column; gap:8px;">
               <form id="ai-key-form" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                <select id="ai-provider-select" class="date-input" style="padding:6px 9px; font-size:12px;">
-                  <option value="nvidia">NVIDIA NIM (nvidia/nemotron-3.5-lightning-30b-a3b · Gratis)</option>
-                  <option value="grok">xAI Grok (grok-4.7)</option>
-                </select>
-                <input id="ai-api-key-input" class="stock-search-input" style="flex:1; min-inline-size:240px; padding:6px 10px; font-size:12px;" type="password" placeholder="Pegá tu API Key (nvapi-... de build.nvidia.com o xai-... de xAI)" autocomplete="off" />
+                <input id="ai-api-key-input" class="stock-search-input" style="flex:1; min-inline-size:240px; padding:6px 10px; font-size:12px;" type="password" placeholder="Clave NVIDIA NIM opcional" autocomplete="off" />
                 <button type="submit" class="btn-search">Guardar y Activar</button>
                 <button type="button" class="btn-secondary" id="btn-clear-ai-key">Borrar</button>
               </form>
               <div style="font-size:11px; color:var(--text-2);">
-                Tu clave se guarda únicamente en tu navegador (<code>localStorage</code>) y viaja cifrada por HTTPS. Podés obtener una clave gratuita de NVIDIA NIM en <a href="https://build.nvidia.com" target="_blank" rel="noopener noreferrer" class="cyan">build.nvidia.com ↗</a> o de Grok en <a href="https://console.x.ai" target="_blank" rel="noopener noreferrer" class="cyan">console.x.ai ↗</a>.
+                La clave NVIDIA se guarda en este navegador. Grok se activa solo si el servidor tiene <code>XAI_API_KEY</code>; nunca pegues una clave xAI aquí.
               </div>
             </div>
           </details>
@@ -695,7 +703,7 @@
     </section>
 
     <!-- IOL SUGGESTIONS: HIGH DOWNSIDE / HIGH UPSIDE OPPORTUNITIES -->
-    <section id="iol-suggestions-view" class="sug-view" aria-label="Sugerencias de acciones en IOL con mayor downside y potencial de suba" hidden>
+    <section id="iol-suggestions-view" class="sug-view" aria-label="Oportunidades de acciones en IOL con mayor downside y potencial de suba" hidden>
       <div class="metric-grid" id="sug-kpi-grid">
         <div class="metric-card"><span class="k">Universo IOL Escaneado</span><span class="v cyan" id="sug-kpi-scanned">—</span></div>
         <div class="metric-card"><span class="k">Oportunidades Filtradas</span><span class="v amber" id="sug-kpi-count">—</span></div>
@@ -713,7 +721,7 @@
 
       <div class="terminal-box">
         <div class="box-header">
-          <h2>Sugerencias IOL · Mayor Downside con Mayor Potencial Alcista (Justificadas en Vivo)</h2>
+          <h2>Oportunidades · Mayor Downside con Mayor Potencial Alcista (Justificadas en Vivo)</h2>
           <button type="button" class="btn-search" id="btn-sug-refresh" style="padding:4px 10px; font-size:11px;">Recalcular en Vivo</button>
         </div>
         <div class="box-body">
@@ -1141,6 +1149,7 @@
     </div>
   </dialog>
 
-  <script type="module" src="/terminal-static/terminal.js?v=5"></script>
+  <script type="module" src="/terminal-static/ticker-marquee.js?v=1"></script>
+  <script type="module" src="/terminal-static/terminal.js?v=6"></script>
 </body>
 </html>

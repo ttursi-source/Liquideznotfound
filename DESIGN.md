@@ -246,10 +246,11 @@ Los paneles tienen esquinas suaves y acotadas (10 px); filtros y controles usan 
 **Gráfico de rendimiento:** una línea cobalto y área tenue representan una serie sintética; el selector temporal actualiza el intervalo, etiquetas y retorno asociado.
 
 ### Simulation and Research
-- Formularios nativos, etiquetas visibles y acciones de envío explícitas mantienen la operación, la simulación y la búsqueda comprensibles con teclado y tacto.
-- La previsualización de operación siempre expone que no se envía una orden; los parámetros Monte Carlo y sus percentiles se muestran junto a sus supuestos.
-- Las series de Monte Carlo e investigación son SVG locales y llevan descripciones que identifican su carácter hipotético.
-- El chat usa respuestas predefinidas locales; el panel OpenBB solo busca en los instrumentos sintéticos incluidos.
+- Formularios nativos, etiquetas visibles y acciones de envío explícitas mantienen la operación, la simulación, el chat y la búsqueda comprensibles con teclado y tacto.
+- La previsualización sintética de operación expone que no se envía una orden; Monte Carlo distingue sus escenarios locales de la lectura de historial IOL y muestra supuestos y percentiles.
+- Las series de Monte Carlo e investigación se dibujan en SVG y describen si usan datos históricos conectados o un escenario hipotético.
+- El chat Grok exige consentimiento antes de enviar el texto escrito y no adjunta contexto de cartera; la disponibilidad depende de la clave configurada en el servidor.
+- El panel OpenBB solo busca en los instrumentos sintéticos incluidos.
 - Fear & Greed y el contexto asociado se rotulan como sintéticos, sin presentar valores actuales.
 
 ## Do's and Don'ts

@@ -179,6 +179,99 @@ function fmtNum(n, dec = 2) {
   return Number(n).toLocaleString('es-AR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
 }
 
+const MARKET_TICKER_SYMBOLS = [
+  { symbol: 'AAPL', name: 'Apple' },
+  { symbol: 'MSFT', name: 'Microsoft' },
+  { symbol: 'GOOGL', name: 'Alphabet' },
+  { symbol: 'AMZN', name: 'Amazon' },
+  { symbol: 'TSLA', name: 'Tesla' },
+];
+
+function formatTickerTime(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('es-AR', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    day: '2-digit',
+    month: '2-digit',
+    year: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(date).replace(',', '');
+}
+
+function renderMarketTicker(quotes = {}) {
+  const data = { instruments: MARKET_TICKER_SYMBOLS, quotes };
+  window.HACKIOL_MARKET_TICKER_DATA = data;
+  window.dispatchEvent(new CustomEvent('hackiol:market-ticker-quotes', { detail: data }));
+}
+
+function initMarketTicker() {
+  const ticker = document.getElementById('market-ticker');
+  const viewport = document.getElementById('market-ticker-window');
+  const control = document.getElementById('market-ticker-control');
+  const status = document.getElementById('market-ticker-status');
+  if (!ticker || !viewport || !control || !status) return;
+
+  let loading = false;
+  window.addEventListener('hackiol:market-ticker-state', (event) => {
+    const { isOverflowing, paused, reducedMotion } = event.detail || {};
+    ticker.classList.toggle('is-overflowing', Boolean(isOverflowing));
+    ticker.classList.toggle('is-paused', Boolean(paused));
+    ticker.classList.toggle('is-reduced-motion', Boolean(reducedMotion));
+    control.hidden = !isOverflowing || reducedMotion;
+    control.textContent = paused ? 'Reanudar' : 'Pausar';
+    control.setAttribute(
+      'aria-label',
+      `${paused ? 'Reanudar' : 'Pausar'} movimiento de cotizaciones`,
+    );
+  });
+  control.addEventListener('click', () => {
+    window.dispatchEvent(new Event('hackiol:market-ticker-toggle-pause'));
+  });
+  viewport.addEventListener('click', (event) => {
+    const target = event.target instanceof Element
+      ? event.target.closest('[data-market-symbol]')
+      : null;
+    if (target) loadLiveStock(target.dataset.marketSymbol);
+  });
+
+  const loadQuotes = async () => {
+    if (loading) return;
+    loading = true;
+    try {
+      const symbols = MARKET_TICKER_SYMBOLS.map((item) => item.symbol).join(',');
+      const response = await fetch(`/api/investing/quotes?symbols=${encodeURIComponent(symbols)}`, { cache: 'no-store' });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      const quotes = data.quotes && typeof data.quotes === 'object' ? data.quotes : {};
+      renderMarketTicker(quotes);
+
+      const quoteCount = Object.keys(quotes).length;
+      if (!quoteCount) {
+        status.textContent = `Feed de ${data.source || 'mercado'} sin cotizaciones disponibles.`;
+        return;
+      }
+      const quoteTimes = Object.values(quotes)
+        .map((quote) => Number(quote.market_time))
+        .filter((timestamp) => Number.isFinite(timestamp) && timestamp > 0);
+      const lastMarketTime = quoteTimes.length ? formatTickerTime(Math.max(...quoteTimes) * 1000) : 'hora no disponible';
+      const queriedAt = formatTickerTime(data.queried_at) || 'hora no disponible';
+      status.textContent = `Fuente: ${data.source || 'no informada'} · consulta ${queriedAt} · última marca ${lastMarketTime}`;
+    } catch {
+      renderMarketTicker({});
+      status.textContent = 'Feed de Yahoo Finance no disponible; precios y rendimiento diario no disponibles.';
+    } finally {
+      loading = false;
+    }
+  };
+
+  renderMarketTicker();
+  loadQuotes();
+  window.setInterval(loadQuotes, 120_000);
+}
+
 function fmtCompact(n) {
   if (!n) return '—';
   if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
@@ -3798,8 +3891,14 @@ document.getElementById('world-monitor-view').addEventListener('click', (e) => {
 // ═══════════════════════════════════════════════════════════════════════
 function getAiHeaders() {
   const headers = { 'Content-Type': 'application/json' };
-  const key = (localStorage.getItem('iol_ai_api_key') || '').trim();
-  const prov = (localStorage.getItem('iol_ai_provider') || '').trim();
+  let key = (localStorage.getItem('iol_ai_api_key') || '').trim();
+  let prov = (localStorage.getItem('iol_ai_provider') || '').trim().toLowerCase();
+  if (key.toLowerCase().startsWith('xai-') || prov === 'grok' || prov === 'xai') {
+    localStorage.removeItem('iol_ai_api_key');
+    localStorage.removeItem('iol_ai_provider');
+    key = '';
+    prov = '';
+  }
   if (key) headers['X-AI-Api-Key'] = key;
   if (prov) headers['X-AI-Provider'] = prov;
   return headers;
@@ -3814,15 +3913,18 @@ function fmtRichMd(str) {
 async function syncAiProviderBadge() {
   const badge = document.getElementById('ai-key-status-badge');
   const inp = document.getElementById('ai-api-key-input');
-  const sel = document.getElementById('ai-provider-select');
-  const localKey = (localStorage.getItem('iol_ai_api_key') || '').trim();
-  const localProv = (localStorage.getItem('iol_ai_provider') || 'nvidia').trim();
-  if (sel) sel.value = localProv;
+  let localKey = (localStorage.getItem('iol_ai_api_key') || '').trim();
+  const localProv = (localStorage.getItem('iol_ai_provider') || '').trim().toLowerCase();
+  if (localKey.toLowerCase().startsWith('xai-') || localProv === 'grok' || localProv === 'xai') {
+    localStorage.removeItem('iol_ai_api_key');
+    localStorage.removeItem('iol_ai_provider');
+    localKey = '';
+  }
   if (inp && localKey) inp.value = localKey;
 
   if (localKey) {
     if (badge) {
-      badge.textContent = localProv === 'grok' ? '● xAI Grok Activo' : '● NVIDIA NIM Activo';
+      badge.textContent = '● NVIDIA NIM Activo';
       badge.style.color = 'var(--up)';
     }
     return;
@@ -3846,12 +3948,19 @@ async function syncAiProviderBadge() {
 
 document.getElementById('ai-key-form')?.addEventListener('submit', (e) => {
   e.preventDefault();
-  const prov = document.getElementById('ai-provider-select')?.value || 'nvidia';
+  const badge = document.getElementById('ai-key-status-badge');
   const key = (document.getElementById('ai-api-key-input')?.value || '').trim();
   if (!key) return;
-  const detectedProv = key.startsWith('xai-') ? 'grok' : (key.startsWith('nvapi-') ? 'nvidia' : prov);
+  if (key.toLowerCase().startsWith('xai-')) {
+    localStorage.removeItem('iol_ai_api_key');
+    localStorage.removeItem('iol_ai_provider');
+    const input = document.getElementById('ai-api-key-input');
+    if (input) input.value = '';
+    if (badge) badge.textContent = 'xAI se configura solo en el servidor';
+    return;
+  }
   localStorage.setItem('iol_ai_api_key', key);
-  localStorage.setItem('iol_ai_provider', detectedProv);
+  localStorage.setItem('iol_ai_provider', 'nvidia');
   syncAiProviderBadge();
   const det = document.getElementById('ai-provider-details');
   if (det) det.open = false;
@@ -3860,6 +3969,7 @@ document.getElementById('ai-key-form')?.addEventListener('submit', (e) => {
 
 document.getElementById('btn-clear-ai-key')?.addEventListener('click', () => {
   localStorage.removeItem('iol_ai_api_key');
+  localStorage.removeItem('iol_ai_provider');
   const inp = document.getElementById('ai-api-key-input');
   if (inp) inp.value = '';
   syncAiProviderBadge();
@@ -4497,7 +4607,7 @@ const CMD_SHORTCUTS = [
   { label: 'Argentina & BYMA (Dólar, Bonos TIR, Arbitraje CEDEARs)', tag: 'VISTA', action: () => switchPrimaryView('argentina') },
   { label: 'Radar Global · WorldMonitor (Geopolítica y Energía)', tag: 'VISTA', action: () => switchPrimaryView('world') },
   { label: 'Watchlist, Comparador Base 100, Calendario y Alertas', tag: 'VISTA', action: () => switchPrimaryView('tools') },
-  { label: 'Sugerencias IOL (Mayor Downside / Potencial Upside)', tag: 'VISTA', action: () => switchPrimaryView('suggestions') },
+  { label: 'Oportunidades (Mayor Downside / Potencial Upside)', tag: 'VISTA', action: () => switchPrimaryView('suggestions') },
   { label: 'Catálogo Investing.com (45.000+ Acciones Globales)', tag: 'VISTA', action: () => switchPrimaryView('investing') },
   { label: 'Smart Money (Políticos, CEOs, Bancos Wall Street y 13F)', tag: 'VISTA', action: () => switchPrimaryView('smart-money') },
   { label: 'Ir a Vista Clara (Mi Cartera IOL, QuantStats y Asistente IA)', tag: 'LINK', action: () => { window.location.href = '/clara'; } },
@@ -4582,3 +4692,5 @@ cmdResults?.addEventListener('click', (e) => {
   if (cmdDialog.open) cmdDialog.close();
   if (chosen) chosen.action();
 });
+
+initMarketTicker();
