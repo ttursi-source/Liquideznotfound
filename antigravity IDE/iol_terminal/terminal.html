@@ -10,10 +10,7 @@
 </head>
 <body>
   <header class="top-header">
-    <div class="brand-lockup">
-      <span class="brand-mark" aria-hidden="true">H</span>
-      <h1 class="brand-badge">HACKIOL <span class="brand-sub">TERMINAL</span></h1>
-    </div>
+    <h1 class="visually-hidden">Terminal de Mercado</h1>
 
     <search class="stock-search">
       <form id="stock-search-form" class="stock-search-form" action="/api/stocks/search" method="GET">
@@ -43,9 +40,6 @@
     <div class="header-actions">
       <button type="button" class="btn-cmd" id="btn-open-cmd" title="Paleta de comandos (Ctrl+K)">
         <span>Buscar / Ir</span><kbd>Ctrl+K</kbd>
-      </button>
-      <button type="button" class="btn-cmd" id="btn-open-alerts" title="Alertas de precio, RSI y Dólar MEP">
-        <span aria-hidden="true">🔔</span><span id="alerts-count-badge">0</span>
       </button>
       <button type="button" class="btn-map" id="btn-open-map" command="show-modal" commandfor="map-dialog">Mapa Sectorial</button>
       <button type="button" class="btn-cart" id="btn-open-cart" command="show-modal" commandfor="cart-dialog">
@@ -1123,6 +1117,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="/terminal-static/terminal.js?v=2"></script>
+  <script type="module" src="/terminal-static/terminal.js?v=3"></script>
 </body>
 </html>
