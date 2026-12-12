@@ -104,7 +104,7 @@ button:focus-visible, a:focus-visible, [tabindex="0"]:focus-visible {
 .primary-nav {
   display: grid;
   gap: 5px;
-  margin-block-start: 48px;
+  margin-block-start: 0;
 }
 
 .nav-link {
@@ -311,7 +311,7 @@ h1 {
   background: var(--paper);
 }
 
-.performance-panel, .allocation-panel, .positions-panel, .risk-panel, .methodology-panel { padding: 18px 19px; }
+.performance-panel, .allocation-panel, .positions-panel, .risk-panel, .methodology-panel, .qs-health-panel, .qs-metrics-panel, .qs-heatmap-panel { padding: 18px 19px; }
 .panel-heading { display: flex; align-items: start; justify-content: space-between; gap: 14px; }
 .panel-heading h2, .methodology-panel h2 { font-size: 14px; font-weight: 680; letter-spacing: -.015em; }
 .panel-heading p { margin-block-start: 3px; color: var(--slate-500); font-size: 10px; }
@@ -834,7 +834,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   .mobile-more:not([open]) .mobile-more-menu { display: none; }
   .mobile-more-menu a { min-block-size: 40px; justify-items: start; padding-inline: 10px; border-radius: 4px; font-size: 11px; }
   .mobile-more-menu a:hover, .mobile-more-menu a[aria-current="page"] { background: #edf2ff; color: var(--cobalt-dark); }
-  .performance-panel, .allocation-panel, .positions-panel, .risk-panel, .methodology-panel { padding: 15px; }
+  .performance-panel, .allocation-panel, .positions-panel, .risk-panel, .methodology-panel, .qs-health-panel, .qs-metrics-panel, .qs-heatmap-panel { padding: 15px; }
   .performance-heading { gap: 8px; flex-wrap: wrap; }
   .performance-heading > div:first-child { flex: 1 1 150px; }
   .period-control { flex: 0 0 auto; }
@@ -1409,6 +1409,10 @@ a.export-button { text-decoration: none; }
 @media (max-width: 980px) {
   .qs-layout { grid-template-columns: 1fr; }
 }
+
+.qs-heatmap-panel { margin-block-start: 14px; }
+:is(.qs-health-panel, .qs-metrics-panel, .qs-heatmap-panel) .panel-heading { margin-block-end: 14px; }
+:is(.qs-health-panel, .qs-metrics-panel, .qs-heatmap-panel) .panel-heading h3 { margin: 0; font-size: 14px; font-weight: 680; }
 
 .qs-score-pill {
   display: inline-flex;

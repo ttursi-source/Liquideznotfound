@@ -1480,11 +1480,6 @@ const CLARA_VIEWS = {
     subtitle: "Volatilidad real, Max Drawdown, cobertura cambiaria y Tear Sheet QuantStats.",
     blocks: ["riesgo", "quantstats"],
   },
-  quantstats: {
-    title: "QuantStats y salud Ghostfolio",
-    subtitle: "Métricas institucionales (Sharpe, Sortino, VaR 95%, mapa mensual) y auditoría de cartera.",
-    blocks: ["quantstats", "riesgo"],
-  },
   operar: {
     title: "Simulador de órdenes",
     subtitle: "Previsualización teórica de impacto sin ejecución sobre la cuenta del mercado simulado.",
