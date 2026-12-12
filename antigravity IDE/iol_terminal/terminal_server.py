@@ -47,6 +47,7 @@ from investing_catalog import (
     query_catalog_stocks,
     search_catalog,
 )
+import bot_live
 import demo_account
 from iol_client import IOLSessionClient
 from iol_mcp_client import IOLMCPClient
@@ -1776,6 +1777,30 @@ async def get_iol_suggestions(
         force_refresh=refresh,
     )
     return JSONResponse(data)
+
+
+async def _public_byma_quotes(symbols: List[str]):
+    dolar = await fetch_dolar_rates()
+    return await _fetch_batch_quotes(symbols, float(dolar.get("ccl") or 1200.0))
+
+
+@app.get("/api/iol/bot")
+async def get_iol_bot():
+    try:
+        return JSONResponse(await bot_live.evaluate(compute_iol_suggestions(
+            yahoo_client=yahoo_client,
+            fetch_dolar_rates=fetch_dolar_rates,
+            fetch_spark_closes=_fetch_spark_closes,
+            category="all",
+            min_drawdown=0.0,
+        ), _public_byma_quotes))
+    except FileNotFoundError:
+        return JSONResponse({"error": "Todavía no hay un plan generado."}, status_code=404)
+
+
+@app.get("/terminal-static/bot.js")
+async def terminal_static_bot_js():
+    return FileResponse(BASE_DIR / "static" / "bot.js", media_type="application/javascript", headers={"Cache-Control": "no-store"})
 
 
 # --- IOL LIVE ACCOUNT, TRADING, CRYPTO QUOTES & PORTFOLIO NEWS DIGEST ---

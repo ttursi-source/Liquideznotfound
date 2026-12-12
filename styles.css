@@ -1646,3 +1646,24 @@ a.export-button { text-decoration: none; }
 .workspace [hidden] {
   display: none !important;
 }
+
+
+/* --- Pulido visual ------------------------------------------------------------- */
+.panel, .overview {
+  box-shadow: 0 1px 2px rgba(22, 36, 61, .04), 0 8px 22px -12px rgba(22, 36, 61, .14);
+  transition: box-shadow .2s ease;
+}
+.panel:hover { box-shadow: 0 1px 2px rgba(22, 36, 61, .05), 0 14px 30px -14px rgba(22, 36, 61, .22); }
+.overview { position: relative; overflow: hidden; }
+.overview::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; block-size: 3px;
+  background: linear-gradient(90deg, #2855d9, #6d83d8 55%, #76a6b0);
+}
+.brand-mark {
+  background: linear-gradient(135deg, #2855d9, #6d83d8);
+  box-shadow: 0 6px 14px -6px rgba(40, 85, 217, .6);
+}
+.nav-link[aria-current="page"] { box-shadow: inset 3px 0 0 #2855d9; }
+.positions-table td, .overview, .overview-stat { font-variant-numeric: tabular-nums; }
+.positions-table tbody tr { transition: background-color .15s ease; }
+.positions-table tbody tr:hover { background: #f3f6fd; }

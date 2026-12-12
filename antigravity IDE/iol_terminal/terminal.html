@@ -704,6 +704,17 @@
 
     <!-- IOL SUGGESTIONS: HIGH DOWNSIDE / HIGH UPSIDE OPPORTUNITIES -->
     <section id="iol-suggestions-view" class="sug-view" aria-label="Oportunidades de acciones en IOL con mayor downside y potencial de suba" hidden>
+      <div class="terminal-box">
+        <div class="box-header">
+          <h2>Bot · Carteras de largo plazo según tu riesgo</h2>
+          <div role="group" aria-label="Nivel de riesgo">
+            <button type="button" class="tf-btn" data-bot-risk="bajo" aria-pressed="true">Bajo</button>
+            <button type="button" class="tf-btn" data-bot-risk="medio" aria-pressed="false">Medio</button>
+            <button type="button" class="tf-btn" data-bot-risk="alto" aria-pressed="false">Alto</button>
+          </div>
+        </div>
+        <div class="box-body" id="bot-carteras" aria-live="polite">Cargando el plan del bot…</div>
+      </div>
       <div class="metric-grid" id="sug-kpi-grid">
         <div class="metric-card"><span class="k">Universo IOL Escaneado</span><span class="v cyan" id="sug-kpi-scanned">—</span></div>
         <div class="metric-card"><span class="k">Oportunidades Filtradas</span><span class="v amber" id="sug-kpi-count">—</span></div>
@@ -1151,5 +1162,6 @@
 
   <script type="module" src="/terminal-static/ticker-marquee.js?v=1"></script>
   <script type="module" src="/terminal-static/terminal.js?v=6"></script>
+  <script type="module" src="/terminal-static/bot.js?v=2"></script>
 </body>
 </html>

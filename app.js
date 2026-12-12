@@ -1460,16 +1460,6 @@ const CLARA_VIEWS = {
     subtitle: "Resumen patrimonial, evolución y distribución de la cuenta del mercado simulado IOL en ARS o USD CCL.",
     blocks: ["overview", "analysis", "posiciones", "grok-chat"],
   },
-  rendimiento: {
-    title: "Rendimiento y evolución",
-    subtitle: "Curva histórica patrimonial y variación por período.",
-    blocks: ["overview", "analysis"],
-  },
-  asignacion: {
-    title: "Asignación por clase",
-    subtitle: "Distribución porcentual entre renta fija, CEDEARs, acciones, fondos y cripto.",
-    blocks: ["overview", "analysis", "posiciones"],
-  },
   posiciones: {
     title: "Posiciones y tenencias",
     subtitle: "Detalle completo de activos en cartera, exportación CSV y valuación cripto en vivo.",
