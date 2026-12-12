@@ -1,0 +1,992 @@
+{
+ "generated_at": "2026-12-12 16:37",
+ "capital_ars": 26296911.87,
+ "caucion_tna_pct": 20.1,
+ "ordenes_enviadas": 0,
+ "ruedas": 486,
+ "desde": "2024-12-13",
+ "hasta": "2026-12-12",
+ "excluidos": [
+  "ASML",
+  "BAC"
+ ],
+ "reglas": [
+  "COMPRA: el activo está en la cartera óptima, el consenso es Compra o Compra Fuerte y el upside supera el mínimo del perfil. Se entra en 3 tramos (día 0, +30 y +60) con límite en la punta vendedora; no se compra si el spread supera 1%.",
+  "VENTA 1, tesis cumplida: el precio llega al objetivo de los analistas; se vende hasta volver al peso objetivo.",
+  "VENTA 2, tesis rota: consenso Mantener o Venta, o upside menor a 3%, en 2 revisiones mensuales seguidas.",
+  "VENTA 3, stop de largo plazo: caída desde la entrada de 15% (bajo), 25% (medio) o 35% (alto) Y precio bajo la media de 200 ruedas.",
+  "REBALANCEO: revisión trimestral si un peso se aleja más de 5 puntos del objetivo.",
+  "Se revisa una vez al mes, nunca intradía. Tenencia mínima 30 días (salvo stop): ida y vuelta cuesta ~1% en comisiones."
+ ],
+ "perfiles": {
+  "bajo": {
+   "limites": {
+    "cap": 0.12,
+    "min_n": 10,
+    "sector": 0.25,
+    "arg": 0.1,
+    "cash": 0.2,
+    "stop": 0.15
+   },
+   "caida_max_candidatos_pct": 45,
+   "candidatos": 14,
+   "optimizacion": {
+    "corr_max": 0.35,
+    "relajado": 0
+   },
+   "liquidez_pct": 20,
+   "metricas": {
+    "sortino": 2.09,
+    "sharpe": 1.43,
+    "max_drawdown_pct": -22.56,
+    "annual_volatility_pct": 25.35,
+    "total_return_pct": 178.84,
+    "cagr_pct": 70.19,
+    "benchmark_return_pct": 88.35
+   },
+   "fuera_de_muestra": {
+    "sortino": -0.38,
+    "sharpe": -0.28,
+    "max_drawdown_pct": -17.33,
+    "annual_volatility_pct": 19.17,
+    "total_return_pct": 8.6,
+    "cagr_pct": 13.69,
+    "benchmark_return_pct": 20.58
+   },
+   "salud": {
+    "score": 88,
+    "grade": "A",
+    "hhi_index": 0.12,
+    "top1_weight_pct": 20.0,
+    "positions_count": 11,
+    "exposure": {
+     "usd_hard_pct": 75.7,
+     "ars_local_pct": 24.3,
+     "by_class": [
+      {
+       "name": "CEDEARs",
+       "pct": 75.7,
+       "value": 19905038.48
+      },
+      {
+       "name": "Liquidez",
+       "pct": 20.0,
+       "value": 5259382.37
+      },
+      {
+       "name": "Acciones",
+       "pct": 4.3,
+       "value": 1132491.02
+      }
+     ]
+    },
+    "checks": [
+     {
+      "pillar": "Diversificación",
+      "status": "OPTIMO",
+      "points": 25,
+      "max_points": 25,
+      "detail": "Buena diversificación (11 activos; mayor posición 20.0%)."
+     },
+     {
+      "pillar": "Cobertura USD / CCL",
+      "status": "OPTIMO",
+      "points": 20,
+      "max_points": 20,
+      "detail": "Cobertura cambiaria balanceada: 75.7% en activos USD/CCL/Cripto vs 24.3% ARS."
+     },
+     {
+      "pillar": "Balance por Clase",
+      "status": "ACEPTABLE",
+      "points": 14,
+      "max_points": 20,
+      "detail": "Exposición en 2 clases de activos. Podés diversificar con renta fija o ETFs."
+     },
+     {
+      "pillar": "Eficiencia Riesgo/Retorno",
+      "status": "ACEPTABLE",
+      "points": 14,
+      "max_points": 20,
+      "detail": "Eficiencia positiva (Sharpe 1.43, caída máxima -22.6%)."
+     },
+     {
+      "pillar": "Desempeño vs Benchmark",
+      "status": "OPTIMO",
+      "points": 15,
+      "max_points": 15,
+      "detail": "Supera al benchmark (+178.8% vs +88.3%)."
+     }
+    ]
+   },
+   "posiciones": [
+    {
+     "ticker": "PBR",
+     "sector": "Energy",
+     "peso_pct": 12.0,
+     "monto_ars": 3133495,
+     "cantidad": 113,
+     "precio_limite": 27730.04,
+     "tramos": [
+      39,
+      37,
+      37
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 35.53,
+     "consenso": "Compra",
+     "analistas": 13,
+     "tesis": "Retrocedió 41,0% desde su máximo anual, pero el consenso de 13 analistas proyecta +35,5% de suba con P/E futuro de 3,8x.",
+     "objetivo_ars": 37583,
+     "sma200_ars": 30277.38,
+     "stop_ars": 23571,
+     "strikes": 0
+    },
+    {
+     "ticker": "GOOGL",
+     "sector": "Communication Services",
+     "peso_pct": 12.0,
+     "monto_ars": 3148177,
+     "cantidad": 389,
+     "precio_limite": 8093.0,
+     "tramos": [
+      131,
+      129,
+      129
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 45.87,
+     "consenso": "Compra Fuerte",
+     "analistas": 55,
+     "tesis": "Retrocedió 34,2% desde su máximo anual, pero el consenso de 55 analistas proyecta +45,9% de suba con P/E futuro de 17,4x.",
+     "objetivo_ars": 11805,
+     "sma200_ars": 9029.92,
+     "stop_ars": 6879,
+     "strikes": 0
+    },
+    {
+     "ticker": "MU",
+     "sector": "Technology",
+     "peso_pct": 12.0,
+     "monto_ars": 2924241,
+     "cantidad": 11,
+     "precio_limite": 265840.12,
+     "tramos": [
+      5,
+      3,
+      3
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 89.19,
+     "consenso": "Compra Fuerte",
+     "analistas": 45,
+     "tesis": "Retrocedió 39,7% desde su máximo anual, pero el consenso de 45 analistas proyecta +89,2% de suba con P/E futuro de 3,7x.",
+     "objetivo_ars": 502943,
+     "sma200_ars": 248112.91,
+     "stop_ars": 225964,
+     "strikes": 0
+    },
+    {
+     "ticker": "VALE",
+     "sector": "Basic Materials",
+     "peso_pct": 12.0,
+     "monto_ars": 3149957,
+     "cantidad": 353,
+     "precio_limite": 8923.39,
+     "tramos": [
+      119,
+      117,
+      117
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 37.24,
+     "consenso": "Compra",
+     "analistas": 24,
+     "tesis": "Retrocedió 43,8% desde su máximo anual, pero el consenso de 24 analistas proyecta +37,2% de suba con P/E futuro de 5,7x.",
+     "objetivo_ars": 12246,
+     "sma200_ars": 11279.82,
+     "stop_ars": 7585,
+     "strikes": 0
+    },
+    {
+     "ticker": "AMD",
+     "sector": "Technology",
+     "peso_pct": 10.0,
+     "monto_ars": 2569015,
+     "cantidad": 35,
+     "precio_limite": 73400.44,
+     "tramos": [
+      13,
+      11,
+      11
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 53.75,
+     "consenso": "Compra Fuerte",
+     "analistas": 49,
+     "tesis": "Retrocedió 36,2% desde su máximo anual, pero el consenso de 49 analistas proyecta +53,8% de suba con P/E futuro de 23,9x.",
+     "objetivo_ars": 112853,
+     "sma200_ars": 69463.65,
+     "stop_ars": 62390,
+     "strikes": 0
+    },
+    {
+     "ticker": "BA",
+     "sector": "Industrials",
+     "peso_pct": 8.7,
+     "monto_ars": 2281647,
+     "cantidad": 186,
+     "precio_limite": 12266.92,
+     "tramos": [
+      62,
+      62,
+      62
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 45.79,
+     "consenso": "Compra Fuerte",
+     "analistas": 27,
+     "tesis": "Retrocedió 37,1% desde su máximo anual, pero el consenso de 27 analistas proyecta +45,8% de suba con P/E futuro de 77,2x.",
+     "objetivo_ars": 17884,
+     "sma200_ars": 13467.77,
+     "stop_ars": 10427,
+     "strikes": 0
+    },
+    {
+     "ticker": "YPFD",
+     "sector": "Energy",
+     "peso_pct": 4.3,
+     "monto_ars": 1132280,
+     "cantidad": 192,
+     "precio_limite": 5897.29,
+     "tramos": [
+      64,
+      64,
+      64
+     ],
+     "spread_pct": 0.4,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 83.9,
+     "consenso": "Compra",
+     "analistas": 13,
+     "tesis": "Retrocedió 43,0% desde su máximo anual, pero el consenso de 13 analistas proyecta +83,9% de suba con P/E futuro de 5,6x.",
+     "objetivo_ars": 10845,
+     "sma200_ars": 41025.31,
+     "stop_ars": 5013,
+     "strikes": 0
+    },
+    {
+     "ticker": "HAL",
+     "sector": "Energy",
+     "peso_pct": 3.0,
+     "monto_ars": 785363,
+     "cantidad": 32,
+     "precio_limite": 24542.58,
+     "tramos": [
+      12,
+      10,
+      10
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 54.85,
+     "consenso": "Compra",
+     "analistas": 25,
+     "tesis": "Retrocedió 36,2% desde su máximo anual, pero el consenso de 25 analistas proyecta +54,9% de suba con P/E futuro de 9,5x.",
+     "objetivo_ars": 38004,
+     "sma200_ars": 27657.0,
+     "stop_ars": 20861,
+     "strikes": 0
+    },
+    {
+     "ticker": "NFLX",
+     "sector": "Communication Services",
+     "peso_pct": 3.0,
+     "monto_ars": 789122,
+     "cantidad": 346,
+     "precio_limite": 2280.7,
+     "tramos": [
+      116,
+      115,
+      115
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 35.42,
+     "consenso": "Compra",
+     "analistas": 44,
+     "tesis": "Retrocedió 43,2% desde su máximo anual, pero el consenso de 44 analistas proyecta +35,4% de suba con P/E futuro de 16,5x.",
+     "objetivo_ars": 3089,
+     "sma200_ars": 2545.82,
+     "stop_ars": 1939,
+     "strikes": 0
+    },
+    {
+     "ticker": "TSM",
+     "sector": "Technology",
+     "peso_pct": 3.0,
+     "monto_ars": 777779,
+     "cantidad": 12,
+     "precio_limite": 64814.93,
+     "tramos": [
+      4,
+      4,
+      4
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 78.29,
+     "consenso": "Compra Fuerte",
+     "analistas": 20,
+     "tesis": "Retrocedió 32,1% desde su máximo anual, pero el consenso de 20 analistas proyecta +78,3% de suba con P/E futuro de 14,1x.",
+     "objetivo_ars": 115559,
+     "sma200_ars": 70071.08,
+     "stop_ars": 55093,
+     "strikes": 0
+    }
+   ]
+  },
+  "medio": {
+   "limites": {
+    "cap": 0.15,
+    "min_n": 8,
+    "sector": 0.3,
+    "arg": 0.25,
+    "cash": 0.1,
+    "stop": 0.25
+   },
+   "caida_max_candidatos_pct": 100,
+   "candidatos": 27,
+   "optimizacion": {
+    "corr_max": 0.45,
+    "relajado": 0
+   },
+   "liquidez_pct": 10,
+   "metricas": {
+    "sortino": 2.32,
+    "sharpe": 1.55,
+    "max_drawdown_pct": -26.44,
+    "annual_volatility_pct": 30.58,
+    "total_return_pct": 236.01,
+    "cagr_pct": 87.47,
+    "benchmark_return_pct": 88.35
+   },
+   "fuera_de_muestra": {
+    "sortino": -0.37,
+    "sharpe": -0.27,
+    "max_drawdown_pct": -30.34,
+    "annual_volatility_pct": 33.17,
+    "total_return_pct": 3.61,
+    "cagr_pct": 5.68,
+    "benchmark_return_pct": 20.58
+   },
+   "salud": {
+    "score": 84,
+    "grade": "A",
+    "hhi_index": 0.117,
+    "top1_weight_pct": 15.0,
+    "positions_count": 11,
+    "exposure": {
+     "usd_hard_pct": 87.0,
+     "ars_local_pct": 13.0,
+     "by_class": [
+      {
+       "name": "CEDEARs",
+       "pct": 87.0,
+       "value": 22876634.67
+      },
+      {
+       "name": "Liquidez",
+       "pct": 10.0,
+       "value": 2629691.19
+      },
+      {
+       "name": "Acciones",
+       "pct": 3.0,
+       "value": 790586.01
+      }
+     ]
+    },
+    "checks": [
+     {
+      "pillar": "Diversificación",
+      "status": "OPTIMO",
+      "points": 25,
+      "max_points": 25,
+      "detail": "Buena diversificación (11 activos; mayor posición 15.0%)."
+     },
+     {
+      "pillar": "Cobertura USD / CCL",
+      "status": "ACEPTABLE",
+      "points": 16,
+      "max_points": 20,
+      "detail": "Cartera fuertemente dolarizada (87.0% en moneda dura/CEDEARs/cripto)."
+     },
+     {
+      "pillar": "Balance por Clase",
+      "status": "ACEPTABLE",
+      "points": 14,
+      "max_points": 20,
+      "detail": "Exposición en 2 clases de activos. Podés diversificar con renta fija o ETFs."
+     },
+     {
+      "pillar": "Eficiencia Riesgo/Retorno",
+      "status": "ACEPTABLE",
+      "points": 14,
+      "max_points": 20,
+      "detail": "Eficiencia positiva (Sharpe 1.55, caída máxima -26.4%)."
+     },
+     {
+      "pillar": "Desempeño vs Benchmark",
+      "status": "OPTIMO",
+      "points": 15,
+      "max_points": 15,
+      "detail": "Supera al benchmark (+236.0% vs +88.3%)."
+     }
+    ]
+   },
+   "posiciones": [
+    {
+     "ticker": "MU",
+     "sector": "Technology",
+     "peso_pct": 15.0,
+     "monto_ars": 3721762,
+     "cantidad": 14,
+     "precio_limite": 265840.12,
+     "tramos": [
+      6,
+      4,
+      4
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 89.19,
+     "consenso": "Compra Fuerte",
+     "analistas": 45,
+     "tesis": "Retrocedió 39,7% desde su máximo anual, pero el consenso de 45 analistas proyecta +89,2% de suba con P/E futuro de 3,7x.",
+     "objetivo_ars": 502943,
+     "sma200_ars": 248112.91,
+     "stop_ars": 199380,
+     "strikes": 0
+    },
+    {
+     "ticker": "GOOGL",
+     "sector": "Communication Services",
+     "peso_pct": 15.0,
+     "monto_ars": 3941291,
+     "cantidad": 487,
+     "precio_limite": 8093.0,
+     "tramos": [
+      163,
+      162,
+      162
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 45.87,
+     "consenso": "Compra Fuerte",
+     "analistas": 55,
+     "tesis": "Retrocedió 34,2% desde su máximo anual, pero el consenso de 55 analistas proyecta +45,9% de suba con P/E futuro de 17,4x.",
+     "objetivo_ars": 11805,
+     "sma200_ars": 9029.92,
+     "stop_ars": 6070,
+     "strikes": 0
+    },
+    {
+     "ticker": "PBR",
+     "sector": "Energy",
+     "peso_pct": 15.0,
+     "monto_ars": 3937666,
+     "cantidad": 142,
+     "precio_limite": 27730.04,
+     "tramos": [
+      48,
+      47,
+      47
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 35.53,
+     "consenso": "Compra",
+     "analistas": 13,
+     "tesis": "Retrocedió 41,0% desde su máximo anual, pero el consenso de 13 analistas proyecta +35,5% de suba con P/E futuro de 3,8x.",
+     "objetivo_ars": 37583,
+     "sma200_ars": 30277.38,
+     "stop_ars": 20798,
+     "strikes": 0
+    },
+    {
+     "ticker": "BBD",
+     "sector": "Financial Services",
+     "peso_pct": 13.9,
+     "monto_ars": 3647428,
+     "cantidad": 865,
+     "precio_limite": 4216.68,
+     "tramos": [
+      289,
+      288,
+      288
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 68.56,
+     "consenso": "Compra",
+     "analistas": 6,
+     "tesis": "Retrocedió 48,0% desde su máximo anual, pero el consenso de 6 analistas proyecta +68,6% de suba con P/E futuro de 5,1x.",
+     "objetivo_ars": 7108,
+     "sma200_ars": 5382.46,
+     "stop_ars": 3163,
+     "strikes": 0
+    },
+    {
+     "ticker": "INTC",
+     "sector": "Technology",
+     "peso_pct": 10.4,
+     "monto_ars": 2718083,
+     "cantidad": 140,
+     "precio_limite": 19414.88,
+     "tramos": [
+      48,
+      46,
+      46
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 62.33,
+     "consenso": "Compra",
+     "analistas": 42,
+     "tesis": "Retrocedió 61,6% desde su máximo anual, pero el consenso de 42 analistas proyecta +62,3% de suba con P/E futuro de 30,5x.",
+     "objetivo_ars": 31516,
+     "sma200_ars": 27428.4,
+     "stop_ars": 14561,
+     "strikes": 0
+    },
+    {
+     "ticker": "BABA",
+     "sector": "Consumer Cyclical",
+     "peso_pct": 6.0,
+     "monto_ars": 1576894,
+     "cantidad": 94,
+     "precio_limite": 16775.47,
+     "tramos": [
+      32,
+      31,
+      31
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 80.42,
+     "consenso": "Compra Fuerte",
+     "analistas": 40,
+     "tesis": "Retrocedió 51,8% desde su máximo anual, pero el consenso de 40 analistas proyecta +80,4% de suba con P/E futuro de 9,6x.",
+     "objetivo_ars": 30266,
+     "sma200_ars": 20195.9,
+     "stop_ars": 12582,
+     "strikes": 0
+    },
+    {
+     "ticker": "AMD",
+     "sector": "Technology",
+     "peso_pct": 4.6,
+     "monto_ars": 1174407,
+     "cantidad": 16,
+     "precio_limite": 73400.44,
+     "tramos": [
+      6,
+      5,
+      5
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 53.75,
+     "consenso": "Compra Fuerte",
+     "analistas": 49,
+     "tesis": "Retrocedió 36,2% desde su máximo anual, pero el consenso de 49 analistas proyecta +53,8% de suba con P/E futuro de 23,9x.",
+     "objetivo_ars": 112853,
+     "sma200_ars": 69463.65,
+     "stop_ars": 55050,
+     "strikes": 0
+    },
+    {
+     "ticker": "CAT",
+     "sector": "Industrials",
+     "peso_pct": 4.1,
+     "monto_ars": 1077081,
+     "cantidad": 23,
+     "precio_limite": 46829.59,
+     "tramos": [
+      9,
+      7,
+      7
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 50.61,
+     "consenso": "Compra",
+     "analistas": 26,
+     "tesis": "Retrocedió 50,6% desde su máximo anual, pero el consenso de 26 analistas proyecta +50,6% de suba con P/E futuro de 16,5x.",
+     "objetivo_ars": 70530,
+     "sma200_ars": 61761.56,
+     "stop_ars": 35122,
+     "strikes": 0
+    },
+    {
+     "ticker": "BA",
+     "sector": "Industrials",
+     "peso_pct": 3.0,
+     "monto_ars": 785083,
+     "cantidad": 64,
+     "precio_limite": 12266.92,
+     "tramos": [
+      22,
+      21,
+      21
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 45.79,
+     "consenso": "Compra Fuerte",
+     "analistas": 27,
+     "tesis": "Retrocedió 37,1% desde su máximo anual, pero el consenso de 27 analistas proyecta +45,8% de suba con P/E futuro de 77,2x.",
+     "objetivo_ars": 17884,
+     "sma200_ars": 13467.77,
+     "stop_ars": 9200,
+     "strikes": 0
+    },
+    {
+     "ticker": "TECO2",
+     "sector": "Communication Services",
+     "peso_pct": 3.0,
+     "monto_ars": 790334,
+     "cantidad": 213,
+     "precio_limite": 3710.49,
+     "tramos": [
+      71,
+      71,
+      71
+     ],
+     "spread_pct": 0.4,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 53.12,
+     "consenso": "Compra",
+     "analistas": 6,
+     "tesis": "Retrocedió 35,2% desde su máximo anual, pero el consenso de 6 analistas proyecta +53,1% de suba con P/E futuro de 11,8x.",
+     "objetivo_ars": 5682,
+     "sma200_ars": 3858.42,
+     "stop_ars": 2783,
+     "strikes": 0
+    }
+   ]
+  },
+  "alto": {
+   "limites": {
+    "cap": 0.2,
+    "min_n": 6,
+    "sector": 0.35,
+    "arg": 0.4,
+    "cash": 0.05,
+    "stop": 0.35
+   },
+   "caida_max_candidatos_pct": 100,
+   "candidatos": 29,
+   "optimizacion": {
+    "corr_max": 0.55,
+    "relajado": 0
+   },
+   "liquidez_pct": 5,
+   "metricas": {
+    "sortino": 2.46,
+    "sharpe": 1.64,
+    "max_drawdown_pct": -28.11,
+    "annual_volatility_pct": 33.3,
+    "total_return_pct": 278.8,
+    "cagr_pct": 99.49,
+    "benchmark_return_pct": 88.35
+   },
+   "fuera_de_muestra": {
+    "sortino": -0.28,
+    "sharpe": -0.2,
+    "max_drawdown_pct": -35.03,
+    "annual_volatility_pct": 39.93,
+    "total_return_pct": 2.75,
+    "cagr_pct": 4.31,
+    "benchmark_return_pct": 20.58
+   },
+   "salud": {
+    "score": 84,
+    "grade": "A",
+    "hhi_index": 0.155,
+    "top1_weight_pct": 20.0,
+    "positions_count": 9,
+    "exposure": {
+     "usd_hard_pct": 92.0,
+     "ars_local_pct": 8.0,
+     "by_class": [
+      {
+       "name": "CEDEARs",
+       "pct": 92.0,
+       "value": 24192459.73
+      },
+      {
+       "name": "Liquidez",
+       "pct": 5.0,
+       "value": 1314845.59
+      },
+      {
+       "name": "Acciones",
+       "pct": 3.0,
+       "value": 789606.55
+      }
+     ]
+    },
+    "checks": [
+     {
+      "pillar": "Diversificación",
+      "status": "OPTIMO",
+      "points": 25,
+      "max_points": 25,
+      "detail": "Buena diversificación (9 activos; mayor posición 20.0%)."
+     },
+     {
+      "pillar": "Cobertura USD / CCL",
+      "status": "ACEPTABLE",
+      "points": 16,
+      "max_points": 20,
+      "detail": "Cartera fuertemente dolarizada (92.0% en moneda dura/CEDEARs/cripto)."
+     },
+     {
+      "pillar": "Balance por Clase",
+      "status": "ACEPTABLE",
+      "points": 14,
+      "max_points": 20,
+      "detail": "Exposición en 2 clases de activos. Podés diversificar con renta fija o ETFs."
+     },
+     {
+      "pillar": "Eficiencia Riesgo/Retorno",
+      "status": "ACEPTABLE",
+      "points": 14,
+      "max_points": 20,
+      "detail": "Eficiencia positiva (Sharpe 1.64, caída máxima -28.1%)."
+     },
+     {
+      "pillar": "Desempeño vs Benchmark",
+      "status": "OPTIMO",
+      "points": 15,
+      "max_points": 15,
+      "detail": "Supera al benchmark (+278.8% vs +88.3%)."
+     }
+    ]
+   },
+   "posiciones": [
+    {
+     "ticker": "MU",
+     "sector": "Technology",
+     "peso_pct": 20.0,
+     "monto_ars": 5050962,
+     "cantidad": 19,
+     "precio_limite": 265840.12,
+     "tramos": [
+      7,
+      6,
+      6
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 89.19,
+     "consenso": "Compra Fuerte",
+     "analistas": 45,
+     "tesis": "Retrocedió 39,7% desde su máximo anual, pero el consenso de 45 analistas proyecta +89,2% de suba con P/E futuro de 3,7x.",
+     "objetivo_ars": 502943,
+     "sma200_ars": 248112.91,
+     "stop_ars": 172796,
+     "strikes": 0
+    },
+    {
+     "ticker": "GOOGL",
+     "sector": "Communication Services",
+     "peso_pct": 20.0,
+     "monto_ars": 5252357,
+     "cantidad": 649,
+     "precio_limite": 8093.0,
+     "tramos": [
+      217,
+      216,
+      216
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 45.87,
+     "consenso": "Compra Fuerte",
+     "analistas": 55,
+     "tesis": "Retrocedió 34,2% desde su máximo anual, pero el consenso de 55 analistas proyecta +45,9% de suba con P/E futuro de 17,4x.",
+     "objetivo_ars": 11805,
+     "sma200_ars": 9029.92,
+     "stop_ars": 5260,
+     "strikes": 0
+    },
+    {
+     "ticker": "PBR",
+     "sector": "Energy",
+     "peso_pct": 20.0,
+     "monto_ars": 5240978,
+     "cantidad": 189,
+     "precio_limite": 27730.04,
+     "tramos": [
+      63,
+      63,
+      63
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 35.53,
+     "consenso": "Compra",
+     "analistas": 13,
+     "tesis": "Retrocedió 41,0% desde su máximo anual, pero el consenso de 13 analistas proyecta +35,5% de suba con P/E futuro de 3,8x.",
+     "objetivo_ars": 37583,
+     "sma200_ars": 30277.38,
+     "stop_ars": 18025,
+     "strikes": 0
+    },
+    {
+     "ticker": "BBD",
+     "sector": "Financial Services",
+     "peso_pct": 12.4,
+     "monto_ars": 3263710,
+     "cantidad": 774,
+     "precio_limite": 4216.68,
+     "tramos": [
+      258,
+      258,
+      258
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 68.56,
+     "consenso": "Compra",
+     "analistas": 6,
+     "tesis": "Retrocedió 48,0% desde su máximo anual, pero el consenso de 6 analistas proyecta +68,6% de suba con P/E futuro de 5,1x.",
+     "objetivo_ars": 7108,
+     "sma200_ars": 5382.46,
+     "stop_ars": 2741,
+     "strikes": 0
+    },
+    {
+     "ticker": "INTC",
+     "sector": "Technology",
+     "peso_pct": 11.2,
+     "monto_ars": 2931647,
+     "cantidad": 151,
+     "precio_limite": 19414.88,
+     "tramos": [
+      51,
+      50,
+      50
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 62.33,
+     "consenso": "Compra",
+     "analistas": 42,
+     "tesis": "Retrocedió 61,6% desde su máximo anual, pero el consenso de 42 analistas proyecta +62,3% de suba con P/E futuro de 30,5x.",
+     "objetivo_ars": 31516,
+     "sma200_ars": 27428.4,
+     "stop_ars": 12620,
+     "strikes": 0
+    },
+    {
+     "ticker": "BABA",
+     "sector": "Consumer Cyclical",
+     "peso_pct": 4.6,
+     "monto_ars": 1191058,
+     "cantidad": 71,
+     "precio_limite": 16775.47,
+     "tramos": [
+      25,
+      23,
+      23
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 80.42,
+     "consenso": "Compra Fuerte",
+     "analistas": 40,
+     "tesis": "Retrocedió 51,8% desde su máximo anual, pero el consenso de 40 analistas proyecta +80,4% de suba con P/E futuro de 9,6x.",
+     "objetivo_ars": 30266,
+     "sma200_ars": 20195.9,
+     "stop_ars": 10904,
+     "strikes": 0
+    },
+    {
+     "ticker": "AMD",
+     "sector": "Technology",
+     "peso_pct": 3.8,
+     "monto_ars": 954206,
+     "cantidad": 13,
+     "precio_limite": 73400.44,
+     "tramos": [
+      5,
+      4,
+      4
+     ],
+     "spread_pct": 0.3,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 53.75,
+     "consenso": "Compra Fuerte",
+     "analistas": 49,
+     "tesis": "Retrocedió 36,2% desde su máximo anual, pero el consenso de 49 analistas proyecta +53,8% de suba con P/E futuro de 23,9x.",
+     "objetivo_ars": 112853,
+     "sma200_ars": 69463.65,
+     "stop_ars": 47710,
+     "strikes": 0
+    },
+    {
+     "ticker": "TECO2",
+     "sector": "Communication Services",
+     "peso_pct": 3.0,
+     "monto_ars": 786624,
+     "cantidad": 212,
+     "precio_limite": 3710.49,
+     "tramos": [
+      72,
+      70,
+      70
+     ],
+     "spread_pct": 0.4,
+     "senal": "COMPRAR 1er tramo",
+     "upside_pct": 53.12,
+     "consenso": "Compra",
+     "analistas": 6,
+     "tesis": "Retrocedió 35,2% desde su máximo anual, pero el consenso de 6 analistas proyecta +53,1% de suba con P/E futuro de 11,8x.",
+     "objetivo_ars": 5682,
+     "sma200_ars": 3858.42,
+     "stop_ars": 2412,
+     "strikes": 0
+    }
+   ]
+  }
+ },
+ "benchmarks": {
+  "S&P 500 (CEDEAR SPY, ARS)": {
+   "sortino": 0.91,
+   "sharpe": 0.64,
+   "max_drawdown_pct": -22.09,
+   "annual_volatility_pct": 24.58,
+   "total_return_pct": 88.35,
+   "cagr_pct": 38.86
+  }
+ },
+ "cartera_actual": {
+  "activos": [],
+  "salud": {
+   "score": 50,
+   "grade": "C",
+   "checks": [],
+   "exposure": {}
+  }
+ }
+}
